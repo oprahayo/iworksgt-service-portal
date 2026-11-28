@@ -5,6 +5,7 @@ umask 077
 SHA="${1:-}"
 [[ "$SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'BLOCK immutable SHA required'; exit 3; }
 BASE=d05a0956ea9f541b059fd4da425cbd1c4b85e1fd
+PILOT=d3f698826fff1b5b668c85874c30a15ac3b196b8
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PUBLIC="$(readlink -f "$HOME/public_html")"
 ROOT="$(readlink -f "$PUBLIC/portal.iworksgt.com")"
@@ -50,8 +51,14 @@ for f in app/mobile_push.php push-subscription.php portal-sw.js portal.webmanife
  if [[ -f "$ROOT/$f" ]] && cmp -s "$ROOT/$f" "$WORK/target/$f"; then continue; fi
  case "$f" in
   app/mobile_push.php|push-subscription.php|portal-sw.js|portal.webmanifest|assets/js/mobile-push.js|scripts/migrate_mobile_push.php|scripts/cron_mobile_push.php|scripts/mobile_push_preflight.php)
-   [[ ! -e "$ROOT/$f" ]] || { echo "BLOCK existing custom file $f"; exit 3; }
-   cp "$WORK/target/$f" "$WORK/stage/$f"; echo "$f" >> "$WORK/added";;
+   if [[ -e "$ROOT/$f" ]]; then
+    curl -fsSL --retry 2 "$REPO/$PILOT/$f" -o "$WORK/base"
+    cmp -s "$ROOT/$f" "$WORK/base" || { echo "BLOCK existing custom file $f"; exit 3; }
+    echo "$f" >> "$WORK/existing"
+   else
+    echo "$f" >> "$WORK/added"
+   fi
+   cp "$WORK/target/$f" "$WORK/stage/$f";;
   *)
    [[ -f "$ROOT/$f" ]]
    curl -fsSL --retry 2 "$REPO/$BASE/$f" -o "$WORK/base"
@@ -87,6 +94,10 @@ fi
 "$PHP" "$COMPOSER" --working-dir="$PRIVATE" install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins
 "$PHP" "$COMPOSER" --working-dir="$PRIVATE" audit --no-interaction
 "$PHP" "$COMPOSER" --working-dir="$PRIVATE" check-platform-reqs --no-dev
+mkdir -p "$WORK/transport-test/tests" "$WORK/transport-test/app"
+curl -fsSL --retry 2 "$REPO/$SHA/tests/mobile_push_transport_test.php" -o "$WORK/transport-test/tests/mobile_push_transport_test.php"
+curl -fsSL --retry 2 "$REPO/$SHA/app/mobile_push.php" -o "$WORK/transport-test/app/mobile_push.php"
+"$PHP" "$WORK/transport-test/tests/mobile_push_transport_test.php" "$PRIVATE/vendor/autoload.php"
 command -v crontab >/dev/null || { echo 'BLOCK cron unavailable'; exit 3; }
 STARTED=1
 while IFS= read -r f; do

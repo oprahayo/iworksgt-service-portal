@@ -33,7 +33,7 @@ function iw_push_validate(array $sub):array {
     if(!is_string($public)||!is_string($auth)||strlen($public)!==87||strlen($auth)!==22)throw new InvalidArgumentException('Invalid subscription keys.');
     $raw=iw_push_decode($public);$secret=iw_push_decode($auth);
     if($raw===false||strlen($raw)!==65||$raw[0]!=="\x04"||$secret===false||strlen($secret)!==16)throw new InvalidArgumentException('Invalid subscription keys.');
-    return ['endpoint'=>$endpoint,'keys'=>['p256dh'=>$public,'auth'=>$auth]];
+    return ['endpoint'=>$endpoint,'keys'=>['p256dh'=>$public,'auth'=>$auth],'contentEncoding'=>'aes128gcm'];
 }
 function iw_push_session_token():string {
     if(!isset($_SESSION['iw_push_device_token']))$_SESSION['iw_push_device_token']=bin2hex(random_bytes(32));

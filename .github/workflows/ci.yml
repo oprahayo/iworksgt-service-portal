@@ -208,6 +208,14 @@ jobs:
           php tests/live_chat_emoji_editorial_contract_test.php
           php tests/visitor_engagement_contract_test.php
 
+      - name: Verify actual mobile push library against simulated provider
+        run: |
+          mkdir -p "$RUNNER_TEMP/iw-push-deps"
+          printf '%s\n' '{"require":{"minishlink/web-push":"11.0.0","guzzlehttp/guzzle":"^7.9"},"config":{"allow-plugins":false}}' > "$RUNNER_TEMP/iw-push-deps/composer.json"
+          composer --working-dir="$RUNNER_TEMP/iw-push-deps" install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins
+          composer --working-dir="$RUNNER_TEMP/iw-push-deps" audit --no-interaction
+          php tests/mobile_push_transport_test.php "$RUNNER_TEMP/iw-push-deps/vendor/autoload.php"
+
       - name: Validate public interaction JavaScript
         run: |
           node --check assets/js/public-ux.js
