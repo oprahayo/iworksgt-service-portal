@@ -201,6 +201,7 @@ jobs:
           php tests/mobile_push_contract_test.php
           bash -n scripts/deploy_mobile_push_pilot.sh
           bash -n scripts/deploy_mobile_auth_layout.sh
+          php tests/mobile_auth_patch_test.php
           bash -n scripts/deploy_cac_diaspora_checkout.sh
           php tests/remediation_release_gate_test.php
           php tests/cpanel_finalize_release_contract_test.php

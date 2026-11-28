@@ -41,6 +41,8 @@ curl -fsSL --retry 2 "https://api.github.com/repos/oprahayo/iworksgt-service-por
 echo 'PASS pinned CI'
 "$PHP" -r 'require $argv[1];db_one("SELECT id,client_id,kind,status,job_id,data_json,docs_json FROM cac_filing_applications LIMIT 1");db_one("SELECT id,job_id,mime_type FROM job_files LIMIT 1");db_one("SELECT id,target_url FROM notifications LIMIT 1");echo "PASS existing CAC, file and notification schema\n";echo "Email notification setting: ".(email_notifications_enabled()?"enabled":"disabled")."\n";' "$ROOT/app/bootstrap.php"
 : > "$WORK/changes"; : > "$WORK/existing"; : > "$WORK/added"
+curl -fsSL --retry 2 "$REPO/$SHA/scripts/patch_mobile_auth_layout.php" -o "$WORK/patch-auth.php"
+"$PHP" -l "$WORK/patch-auth.php"
 for f in assets/css/auth-standalone.css views/partials/header.php views/partials/footer.php; do
  [[ ! -L "$ROOT/$f" && -d "$(dirname "$ROOT/$f")" ]]
  mkdir -p "$WORK/target/$(dirname "$f")" "$WORK/stage/$(dirname "$f")"
@@ -52,16 +54,12 @@ for f in assets/css/auth-standalone.css views/partials/header.php views/partials
    cp "$WORK/target/$f" "$WORK/stage/$f"; echo "$f" >> "$WORK/added";;
   *)
    [[ -f "$ROOT/$f" ]]
-   curl -fsSL --retry 2 "$REPO/$BASE/$f" -o "$WORK/base"
-   if cmp -s "$ROOT/$f" "$WORK/base"; then cp "$WORK/target/$f" "$WORK/stage/$f"
-   else
-    # Preserve unrelated live edits: apply only exact-context changes to a private staged copy.
-    cp "$ROOT/$f" "$WORK/stage/$f"
-    code=0; diff -u --label "$f" --label "$f" "$WORK/base" "$WORK/target/$f" > "$WORK/change.diff" || code=$?
-    [[ "$code" == 1 ]] || { echo "BLOCK invalid source diff $f"; exit 3; }
-    patch --batch --forward --fuzz=0 "$WORK/stage/$f" "$WORK/change.diff" > "$WORK/patch.log" || { echo "BLOCK overlapping source changes $f; no files changed"; exit 3; }
-    echo "PASS exact-context source merge: $f"
-   fi
+   # Exact semantic anchors instead of a surrounding-context diff. This
+   # supports production with or without the independent push pilot.
+   kind="$(basename "$f" .php)"
+   "$PHP" "$WORK/patch-auth.php" "$kind" "$ROOT/$f" "$WORK/stage/$f"
+   if cmp -s "$ROOT/$f" "$WORK/stage/$f"; then continue; fi
+   echo "PASS scoped authentication template merge: $f"
    echo "$f" >> "$WORK/existing";;
  esac
  case "$f" in *.php) "$PHP" -l "$WORK/stage/$f";; esac
