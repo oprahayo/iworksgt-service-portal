@@ -20,7 +20,7 @@ foreach($rows as $row){
         $device=db_one("SELECT d.*,u.password_hash,u.status,u.account_state,u.deleted_at,u.role FROM mobile_push_devices d JOIN users u ON u.id=d.user_id WHERE d.id=:id FOR UPDATE",['id'=>(int)$row['device_id']]);
         $queue=db_one("SELECT * FROM mobile_push_queue WHERE id=:id AND status='pending' FOR UPDATE",['id'=>(int)$row['id']]);
         if(!$device||!$queue){$pdo->commit();continue;}
-        if(!iw_push_account_allowed($device)){$pdo->commit();continue;}
+        if(!iw_push_account_allowed($device)){db_execute("UPDATE mobile_push_queue SET status='failed' WHERE id=:id",['id'=>(int)$queue['id']]);$pdo->commit();continue;}
         if($device['status']!=='active'||$device['account_state']!=='active'||$device['deleted_at']!==null||!hash_equals($device['password_marker'],hash('sha256',(string)$device['password_hash']))){
             db_execute('DELETE FROM mobile_push_devices WHERE id=:id',['id'=>(int)$device['id']]);$pdo->commit();continue;
         }
@@ -39,4 +39,4 @@ foreach($rows as $row){
     }catch(Throwable $error){if($pdo->inTransaction())$pdo->rollBack();error_log('Mobile push worker could not process a queued update.');}
 }
 db_execute("DELETE FROM mobile_push_queue WHERE status IN ('sent','failed') AND created_at<:at",['at'=>date('Y-m-d H:i:s',time()-30*86400)]);
-echo "Mobile push accepted=$accepted failed=$failed\n";
+if($accepted||$failed)echo "Mobile push accepted=$accepted failed=$failed\n";

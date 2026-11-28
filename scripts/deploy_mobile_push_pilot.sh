@@ -16,11 +16,12 @@ fi
 for cmd in curl diff patch tar mktemp cmp; do command -v "$cmd" >/dev/null; done
 OPS="$HOME/iworks-release-operations"; mkdir -p "$OPS"; chmod 0700 "$OPS"
 LOCK="$OPS/.academy-release-lock"; mkdir "$LOCK" || { echo 'BLOCK another release running'; exit 3; }
-WORK=""; BACKUP=""; STARTED=0
+WORK=""; BACKUP=""; STARTED=0; CRON_CHANGED=0
 finish(){
  local rc=$?
  if [[ "$STARTED" == 1 ]]; then
   echo 'Restoring original Mobile push pilot source.'
+  if [[ "$CRON_CHANGED" == 1 ]]; then crontab "$BACKUP/crontab.before" || echo "WARNING cron restore required: $BACKUP/crontab.before"; fi
   [[ ! -s "$WORK/existing" ]] || tar -xzf "$BACKUP/source.tgz" -C "$ROOT" || echo "WARNING restore manually: $BACKUP"
   while IFS= read -r f; do rm -f "$ROOT/$f"; done < "$WORK/added"
  fi
@@ -39,6 +40,7 @@ echo '=== iWorks Mobile push pilot ==='
 curl -fsSL --retry 2 "https://api.github.com/repos/oprahayo/iworksgt-service-portal/actions/runs?head_sha=$SHA&per_page=30" -o "$WORK/ci.json"
 "$PHP" -r '$j=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);foreach($j["workflow_runs"]??[] as $r){if(($r["name"]??"")==="CI"&&($r["head_sha"]??"")===$argv[2]&&($r["conclusion"]??"")==="success")exit(0);}fwrite(STDERR,"BLOCK pinned CI has not passed\n");exit(3);' "$WORK/ci.json" "$SHA"
 echo 'PASS pinned CI'
+"$PHP" -r 'require $argv[1];if(setting("mobile_push_customer_enabled","0")==="1"){fwrite(STDERR,"BLOCK customer push is already enabled; do not reinstall pilot\n");exit(3);}' "$ROOT/app/bootstrap.php"
 "$PHP" -r 'require $argv[1];db_one("SELECT id,client_id,kind,status,job_id,data_json,docs_json FROM cac_filing_applications LIMIT 1");db_one("SELECT id,job_id,mime_type FROM job_files LIMIT 1");db_one("SELECT id,target_url FROM notifications LIMIT 1");echo "PASS existing CAC, file and notification schema\n";echo "Email notification setting: ".(email_notifications_enabled()?"enabled":"disabled")."\n";' "$ROOT/app/bootstrap.php"
 : > "$WORK/changes"; : > "$WORK/existing"; : > "$WORK/added"
 for f in app/mobile_push.php push-subscription.php portal-sw.js portal.webmanifest assets/js/mobile-push.js scripts/migrate_mobile_push.php scripts/cron_mobile_push.php scripts/mobile_push_preflight.php app/auth.php app/domain.php views/partials/header.php views/partials/client-header.php views/notifications.php; do
@@ -75,9 +77,10 @@ PRIVATE="$HOME/iworks-web-push"
 [[ ! -L "$PRIVATE" ]]
 mkdir -p "$PRIVATE"; chmod 0700 "$PRIVATE"
 COMPOSER="$(command -v composer || true)"
+if [[ -z "$COMPOSER" && -f /opt/cpanel/composer/bin/composer ]]; then COMPOSER=/opt/cpanel/composer/bin/composer; fi
 [[ -n "$COMPOSER" ]] || { echo 'BLOCK Composer is unavailable; no portal source changed'; exit 3; }
 [[ -f "$COMPOSER" ]] || { echo 'BLOCK Composer executable not found'; exit 3; }
-"$PHP" "$COMPOSER" --version
+"$PHP" "$COMPOSER" --version | grep -i "Composer version"
 if [[ ! -f "$PRIVATE/composer.json" ]]; then
  printf '%s\n' '{"require":{"minishlink/web-push":"11.0.0","guzzlehttp/guzzle":"^7.9"},"config":{"allow-plugins":false,"sort-packages":true}}' > "$PRIVATE/composer.json"
 fi
@@ -118,9 +121,10 @@ cp "$WORK/crontab" "$BACKUP/crontab.before"
 if ! grep -Fq '/scripts/cron_mobile_push.php' "$WORK/crontab"; then
  printf '\n* * * * * %s %s/scripts/cron_mobile_push.php >> %s/worker.log 2>&1\n' "$PHP" "$ROOT" "$PRIVATE" >> "$WORK/crontab"
  crontab "$WORK/crontab"
+ CRON_CHANGED=1
 fi
 # Admin-only pilot; never enable public subscriptions until physical-device test.
-"$PHP" -r 'require $argv[1];set_setting("mobile_push_customer_enabled","0");set_setting("mobile_push_enabled","1");echo "PASS administrator pilot enabled\n";' "$ROOT/app/bootstrap.php"
+"$PHP" -r 'require $argv[1];db()->beginTransaction();set_setting("mobile_push_customer_enabled","0");set_setting("mobile_push_enabled","1");db()->commit();echo "PASS administrator pilot enabled\n";' "$ROOT/app/bootstrap.php"
 STARTED=0
 echo "PASS Mobile push pilot installed. Private backup: $BACKUP"
 echo 'Customer subscriptions remain disabled. Admin can opt in and send a test from Notifications. No live customer messages sent by installer.'
