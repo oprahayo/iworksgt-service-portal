@@ -34,4 +34,7 @@ $verified=['id'=>'cs_test_fixture','mode'=>'payment','status'=>'complete','payme
 ok(iworks_gateway_verified_matches('stripe',$payment,$verified),'Adaptive pricing verifies frozen USD amount');
 $verified['amount_total']=12899;ok(!iworks_gateway_verified_matches('stripe',$payment,$verified),'Converted amount cannot bypass integration amount verification');
 $root=dirname(__DIR__);ok(str_contains(file_get_contents($root.'/app/domain.php'),"['adaptive_pricing[enabled]']='true'"),'Stripe opt-in payload');
+ok(cac_market_start_price(150000,'company','USD',2000000)===249.0,'Growth pathway uses fixed tariff');
+ok(str_contains(file_get_contents($root.'/views/public-service-detail.php'),'cac_market_start_price('),'Public structure cards must use the same pricing helper');
+ok(str_contains(file_get_contents($root.'/app/domain.php'),"['payment_method_types[0]']='card'"),'Localized checkout restricted to cards');
 echo "PASS diaspora tariff, tax, catalogue, market lock and localized payment verification.\n";

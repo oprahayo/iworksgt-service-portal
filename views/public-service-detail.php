@@ -154,10 +154,14 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
               <?php if ($option['key']==='ngo'): ?>
                 <span class="iw-website-launch-price">Request a specialist quote</span>
               <?php else: ?>
-                <?php $example = $market==='USD'
-                    ? round((float)$option['ngn']*$premium/$fx,2)
-                    : (float)$option['ngn']; ?>
-                <span class="iw-website-launch-price">From <?= e(money($example,$market)) ?></span>
+                <?php
+                    try {
+                        $example = function_exists('cac_market_start_price')
+                            ? cac_market_start_price((float)$option['ngn'],$option['key']==='business'?'business':'company',$market,$option['key']==='growth'?2000000:1000000)
+                            : ($market==='USD'?round((float)$option['ngn']*$premium/$fx,2):(float)$option['ngn']);
+                    } catch (Throwable $error) { $example=0; }
+                ?>
+                <span class="iw-website-launch-price"><?= $example>0?'From '.e(money($example,$market)):'Request a quote' ?></span>
               <?php endif; ?>
               <small><?= e($option['detail']) ?></small>
               <a href="<?= e($option['href']) ?>" class="iw-cac-public-choose">Choose this option <i class="bi bi-arrow-right" aria-hidden="true"></i></a>

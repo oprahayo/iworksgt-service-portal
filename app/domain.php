@@ -8505,6 +8505,10 @@ function start_gateway_checkout(int $invoiceId, int $clientId, int $methodId): s
         if ($currency==='USD' && setting('cac_stripe_adaptive_pricing','0')==='1'
             && iworks_cac_owns_job_intake((int)$invoice['job_id'])) {
             $payload['adaptive_pricing[enabled]']='true';
+            // The current localized release uses immediate card payments only.
+            // Do not introduce delayed local bank debit methods without
+            // a separate pending-payment lifecycle and reconciliation test.
+            $payload['payment_method_types[0]']='card';
         }
         $resp = gateway_form_post('https://api.stripe.com/v1/checkout/sessions', $payload, $secretKey);
         $checkoutUrl = (string) ($resp['url'] ?? '');

@@ -41,7 +41,7 @@ curl -fsSL --retry 2 "https://api.github.com/repos/oprahayo/iworksgt-service-por
 echo 'PASS pinned CI'
 "$PHP" -r 'require $argv[1];db_one("SELECT id,client_id,kind,status,job_id,data_json,docs_json FROM cac_filing_applications LIMIT 1");db_one("SELECT id,job_id,mime_type FROM job_files LIMIT 1");db_one("SELECT id,target_url FROM notifications LIMIT 1");echo "PASS existing CAC, file and notification schema\n";echo "Email notification setting: ".(email_notifications_enabled()?"enabled":"disabled")."\n";' "$ROOT/app/bootstrap.php"
 : > "$WORK/changes"; : > "$WORK/existing"; : > "$WORK/added"
-for f in app/cac_filing.php app/customer_service_policy.php views/services.php views/client-cac-filing.php views/client-cac-pathway.php app/domain.php index.php; do
+for f in app/cac_filing.php app/customer_service_policy.php views/services.php views/client-cac-filing.php views/client-cac-pathway.php views/public-service-detail.php app/domain.php index.php; do
  [[ ! -L "$ROOT/$f" && -d "$(dirname "$ROOT/$f")" ]]
  mkdir -p "$WORK/target/$(dirname "$f")" "$WORK/stage/$(dirname "$f")"
  curl -fsSL --retry 2 "$REPO/$SHA/$f" -o "$WORK/target/$f"
