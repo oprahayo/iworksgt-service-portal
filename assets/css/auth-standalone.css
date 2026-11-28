@@ -21,7 +21,8 @@ body.portal-guest .iw-auth-form input:not([type=checkbox]),body.portal-guest .iw
 body.portal-guest .iw-auth-password{position:relative;min-width:0}
 body.portal-guest .iw-auth-password input{padding-right:48px!important}
 body.portal-guest .iw-auth-password button{position:absolute;right:1px;top:1px;transform:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:6px;background:transparent;color:#526173;cursor:pointer}
-body.portal-guest .iw-auth-password button:empty::after{content:'Show'}
+body.portal-guest .iw-auth-password button::after{content:'Show';font-size:11px;font-weight:600}
+body.portal-guest .iw-auth-password button[aria-label='Hide password']::after{content:'Hide'}
 body.portal-guest .iw-auth-form-options{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
 body.portal-guest .iw-auth-form-options .iw-auth-remember{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:400;margin:0}
 body.portal-guest .iw-auth-remember input{width:17px;height:17px;margin:0;flex:none;accent-color:#d9560c}
@@ -58,4 +59,4 @@ body.portal-guest .iw-auth-panel :focus-visible{outline:2px solid #b94c0b;outlin
 body.portal-guest .alert{padding:12px;margin:0 0 14px;border:1px solid #d6dde6;border-radius:7px;overflow-wrap:anywhere}
 body.portal-guest .alert-danger{background:#fff0ee;color:#982b24}body.portal-guest .alert-success{background:#edf8ef;color:#21653c}
 @media(max-width:550px){body.portal-guest .iw-auth-panel{padding:20px 16px}body.portal-guest .iw-auth-fields{grid-template-columns:minmax(0,1fr)}body.portal-guest .iw-auth-full{grid-column:auto}body.portal-guest .iw-auth-form-options{align-items:flex-start;flex-direction:column}body.portal-guest .iw-auth-header h1{font-size:24px}}
-body.portal-guest .iw-auth-password button .bi{display:none}body.portal-guest .iw-auth-password-text{font-size:11px;font-weight:600}body.page-public .iw-auth-password-text,body.iw-auth-embed .iw-auth-password-text{display:none}
+body.portal-guest .iw-auth-password button .bi{display:none}
