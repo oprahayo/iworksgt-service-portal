@@ -219,6 +219,8 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <meta property="og:title" content="<?= e($title ?: app_name()) ?>">
   <meta property="og:description" content="<?= e($seoDescriptionText) ?>">
   <?php require __DIR__ . '/favicon-head.php'; ?>
+  <link rel="manifest" href="/portal.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/branding/iworks-favicon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <?php if (!$user && in_array($currentPage, ['login', 'register', 'forgot_password'], true)): ?>

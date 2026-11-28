@@ -11,6 +11,8 @@ $clientLogo = logo_path();
   <meta name="robots" content="noindex,nofollow">
   <title><?= e($title ?: 'iWorks — Client Workspace') ?></title>
   <?php require __DIR__ . '/favicon-head.php'; ?>
+  <link rel="manifest" href="/portal.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/branding/iworks-favicon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">

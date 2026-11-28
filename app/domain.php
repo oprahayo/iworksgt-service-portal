@@ -9538,6 +9538,11 @@ function create_notification(int $userId, string $title, string $message, string
             throw new RuntimeException('Notification could not be recorded.');
         }
 
+        // Background delivery is optional and must never interrupt the existing portal/email workflow.
+        if (is_file(__DIR__.'/mobile_push.php')) {
+            try { require_once __DIR__.'/mobile_push.php'; iw_push_enqueue($notificationId,$userId); }
+            catch(Throwable $pushError) { error_log('Mobile push queue unavailable.'); }
+        }
         if (email_notifications_enabled()) {
             $user = find_user_by_id($userId);
             if ($user && !empty($user['email'])) {

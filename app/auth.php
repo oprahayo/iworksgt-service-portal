@@ -161,6 +161,10 @@ function login_with_password(string $email, string $password): bool
 
 function login_user(int $userId): void
 {
+    if (!empty($_SESSION['iw_push_device_token']) && is_file(__DIR__.'/mobile_push.php')) {
+        try { require_once __DIR__.'/mobile_push.php'; iw_push_revoke_session(); }
+        catch(Throwable $error) { error_log('Mobile push session revocation failed.'); }
+    }
     $user = find_user_by_id($userId);
     if (!$user || ($user['status'] ?? '') !== 'active'
         || ($user['account_state'] ?? '') !== 'active') {
@@ -184,6 +188,10 @@ function login_user(int $userId): void
 
 function logout_user(): void
 {
+    if (!empty($_SESSION['iw_push_device_token']) && is_file(__DIR__.'/mobile_push.php')) {
+        try { require_once __DIR__.'/mobile_push.php'; iw_push_revoke_session(); }
+        catch(Throwable $error) { error_log('Mobile push session revocation failed.'); }
+    }
     // The anonymous session gets a fresh identifier. No authenticated
     // state, previous OAuth OTP context or order intent can survive logout.
     $_SESSION = [];

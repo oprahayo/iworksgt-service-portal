@@ -15,6 +15,12 @@
   </div>
 </div>
 
+<section id="iwMobilePush" data-csrf="<?= e(csrf_token()) ?>" data-user="<?= (int)(current_user()['id']??0) ?>" class="card p-3 mb-3" hidden>
+  <h2 class="h6"><i class="bi bi-phone"></i> Phone notifications</h2>
+  <p class="small text-muted" role="status" aria-live="polite">Checking availability.</p>
+  <button type="button" class="btn btn-outline-primary btn-sm align-self-start" disabled>Enable phone alerts</button>
+</section>
+<script src="/assets/js/mobile-push.js?v=1" defer></script>
 <div class="card notification-center-card">
   <div class="card-body p-0">
     <?php foreach ($notifications as $notification): ?>
