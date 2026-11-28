@@ -237,7 +237,11 @@ function iworks_customer_product_price(array $service): array
         $marketPremium = max(1.0, min(4.0,(float)(function_exists('setting')
             ? setting('diaspora_cac_service_multiplier','1.6') : '1.6')));
         $rate = function_exists('fx_ngn_per_usd') ? max(1.0,fx_ngn_per_usd()) : 1600.0;
-        $amount = round($amount * $marketPremium / $rate,2);
+        try {
+            $amount = function_exists('cac_market_start_price')
+                ? cac_market_start_price($amount,$slug==='cac-business-name'?'business':'company','USD')
+                : round($amount * $marketPremium / $rate,2);
+        } catch (Throwable $error) { $amount=0; }
         $currency = 'USD';
     }
 

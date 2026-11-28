@@ -195,6 +195,8 @@ jobs:
           php tests/f06_notification_outbox_test.php
           php tests/support_followup_worker_safety_test.php
           php tests/f13_cac_quote_consistency_test.php
+          php tests/cac_diaspora_pricing_test.php
+          bash -n scripts/deploy_cac_diaspora_checkout.sh
           php tests/remediation_release_gate_test.php
           php tests/cpanel_finalize_release_contract_test.php
           php tests/chat_upgrade_operator_contract_test.php

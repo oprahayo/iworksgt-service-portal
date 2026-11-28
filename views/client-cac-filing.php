@@ -284,7 +284,9 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
           <p>Verify names and documents before generating an invoice. CAC filing starts only after payment verification.</p></div></div>
         <?php if ($cacQuote): ?>
           <div class="iw-cac-total"><span>Total iWorks service and selected add-ons</span><strong><?= e(money((float)$cacQuote['total'],$cacQuote['currency'])) ?></strong>
-            <small>Base filing support: ₦<?= e(number_format((float)$cacQuote['base_ngn'],0)) ?><?php if(($cacQuote['extras_ngn']['registered_office'] ?? 0)>0): ?> · Registered office: ₦<?= e(number_format((float)$cacQuote['extras_ngn']['registered_office'],0)) ?><?php endif; ?><?php if(($cacQuote['extras_ngn']['privacy_advisory'] ?? 0)>0): ?> · Privacy advisory: ₦<?= e(number_format((float)$cacQuote['extras_ngn']['privacy_advisory'],0)) ?><?php endif; ?></small>
+            <small>Base filing support: <?= e(money((float)$cacQuote['display_base'],$cacQuote['currency'])) ?><?php foreach(['registered_office'=>'Registered office','privacy_advisory'=>'Privacy advisory'] as $key=>$label): if(($cacQuote['display_extras'][$key]??0)>0): ?> · <?= e($label) ?>: <?= e(money((float)$cacQuote['display_extras'][$key],$cacQuote['currency'])) ?><?php endif; endforeach; ?></small>
+            <?php if((float)$cacQuote['tax_amount']>0): ?><small>Tax: <?= e(money((float)$cacQuote['tax_amount'],$cacQuote['currency'])) ?></small><?php endif; ?>
+            <?php if($cacQuote['currency']==='USD'&&setting('cac_stripe_adaptive_pricing','0')==='1'): ?><small>Eligible local currencies may be offered by Stripe at payment, including EUR or GBP. Stripe displays its rate and any conversion charge before you pay.</small><?php endif; ?>
             <small><?= $business ? e(ucfirst((string)($filing['structure']??'sole'))) . ' · ' . count($people) . ' proprietor(s)' : count($people) . ' director(s)/owner(s)' ?></small>
           </div>
         <?php endif; ?>

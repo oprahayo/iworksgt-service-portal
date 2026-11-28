@@ -8500,6 +8500,12 @@ function start_gateway_checkout(int $invoiceId, int $clientId, int $methodId): s
             $payload['customer_email'] = (string) $client['email'];
         }
 
+        // Stripe converts presentment currency, not the frozen integration amount.
+        // Limit the explicit override to new guided CAC sessions; do not change unrelated products.
+        if ($currency==='USD' && setting('cac_stripe_adaptive_pricing','0')==='1'
+            && iworks_cac_owns_job_intake((int)$invoice['job_id'])) {
+            $payload['adaptive_pricing[enabled]']='true';
+        }
         $resp = gateway_form_post('https://api.stripe.com/v1/checkout/sessions', $payload, $secretKey);
         $checkoutUrl = (string) ($resp['url'] ?? '');
         $sessionId = (string) ($resp['id'] ?? '');

@@ -58,6 +58,22 @@
         <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Save registration pricing & options</button>
       </div>
     </form>
+    <hr class="my-4">
+    <details class="iw-cac-office-config" open>
+      <summary class="fw-semibold">International registration pricing</summary>
+      <p class="small text-muted mt-2">Set independent USD support fees for clients residing outside Nigeria. The proposed starting rates below remain inactive until enabled and saved. Optional office and privacy charges use the configured NGN/USD conversion, and configured tax is calculated before payment. Statutory charges are separate.</p>
+      <?php $diasporaDefaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25]; ?>
+      <form method="post" action="<?= e(url('services')) ?>" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+        <input type="hidden" name="form_action" value="save_cac_diaspora_pricing">
+        <?php foreach(['business'=>'Business Name · one proprietor','partner'=>'Each additional partner','company'=>'Private Ltd · up to ₦1m capital','growth'=>'Private Ltd · above ₦1m to ₦5m capital','director'=>'Each additional director'] as $key=>$label): ?>
+          <div class="col-md-4"><label class="form-label" for="cac-overseas-<?= e($key) ?>"><?= e($label) ?> (USD)</label><input class="form-control" id="cac-overseas-<?= e($key) ?>" type="number" name="cac_diaspora_<?= e($key) ?>_usd" min="<?= in_array($key,['business','company','growth'],true)?'0.01':'0' ?>" max="100000" step="0.01" value="<?= e(setting('cac_diaspora_'.$key.'_usd',(string)$diasporaDefaults[$key])) ?>" required></div>
+        <?php endforeach; ?>
+        <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" name="cac_diaspora_fixed_enabled" value="1" <?= checked_if(setting('cac_diaspora_fixed_enabled','0')==='1') ?>> Enable these fixed overseas prices for new registration quotations</label></div>
+        <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" name="cac_stripe_adaptive_pricing" value="1" <?= checked_if(setting('cac_stripe_adaptive_pricing','0')==='1') ?>> Allow Stripe local-currency checkout for USD CAC invoices</label><p class="small text-muted mb-0">Enable only after verifying Adaptive Pricing in your Stripe account and testing EUR/GBP in its sandbox. Stripe shows any conversion charge before payment; USD invoices and payment verification remain unchanged.</p></div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Save international pricing</button></div>
+      </form>
+    </details>
     <?php else: ?>
       <p class="small text-muted">Only admins can change the unified product's pricing.</p>
     <?php endif; ?>

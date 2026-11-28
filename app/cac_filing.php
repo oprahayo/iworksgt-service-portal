@@ -76,6 +76,36 @@ function cac_company_quote(int $directorCount, float $shareCapital = 1000000): f
     }
     return round($base + ($directorCount - 1) * cac_money_setting('cac_company_extra_director_ngn', 0), 2);
 }
+/** Independent overseas tariff. Disabled until an administrator approves it. */
+function cac_diaspora_fixed_enabled():bool {
+    return setting('cac_diaspora_fixed_enabled','0')==='1';
+}
+function cac_diaspora_rates():array {
+    $defaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25];
+    $rates=[];
+    foreach($defaults as $key=>$default){
+        $raw=setting('cac_diaspora_'.$key.'_usd',(string)$default);
+        if(!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<0||(float)$raw>100000)
+            throw new RuntimeException('International registration pricing is not configured.');
+        $rates[$key]=round((float)$raw,2);
+    }
+    if($rates['business']<=0||$rates['company']<=0||$rates['growth']<$rates['company'])
+        throw new RuntimeException('International registration pricing is not configured.');
+    return $rates;
+}
+function cac_diaspora_base_usd(string $kind,int $people,int $directors,float $capital=1000000):float {
+    $rates=cac_diaspora_rates();
+    return round($kind==='business'?$rates['business']+max(0,$people-1)*$rates['partner']:
+        ($capital>1000000?$rates['growth']:$rates['company'])+max(0,$directors-1)*$rates['director'],2);
+}
+/** Shared catalogue and checkout price; the existing multiplier is the fallback. */
+function cac_market_start_price(float $ngn,string $kind,string $market,float $capital=1000000):float {
+    if($market!=='USD')return round($ngn,2);
+    if(cac_diaspora_fixed_enabled())return cac_diaspora_base_usd($kind,1,1,$capital);
+    $premium=(float)setting('diaspora_cac_service_multiplier','1.6');
+    if(!is_finite($premium)||$premium<1||$premium>4)throw new RuntimeException('International CAC pricing is not configured.');
+    return round($ngn*$premium/max(1,fx_ngn_per_usd()),2);
+}
 function cac_filing_quote(string $kind, array $data): array {
     $people = is_array($data['people'] ?? null) ? $data['people'] : [];
     $directors = count(array_filter($people, static fn(array $person): bool =>
@@ -110,7 +140,8 @@ function cac_filing_quote(string $kind, array $data): array {
     $required = function_exists('iworks_client_country_currency')
         && is_array($actor) ? iworks_client_country_currency($actor) : '';
     if ($required !== '') $currency = $required;
-    if ($required === 'USD') {
+    $fixed = $required === 'USD' && cac_diaspora_fixed_enabled();
+    if ($required === 'USD' && !$fixed) {
         $premium = (float)setting('diaspora_cac_service_multiplier', '1.6');
         if (!is_finite($premium) || $premium < 1.0 || $premium > 4.0) {
             throw new RuntimeException('International CAC pricing is not configured.');
@@ -120,7 +151,19 @@ function cac_filing_quote(string $kind, array $data): array {
         $subtotalNgn = round($subtotalNgn * $premium, 2);
     }
     $fx = max(1, fx_ngn_per_usd());
-    $subtotal = $currency === 'NGN' ? $subtotalNgn : round($subtotalNgn / $fx, 2);
+    $displayBase = $currency==='NGN'?$baseNgn:round($baseNgn/$fx,2);
+    $displayExtras = array_map(static fn($v)=>$currency==='NGN'?(float)$v:round($v/$fx,2),$extras);
+    if($required==='USD'&&!$fixed){
+        $displayBase=round($baseNgn*$premium/$fx,2);
+        $displayExtras=array_map(static fn($v)=>round($v*$premium/$fx,2),$extras);
+    }
+    if($fixed){
+        $displayBase=cac_diaspora_base_usd($kind,count($people),$directors,(float)($data['share_capital']??1000000));
+        $subtotalNgn=round(($displayBase+array_sum($displayExtras))*$fx,2);
+    }
+    $subtotal = $fixed ? round($displayBase+array_sum($displayExtras),2) : ($currency === 'NGN' ? $subtotalNgn : round($subtotalNgn / $fx, 2));
+    // Reconcile the displayed breakdown exactly with existing invoice rounding.
+    $displayBase=round($subtotal-array_sum($displayExtras),2);
     $taxPercent = cac_filing_tax_percent();
     $taxAmount = round($subtotal * $taxPercent / 100, 2);
     $total = round($subtotal + $taxAmount, 2);
@@ -129,7 +172,7 @@ function cac_filing_quote(string $kind, array $data): array {
         'currency'=>$currency, 'subtotal'=>$subtotal, 'total'=>$total,
         'tax_percent'=>$taxPercent, 'tax_amount'=>$taxAmount,
         'base_ngn'=>$baseNgn, 'extras_ngn'=>$extras,
-        'subtotal_ngn'=>$subtotalNgn, 'fx'=>$fx,
+        'subtotal_ngn'=>$subtotalNgn, 'fx'=>$fx, 'display_base'=>$displayBase, 'display_extras'=>$displayExtras, 'fixed_diaspora'=>$fixed,
     ];
 }
 function cac_filing_decode(array $row): array {

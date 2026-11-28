@@ -1903,6 +1903,24 @@ try {
                 try {
                     $serviceAction = (string) ($_POST['form_action'] ?? '');
 
+                    if ($serviceAction === 'save_cac_diaspora_pricing') {
+                        $rates=[];
+                        foreach (['business','partner','company','growth','director'] as $key) {
+                            $value=filter_var($_POST['cac_diaspora_'.$key.'_usd']??null,FILTER_VALIDATE_FLOAT);
+                            if($value===false||!is_finite((float)$value)||$value<0||$value>100000)throw new RuntimeException('Enter valid USD registration prices.');
+                            $rates[$key]=round((float)$value,2);
+                        }
+                        if($rates['business']<=0||$rates['company']<=0||$rates['growth']<$rates['company'])throw new RuntimeException('Set positive base prices and a growth fee at least equal to the company fee.');
+                        db()->beginTransaction();
+                        try {
+                            foreach($rates as $key=>$value)set_setting('cac_diaspora_'.$key.'_usd',number_format($value,2,'.',''));
+                            set_setting('cac_diaspora_fixed_enabled',isset($_POST['cac_diaspora_fixed_enabled'])?'1':'0');
+                            set_setting('cac_stripe_adaptive_pricing',isset($_POST['cac_stripe_adaptive_pricing'])?'1':'0');
+                            db()->commit();
+                        } catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+                        flash('success','International CAC pricing preferences saved. Existing invoices remain unchanged.');
+                        redirect(url('services',['section'=>'cac-pricing']));
+                    }
                     if ($serviceAction === 'save_cac_pricing') {
                         $amounts = [];
                         foreach ([
