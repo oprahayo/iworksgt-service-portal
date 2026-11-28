@@ -106,6 +106,19 @@ function cac_market_start_price(float $ngn,string $kind,string $market,float $ca
     if(!is_finite($premium)||$premium<1||$premium>4)throw new RuntimeException('International CAC pricing is not configured.');
     return round($ngn*$premium/max(1,fx_ngn_per_usd()),2);
 }
+function cac_market_extra_price(float $ngn,string $market):float {
+    if($market!=='USD')return round($ngn,2);
+    if(cac_diaspora_fixed_enabled())return round($ngn/max(1,fx_ngn_per_usd()),2);
+    return cac_market_start_price($ngn,'business',$market);
+}
+function cac_market_partner_price(string $market):float {
+    if($market==='USD'&&cac_diaspora_fixed_enabled())return cac_diaspora_rates()['partner'];
+    return cac_market_extra_price(cac_money_setting('cac_business_partner_extra_ngn',15000),$market);
+}
+/** An acknowledgement token detects price changes; it is never a source of price authority. */
+function cac_quote_acknowledgement(array $quote):string {
+    return hash('sha256',implode('|',[(string)$quote['currency'],number_format((float)$quote['subtotal'],2,'.',''),number_format((float)$quote['tax_percent'],2,'.',''),number_format((float)$quote['total'],2,'.','')]));
+}
 function cac_filing_quote(string $kind, array $data): array {
     $people = is_array($data['people'] ?? null) ? $data['people'] : [];
     $directors = count(array_filter($people, static fn(array $person): bool =>
@@ -388,7 +401,7 @@ function cac_filing_missing(array $row): array {
     }
     return $errors;
 }
-function cac_filing_checkout(int $clientId,int $id): int {
+function cac_filing_checkout(int $clientId,int $id,?string $reviewedQuote=null): int {
     db()->beginTransaction();
     try {
         $raw=db_one('SELECT * FROM cac_filing_applications WHERE id=:id AND client_id=:client FOR UPDATE',['id'=>$id,'client'=>$clientId]);
@@ -397,6 +410,7 @@ function cac_filing_checkout(int $clientId,int $id): int {
         $errors=cac_filing_missing($row);
         if($errors)throw new RuntimeException($errors[0]);
         $quote=cac_filing_quote((string)$row['kind'],$row['data']);
+        if($reviewedQuote!==null&&!hash_equals(cac_quote_acknowledgement($quote),$reviewedQuote))throw new RuntimeException('Your quotation has changed. Review the updated total before continuing to payment.');
         // One current product; legacy business-name service IDs remain for historic jobs.
         $slug='company-registration';
         $service=get_service_by_slug($slug);

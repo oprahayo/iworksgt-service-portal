@@ -1593,7 +1593,7 @@ try {
                         redirect(url('applications'));
                     }
                     if ($action==='checkout') {
-                        $invoiceId=cac_filing_checkout($clientId,$filingId);
+                        $invoiceId=cac_filing_checkout($clientId,$filingId,(string)($_POST['reviewed_quote']??''));
                         redirect('invoice.php?id='.$invoiceId);
                     }
                     if ($action==='upload_document') {
@@ -1617,7 +1617,7 @@ try {
                         break;
                     }
                     flash('error',$e->getMessage());
-                    redirect(url('cac_filing',$filingId>0?['id'=>$filingId]:['type'=>$filingKind]));
+                    redirect(url('cac_filing',$filingId>0?(['id'=>$filingId]+($action==='checkout'?['step'=>'review']:[])):['type'=>$filingKind]));
                 }
             }
             $title = ($filingKind==='business'?'Business Name':'Company').' Registration - '.app_name();

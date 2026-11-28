@@ -230,7 +230,7 @@ function iworks_customer_product_price(array $service): array
         $currency = default_currency();
     }
     $amount = max(0.0, (float) ($service['price'] ?? 0));
-    if (in_array($slug, ['company-registration','cac-business-name'], true)
+    if ($amount>0 && in_array($slug, ['company-registration','cac-business-name'], true)
         && iworks_catalogue_market_currency() === 'USD') {
         // This display matches the default one-director / sole-proprietor
         // iWORKS-only guided quote; official filing fees remain separate.
@@ -239,7 +239,7 @@ function iworks_customer_product_price(array $service): array
         $rate = function_exists('fx_ngn_per_usd') ? max(1.0,fx_ngn_per_usd()) : 1600.0;
         try {
             $amount = function_exists('cac_market_start_price')
-                ? cac_market_start_price($amount,$slug==='cac-business-name'?'business':'company','USD')
+                ? cac_market_start_price($amount,($slug==='cac-business-name'||($service['name']??'')==='Business Registration')?'business':'company','USD')
                 : round($amount * $marketPremium / $rate,2);
         } catch (Throwable $error) { $amount=0; }
         $currency = 'USD';

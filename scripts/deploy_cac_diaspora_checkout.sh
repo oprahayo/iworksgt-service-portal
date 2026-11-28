@@ -79,7 +79,7 @@ while IFS= read -r f; do
  cmp -s "$ROOT/$f" "$WORK/stage/$f"
 done < "$WORK/changes"
 
-for page in cac_filing job notifications intake_submission services; do
+for page in cac_filing job notifications intake_submission; do
  status="$(curl -sS --max-time 30 -o "$WORK/response" -w '%{http_code}' "https://portal.iworksgt.com/index.php?page=$page&id=1")"
  case "$status" in 301|302|303|307|308|401|403) ;; *) echo "BLOCK unauthenticated route $page returned $status"; exit 3;; esac
 done

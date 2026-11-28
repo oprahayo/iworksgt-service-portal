@@ -17,6 +17,11 @@ $data=['people'=>[['role'=>'Director']],'currency'=>'NGN','share_capital'=>10000
 ok(cac_filing_quote('company',$data)['total']===60.0,'Existing overseas rates remain until enabled');
 $settings=['cac_diaspora_fixed_enabled'=>'1','cac_filing_tax_percent'=>'7.5'];
 $q=cac_filing_quote('company',$data);
+$ack=cac_quote_acknowledgement($q);
+ok(cac_market_partner_price('USD')===39.0&&cac_market_extra_price(50000,'USD')===31.25,'Option prices use the same tariff');
+$settings['cac_diaspora_company_usd']='139';
+ok(cac_quote_acknowledgement(cac_filing_quote('company',$data))!==$ack,'Changed price requires renewed review');
+unset($settings['cac_diaspora_company_usd']);
 ok($q['subtotal']===129.0&&$q['total']===138.68&&$q['currency']==='USD','Fixed USD price and tax');
 $display=iworks_customer_product_price(['slug'=>'company-registration','price'=>60000,'currency'=>'NGN']);
 ok($display['amount']===129.0&&$display['currency']==='USD','Catalogue matches checkout');

@@ -11,6 +11,14 @@ $privacyPerDirector = cac_money_setting('cac_privacy_advisory_per_director_ngn',
 $nameScreen = cac_name_review((string)($filing['first_choice'] ?? ''),$filingKind);
 $first = static fn(string $key): string => (string) ($filing[$key] ?? '');
 $clientCurrency = iworks_client_country_currency(current_user()) ?: 'NGN';
+$displayOptionPrice=static function(float $amount,string $kind='extra')use($clientCurrency):string{
+    // The isolated view smoke test deliberately stubs the quote service.
+    if(!function_exists('cac_market_extra_price'))return '₦'.number_format($amount,0);
+    try {
+        $amount=$kind==='partner'?cac_market_partner_price($clientCurrency):cac_market_extra_price($amount,$clientCurrency);
+        return money($amount,$clientCurrency);
+    }catch(Throwable $e){return 'confirmed at review';}
+};
 $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 'growth') ? '2000000' : '1000000');
 ?>
 <div class="iw-client-heading iw-client-heading-row">
@@ -60,7 +68,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               <option value="partnership" <?= $first('structure')==='partnership'?'selected':'' ?>>Partnership — 2 or more proprietors</option>
             </select>
           </div>
-          <p class="iw-cac-explain">Partnership pricing adds ₦<?= e(number_format(cac_money_setting('cac_business_partner_extra_ngn',15000),0)) ?> for each additional proprietor after the first. A sole proprietor cannot add partners.</p>
+          <p class="iw-cac-explain">Partnership pricing adds <?= e($displayOptionPrice(cac_money_setting('cac_business_partner_extra_ngn',15000),'partner')) ?> for each additional proprietor after the first. A sole proprietor cannot add partners.</p>
           <?php else: ?>
           <div class="iw-tm-fields">
             <div class="iw-tm-field"><label>Company type</label>
@@ -127,7 +135,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               <select id="cacAddressMode" name="filing[address_mode]">
                 <option value="own" <?= $first('address_mode')!=='virtual'?'selected':'' ?>>Use my own traceable Nigerian office address</option>
                 <?php if($virtualAddressAvailable): ?>
-                  <option value="virtual" <?= $first('address_mode')==='virtual'?'selected':'' ?>>Use iWorks managed registered office (+₦<?= e(number_format($virtualOfficePrice,0)) ?>)</option>
+                  <option value="virtual" <?= $first('address_mode')==='virtual'?'selected':'' ?>>Use iWorks managed registered office (+<?= e($displayOptionPrice($virtualOfficePrice)) ?>)</option>
                 <?php endif; ?>
               </select>
               <textarea id="cacAddress" rows="2" name="filing[business_address]" required <?= $first('address_mode')==='virtual'?'readonly':'' ?>><?= e($first('business_address')) ?></textarea>
@@ -144,7 +152,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
             <div class="iw-tm-field iw-tm-field-full iw-cac-advisory">
               <label class="iw-cac-checkbox">
                 <input type="checkbox" name="filing[privacy_advisory]" value="1" <?= !empty($filing['privacy_advisory'])?'checked':'' ?>>
-                Add optional director privacy and registered-address advisory (+₦<?= e(number_format($privacyPerDirector,0)) ?> per director)
+                Add optional director privacy and registered-address advisory (+<?= e($displayOptionPrice($privacyPerDirector)) ?> per director)
               </label>
               <p class="iw-cac-explain">Advisory only: personal data minimisation and lawful address arrangements. This does <strong>not</strong> hide names or beneficial ownership information CAC must make public. No secrecy or registration outcome is guaranteed.</p>
             </div>
@@ -305,6 +313,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
           onsubmit="return confirm('Submit this CAC registration request to iWorks and generate a payable invoice?');">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="form_action" value="checkout">
+          <input type="hidden" name="reviewed_quote" value="<?= $cacQuote?e(cac_quote_acknowledgement($cacQuote)):'' ?>">
           <label class="iw-cac-checkbox"><input type="checkbox" required>
             I confirm that the information is correct, each person consented to their documents and signature, and I understand iWorks will prepare the CAC submission after payment.</label>
           <button type="submit" class="iw-client-button" <?= $cacErrors!==[]?'disabled':'' ?>>Review completed · Continue to payment <i class="bi bi-arrow-right"></i></button>
