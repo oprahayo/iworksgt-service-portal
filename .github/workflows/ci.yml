@@ -309,6 +309,8 @@ jobs:
           npx playwright install chromium
           node tests/website_inbox_visual_test.mjs
           node tests/academy_responsive_visual_qa.mjs
+      - name: Verify CAC customer journey on isolated MySQL
+        run: php tests/cac_progress_integration_test.php
       - name: Save synthetic Academy screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -3,6 +3,7 @@ $filing = is_array($cacDraft['data'] ?? null) ? $cacDraft['data'] : [];
 $people = is_array($filing['people'] ?? null) && $filing['people'] !== [] ? $filing['people'] : [[]];
 $documents = is_array($cacDraft['docs'] ?? null) ? $cacDraft['docs'] : [];
 $editable = !$cacDraft || ($cacDraft['status'] ?? '') === 'draft';
+$submittedPaid=($cacSubmittedJob['payment_status_effective']??$cacSubmittedJob['payment_status']??'')==='paid';
 $business = $filingKind === 'business';
 $virtualAddressAvailable = cac_virtual_address_eligible();
 $virtualOfficePrice = cac_money_setting('cac_virtual_address_ngn',0);
@@ -20,7 +21,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
     <p>Answer a few questions at a time. Save your draft, add documents and review the final quote before paying.</p>
     <a class="iw-client-subtle-link" href="<?= e(url('cac_filing')) ?>">Change registration pathway</a>
   </div>
-  <span class="iw-client-status" data-state="<?= $editable ? 'draft' : 'payment' ?>"><?= $editable ? 'Draft application' : 'Awaiting payment' ?></span>
+  <span class="iw-client-status" data-state="<?= $editable ? 'draft' : 'payment' ?>"><?= $editable ? 'Draft application' : ($submittedPaid?'Application received':'Awaiting payment') ?></span>
 </div>
 <nav class="iw-cac-journey-progress" id="cacJourneyProgress" aria-label="Registration progress" hidden>
   <button type="button" data-cac-jump="1" aria-current="step"><span>1</span><strong>Business</strong></button>
@@ -34,9 +35,13 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
     <?php if (!$editable): ?>
       <section class="iw-tm-panel">
         <h2>Application submitted to iWorks</h2>
-        <p>Your registration request has been saved for processing. Payment is required before iWorks begins filing.</p>
+        <p><?= $submittedPaid?'Your payment is confirmed. Follow your registration journey for the latest progress. No additional registration intake form is required.':'Your registration request has been saved. Complete payment to begin processing.' ?></p>
+        <dl><dt>First proposed name</dt><dd><?= e((string)($filing['first_choice']??'')) ?></dd><dt>Second proposed name</dt><dd><?= e((string)($filing['second_choice']??'')) ?></dd></dl>
+        <?php if ($submittedPaid && !empty($cacSubmittedJob)): ?>
+          <a href="<?= e(url('job',['id'=>(int)$cacSubmittedJob['id']])) ?>" class="iw-client-button">Track registration <i class="bi bi-arrow-right"></i></a>
+        <?php endif; ?>
         <?php if (!empty($cacDraft['invoice_id'])): ?>
-          <a href="<?= e('invoice.php?id=' . (int)$cacDraft['invoice_id']) ?>" class="iw-client-button">Review and pay invoice</a>
+          <a href="<?= e('invoice.php?id=' . (int)$cacDraft['invoice_id']) ?>" class="iw-client-button iw-client-button-soft"><?= $submittedPaid?'View invoice':'Review and pay invoice' ?></a>
         <?php endif; ?>
       </section>
     <?php else: ?>

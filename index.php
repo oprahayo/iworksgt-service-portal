@@ -1623,7 +1623,9 @@ try {
             $title = ($filingKind==='business'?'Business Name':'Company').' Registration - '.app_name();
             $cacQuote = null;
             $cacErrors = [];
-            if ($cacDraft) {
+            $cacSubmittedJob = ($cacDraft && !empty($cacDraft['job_id'])) ? get_job((int)$cacDraft['job_id']) : null;
+            if ($cacSubmittedJob && (int)$cacSubmittedJob['client_id']!==$clientId) $cacSubmittedJob=null;
+            if ($cacDraft && $cacDraft['status']==='draft') {
                 try { $cacQuote = cac_filing_quote($filingKind,$cacDraft['data']); }
                 catch(Throwable $e){$cacErrors[]=$e->getMessage();}
                 $cacErrors = array_merge($cacErrors,cac_filing_missing($cacDraft));
