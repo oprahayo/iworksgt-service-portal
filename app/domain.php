@@ -9591,10 +9591,28 @@ function unread_notification_count(int $userId): int
 
 function list_notifications_for_user(int $userId, int $limit = 50): array
 {
-    return db_all(
+    $rows = db_all(
         'SELECT * FROM notifications WHERE user_id = :user_id ORDER BY created_at DESC LIMIT ' . (int) $limit,
         ['user_id' => $userId]
     );
+    // Old notifications are retained but no longer tell guided CAC customers
+    // to complete forms which the wizard already captured.
+    $checked=[];
+    foreach($rows as &$row){
+        $obsolete=($row['title']??'')==='Intake form required'
+            || (($row['title']??'')==='Job update' && str_starts_with((string)($row['message']??''),'Action required: Please complete the intake form(s) to enable processing.'));
+        if(!$obsolete)continue;
+        $params=[];parse_str((string)parse_url((string)($row['target_url']??''),PHP_URL_QUERY),$params);
+        $jid=(int)($params['id']??0);
+        if(($params['page']??'')!=='job'||$jid<1)continue;
+        if(!array_key_exists($jid,$checked))$checked[$jid]=iworks_cac_owns_job_intake($jid);
+        if($checked[$jid]){
+            $row['title']='Registration information received';
+            $row['message']='Your guided CAC application already contains the required registration information. Open your order to view progress.';
+        }
+    }
+    unset($row);
+    return $rows;
 }
 
 function get_notification_for_user(int $notificationId, int $userId): ?array

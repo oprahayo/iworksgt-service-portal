@@ -29,6 +29,8 @@ ok((int)db_one('SELECT COUNT(*) n FROM intake_submissions WHERE job_id=:j',['j'=
 foreach($formIds as $form)db_execute("INSERT INTO intake_submissions(intake_form_id,service_id,job_id,client_user_id,form_version_hash,schema_snapshot_json,data_json,files_json,status,created_at,updated_at) VALUES(:f,:s,:j,:c,'fixture','{}','{}','{}','draft',NOW(),NOW())",['f'=>$form,'s'=>$service,'j'=>$job,'c'=>$clientId]);
 ok(intake_job_completion_summary($job)['all_submitted']&&list_job_intake_submissions_for_user($job,$client)===[],'Historical duplicate forms not required or visible');
 ok(count(list_job_intake_submissions($job))===2,'Original historical records retained');
+create_notification($clientId,'Intake form required','Old duplicate form reminder',url('job',['id'=>$job]));
+$historical=list_notifications_for_user($clientId,20);ok($historical[0]['title']==='Registration information received','Obsolete reminder corrected without deleting history');
 $send=static function(array $actor,string $code,string $note='',int $proof=0)use($job):void{
  $events=iw_cac_progress_get($job);$last=$events?end($events):[];
  iw_cac_progress_append($actor,$job,$code,$note,$proof,(string)($last['event_id']??''));

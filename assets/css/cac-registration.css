@@ -164,3 +164,5 @@
 @media(max-width:600px){.iw-cac-progress{padding:11px}.iw-cac-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.iw-cac-event{padding:9px}.iw-cac-progress h2{font-size:17px}}
 
 .iw-client-notification{position:relative;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;text-decoration:none}.iw-client-notification .badge{position:absolute;top:0;right:0;font-size:10px}.iw-client-notification i{font-size:18px}.iw-client-topbar-right{min-width:0}@media(max-width:420px){.iw-client-notification{width:34px}.iw-client-topbar-right .iw-client-account-name{display:none}}
+
+.iw-cac-status-pill[data-tone=failed]{background:#fee2e2;color:#991b1b}.iw-cac-status-pill[data-tone=pending]{background:#eef2f6;color:#475569}
