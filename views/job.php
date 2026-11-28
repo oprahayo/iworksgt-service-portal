@@ -40,6 +40,7 @@ if (!empty($job['managed_by_admin_name'])) {
     <span><i class="bi bi-file-earmark-lock"></i> Secure CAC registration details and proprietor/director documents are attached to this job.</span>
     <a class="btn btn-sm btn-outline-primary" href="<?= e(url('cac_review',['id'=>(int)$cacLinked['id']])) ?>">Review CAC filing</a>
   </div>
+  <?php require __DIR__.'/partials/cac-progress.php'; ?>
 <?php endif; ?>
 
 <?php if ($user['role'] === 'client' && $jobPaymentStatus !== 'paid' && !empty($invoice)): ?>
@@ -168,7 +169,7 @@ if (!empty($job['managed_by_admin_name'])) {
       </div>
     </div>
 
-    <?php if ($jobStatus !== 'closed' && is_array($intakeSubmissions ?? null) && $intakeSubmissions): ?>
+    <?php if ($jobStatus !== 'closed' && is_array($intakeSubmissions ?? null) && $intakeSubmissions && empty($cacLinked)): ?>
       <div class="card mb-3">
         <div class="card-body">
           <h2 class="h5">Intake Forms</h2>

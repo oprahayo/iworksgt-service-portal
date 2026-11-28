@@ -5868,6 +5868,7 @@ function list_job_intake_submissions(int $jobId): array
 
 function list_job_intake_submissions_for_user(int $jobId, array $user): array
 {
+    if (($user['role'] ?? '') === 'client' && iworks_cac_owns_job_intake($jobId)) return [];
     $all = list_job_intake_submissions($jobId);
     $out = [];
     foreach ($all as $submission) {
@@ -5879,8 +5880,16 @@ function list_job_intake_submissions_for_user(int $jobId, array $user): array
     return $out;
 }
 
+/** Guided CAC applications already contain the registration intake and documents. */
+function iworks_cac_owns_job_intake(int $jobId): bool
+{
+    if ($jobId < 1 || !schema_table_exists('cac_filing_applications')) return false;
+    return (bool)db_one("SELECT c.id FROM cac_filing_applications c JOIN jobs j ON j.id=c.job_id AND j.client_id=c.client_id WHERE c.job_id=:job AND c.kind IN ('business','company') AND c.status<>'draft' LIMIT 1",['job'=>$jobId]);
+}
+
 function intake_job_completion_summary(int $jobId): array
 {
+    if (iworks_cac_owns_job_intake($jobId)) return ['required_total'=>0,'submitted_total'=>0,'pending_total'=>0,'all_submitted'=>true];
     $rows = list_job_intake_submissions($jobId);
     if (!$rows) {
         return [
@@ -5985,6 +5994,7 @@ function sync_intake_submission_agent_from_job(int $jobId): void
 
 function maybe_prepare_job_intake_requirements(int $jobId, int $actorUserId, string $trigger = 'job_created'): void
 {
+    if (iworks_cac_owns_job_intake($jobId)) return;
     $job = get_job($jobId);
     if (!$job) {
         return;
@@ -6885,6 +6895,10 @@ function delete_job_file(int $jobId, int $fileId, int $actorUserId): void
         throw new RuntimeException('File not found.');
     }
 
+    if (iworks_cac_owns_job_intake($jobId)) {
+        require_once __DIR__.'/cac_progress.php';
+        if (iw_cac_progress_file_referenced($jobId,$fileId)) throw new RuntimeException('This file is evidence for a registration update and cannot be removed.');
+    }
     db_execute('DELETE FROM job_files WHERE id = :id AND job_id = :job_id', [
         'id' => $fileId,
         'job_id' => $jobId,

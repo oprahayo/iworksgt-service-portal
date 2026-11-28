@@ -232,7 +232,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <link rel="stylesheet" href="assets/css/app.css">
   <link rel="stylesheet" href="assets/css/reviews.css">
   <link rel="stylesheet" href="assets/css/emoji-rating.css?v=20261113-live1">
-  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261113-cac1">
+  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261128-journey1">
   <link rel="stylesheet" href="assets/css/brand-color-pass.css?v=20261113-live1">
   <link rel="stylesheet" href="assets/css/site-launch-polish.css?v=20261113-launch2">
   <?php if ($currentPage === 'jobs'): ?><link rel="stylesheet" href="assets/css/customer-focused-checkout.css?v=20261113-catalog1"><?php endif; ?>

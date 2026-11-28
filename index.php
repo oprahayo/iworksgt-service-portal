@@ -2370,6 +2370,11 @@ try {
                 $ajaxResponse = null;
 
                 try {
+                    if ($action === 'cac_progress') {
+                        require_once __DIR__.'/app/cac_progress.php';
+                        iw_cac_progress_append($user,$jobId,(string)($_POST['event_code']??''),(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0),(string)($_POST['expected_event']??''));
+                        flash('success','Registration update saved.');
+                    }
                     if ($action === 'add_comment') {
                         $comment = trim($_POST['comment'] ?? '');
                         if ($comment !== '') {
@@ -2510,6 +2515,14 @@ try {
                 : null;
             $intakeSubmissions = list_job_intake_submissions_for_user($jobId, $user);
             $intakeSummary = intake_job_completion_summary($jobId);
+            $cacProgress = [];
+            if ($cacLinked) {
+                require_once __DIR__.'/app/cac_progress.php';
+                $cacProgress = iw_cac_progress_get($jobId);
+                if (($user['role']??'')==='client') {
+                    $comments = array_values(array_filter($comments,static fn(array $c):bool=>!(($c['comment_type']??'')==='system' && str_starts_with((string)($c['comment']??''),'Action required: Please complete the intake form(s) to enable processing.'))));
+                }
+            }
 
             $title = $job['job_code'] . ' - ' . app_name();
             require __DIR__ . '/views/partials/header.php';
@@ -2536,6 +2549,10 @@ try {
             if (!can_access_intake_submission($user, $intakeSubmission)) {
                 http_response_code(403);
                 exit('You do not have access to this intake submission.');
+            }
+            if (($user['role']??'')==='client' && iworks_cac_owns_job_intake((int)$intakeSubmission['job_id'])) {
+                if (method_is('POST')) { http_response_code(409); header('Content-Type: application/json'); echo json_encode(['success'=>false,'message'=>'Your CAC submission already contains the required information.']); break; }
+                redirect(url('job',['id'=>(int)$intakeSubmission['job_id']]));
             }
 
             if (method_is('POST')) {

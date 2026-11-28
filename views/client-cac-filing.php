@@ -232,12 +232,12 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
       <?php if ($cacDraft): ?>
       <section class="iw-tm-panel iw-cac-documents iw-cac-journey-step" data-cac-stage="4">
         <div class="iw-tm-panel-head"><span class="iw-tm-section-number">4</span><div><h2>Secure documents</h2>
-          <p>Attach an ID, a passport photograph and a signed image for each person. Documents save immediately.</p></div></div>
+          <p>Attach an ID, a passport photograph and a signature for each person (sign on screen or upload an image). Documents save immediately.</p></div></div>
         <?php foreach ($people as $i=>$person): ?>
           <div class="iw-cac-doc-person">
             <h3><?= e((string)($person['full_name']??('Person '.($i+1)))) ?> <small>Person <?= $i+1 ?></small></h3>
             <div class="iw-cac-doc-grid">
-              <?php foreach (['id'=>'Government ID','photo'=>'Passport photograph','signature'=>'Signature image'] as $type=>$label): ?>
+              <?php foreach (['id'=>'Government ID','photo'=>'Passport photograph'] as $type=>$label): ?>
                 <?php $saved=$documents[$i][$type]??null; ?>
                 <label class="iw-cac-doc-label">
                   <span><i class="bi <?= $type==='id'?'bi-person-vcard':($type==='photo'?'bi-person-square':'bi-pen') ?>"></i> <?= e($label) ?></span>
@@ -249,8 +249,8 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
                 </label>
               <?php endforeach; ?>
             </div>
-            <details class="iw-cac-draw" data-cac-draw data-person="<?= $i ?>">
-              <summary><i class="bi bi-vector-pen"></i> Or draw your signature on screen</summary>
+            <details class="iw-cac-draw" open data-cac-draw data-person="<?= $i ?>">
+              <summary><i class="bi bi-vector-pen"></i> Sign on screen (recommended)</summary>
               <p>Sign using a mouse, finger or stylus. Only the person named above should provide their signature.</p>
               <canvas width="540" height="175" aria-label="Draw signature for person <?= $i+1 ?>"></canvas>
               <div class="iw-cac-sign-actions">
@@ -259,6 +259,14 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               </div>
               <small data-cac-sign-status></small>
             </details>
+            <details class="iw-cac-sign-upload"><summary>Upload a signature image instead</summary>
+              <?php $saved=$documents[$i]['signature']??null; ?>
+              <label class="iw-cac-doc-label"><span>Signature image</span>
+                <input type="file" accept=".jpg,.jpeg,.png" data-cac-upload data-person="<?= $i ?>" data-type="signature" aria-label="Upload signature for person <?= $i+1 ?>">
+                <small>Use a clear signature image · max 5MB</small>
+              </label>
+            </details>
+            <p data-cac-file-status="<?= $i ?>-signature" class="<?= $saved?'iw-cac-success':'' ?>"><?= $saved?'Signature saved: '.e((string)($saved['name']??'Signature')):'Signature not yet saved' ?></p>
           </div>
         <?php endforeach; ?>
       </section>

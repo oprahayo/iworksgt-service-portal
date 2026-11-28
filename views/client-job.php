@@ -57,6 +57,7 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
   </div>
 <?php endif; ?>
 
+<?php if (!empty($cacLinked)): require __DIR__.'/partials/cac-progress.php'; endif; ?>
 <div class="iw-client-detail-grid">
   <div class="iw-client-detail-main">
     <section class="iw-client-detail-panel">
@@ -196,7 +197,7 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
   </div>
 
   <aside class="iw-client-detail-aside">
-    <section class="iw-client-detail-panel">
+    <?php if (empty($cacLinked)): ?><section class="iw-client-detail-panel">
       <h2>Service progress</h2>
       <ol class="iw-client-timeline">
         <?php if (!$logs): ?><li><span>Order created</span><small><?= e((string) ($job['created_at'] ?? '')) ?></small></li><?php endif; ?>
@@ -205,7 +206,7 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
             <small><?= e((string) ($log['created_at'] ?? '')) ?></small></li>
         <?php endforeach; ?>
       </ol>
-    </section>
+    </section><?php endif; ?>
     <section class="iw-client-detail-panel iw-client-support-panel">
       <i class="bi bi-headset"></i>
       <h2>Need assistance?</h2>
