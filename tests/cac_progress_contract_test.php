@@ -1,0 +1,23 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../app/cac_progress.php';
+$ok=static function(bool $pass,string $msg){if(!$pass)throw new RuntimeException($msg);};
+$root=dirname(__DIR__);
+$read=static fn($p)=>file_get_contents($root.'/'.$p);
+$ok(iw_cac_progress_next('name_rejected')===['names_received'],'Rejected names must wait for customer response');
+$ok(iw_cac_progress_next('cac_query')===['query_received'],'Query must wait for response');
+$ok(iw_cac_progress_next('registered')===['documents_ready'],'Documents follow registration');
+$ok(iw_cac_progress_next('documents_ready')===[],'Final event must be final');
+$job=['payment_status'=>'paid','status'=>'pending','agent_id'=>4,'managed_by_admin_id'=>null];
+$ok(iw_cac_progress_staff(['role'=>'agent','id'=>4],$job),'Assigned staff can update');
+$ok(!iw_cac_progress_staff(['role'=>'agent','id'=>3],$job),'Unassigned agent denied');
+$ok(!iw_cac_progress_staff(['role'=>'client','id'=>4],$job),'Customer cannot publish staff updates');
+$job['payment_status']='unpaid';$ok(!iw_cac_progress_staff(['role'=>'agent','id'=>4],$job),'Unpaid job denied');
+$domain=$read('app/domain.php');$router=$read('index.php');$form=$read('views/client-cac-filing.php');
+$ok(str_contains($domain,'if (iworks_cac_owns_job_intake($jobId)) return;'),'Payment hook must skip wizard duplicates');
+$ok(str_contains($domain,"iworks_cac_owns_job_intake(\$jobId)) return ['required_total'=>0"),'Legacy duplicate forms cannot block processing');
+$ok(str_contains($router,"iworks_cac_owns_job_intake((int)\$intakeSubmission['job_id'])"),'Legacy direct form routes protected');
+$ok(strpos($form,'Sign on screen (recommended)')<strpos($form,'Upload a signature image instead'),'Signature must be primary');
+$ok(str_contains($read('views/partials/client-header.php'),'topbarUnreadBadge'),'Customer notification bell required');
+$ok(str_contains($read('views/partials/cac-progress.php'),'Publish & notify customer'),'Templated workflow required');
+echo "PASS CAC workflow state, role rules, duplicate intake prevention and notifications contract.\n";

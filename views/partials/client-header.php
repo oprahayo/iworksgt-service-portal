@@ -57,6 +57,9 @@ $clientLogo = logo_path();
         <a class="iw-client-top-home" href="<?= e(public_url('home')) ?>"><i class="bi bi-arrow-up-left"></i> Main website</a>
       </div>
       <div class="iw-client-topbar-right">
+        <a class="iw-client-notification" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" aria-label="Notifications">
+          <i class="bi bi-bell" aria-hidden="true"></i><span id="topbarUnreadBadge" class="badge rounded-pill text-bg-danger <?= ($unreadCount??0)>0?'':'d-none' ?>" data-unread="<?= (int)($unreadCount??0) ?>" data-latest="<?= (int)($latestNotificationId??0) ?>"><?= (int)($unreadCount??0) ?></span>
+        </a>
         <span class="iw-client-avatar" aria-hidden="true"><?= e(strtoupper(substr(trim((string) ($user['full_name'] ?? 'C')), 0, 1))) ?></span>
         <span class="iw-client-account-name"><?= e((string) ($user['full_name'] ?? 'Customer')) ?></span>
         <a href="logout.php" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></a>

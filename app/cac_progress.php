@@ -88,6 +88,12 @@ function iw_cac_progress_append(array $user,int $jobId,string $code,string $note
         $data=json_decode((string)$row['data_json'],true,512,JSON_THROW_ON_ERROR);
         $data['_iworks_progress_v1']=$events;
         db_execute('UPDATE cac_filing_applications SET data_json=:data,updated_at=:at WHERE id=:id',['data'=>json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),'at'=>now(),'id'=>(int)$row['id']]);
+        // Keep the general order status consistent with the specific workflow.
+        $targetStatus=in_array($code,['name_rejected','cac_query'],true)?'waiting_client':'in_progress';
+        if(in_array($job['status'],['pending','in_progress','waiting_client'],true)&&$job['status']!==$targetStatus){
+            db_execute('UPDATE jobs SET status=:status,updated_at=:at WHERE id=:id',['status'=>$targetStatus,'at'=>now(),'id'=>$jobId]);
+            record_job_status_change($jobId,(string)$job['status'],$targetStatus,(int)$user['id']);
+        }
         // Notifications and their durable email outbox are committed together.
         // Do not include revised names, identification or sensitive clarification in email.
         if($isClient){

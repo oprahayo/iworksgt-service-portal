@@ -169,6 +169,12 @@ if (!empty($job['managed_by_admin_name'])) {
       </div>
     </div>
 
+    <?php if (!empty($cacLinked) && !empty($intakeSubmissions) && has_role(['admin'])): ?>
+      <details class="mb-3"><summary>Historical duplicate intake records (not required)</summary>
+      <p class="small text-muted">These records are retained for review. The guided CAC submission is the source of registration data.</p>
+      <?php foreach($intakeSubmissions as $legacy): ?><p><a href="<?= e(url('intake_submission',['id'=>(int)$legacy['id']])) ?>"><?= e((string)$legacy['form_title']) ?></a></p><?php endforeach; ?>
+      </details>
+    <?php endif; ?>
     <?php if ($jobStatus !== 'closed' && is_array($intakeSubmissions ?? null) && $intakeSubmissions && empty($cacLinked)): ?>
       <div class="card mb-3">
         <div class="card-body">

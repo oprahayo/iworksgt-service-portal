@@ -5398,6 +5398,12 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
         throw new RuntimeException('You cannot update this job status.');
     }
 
+    if ($newStatus === 'delivered' && iworks_cac_owns_job_intake($jobId)) {
+        require_once __DIR__.'/cac_progress.php';
+        $registrationEvents=iw_cac_progress_get($jobId);
+        $lastRegistrationEvent=$registrationEvents?end($registrationEvents):[];
+        if (($lastRegistrationEvent['code']??'')!=='documents_ready') throw new RuntimeException('Record verified registration approval and documents ready before delivery.');
+    }
     $deliveredAt = $job['delivered_at'] ?? null;
     $deliveredBy = $job['delivered_by'] ?? null;
     $acceptedAt = $job['accepted_at'] ?? null;

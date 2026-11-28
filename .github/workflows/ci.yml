@@ -142,6 +142,8 @@ jobs:
           php tests/cac_registration_choice_ui_test.php
           php tests/cac_guided_render_test.php
           php tests/cac_launch_preparation_test.php
+          php tests/cac_progress_contract_test.php
+          bash -n scripts/deploy_cac_customer_journey.sh
           php tests/cac_unified_product_contract_test.php
           php tests/editorial_launch_contract_test.php
           php tests/portfolio_work_layout_contract_test.php

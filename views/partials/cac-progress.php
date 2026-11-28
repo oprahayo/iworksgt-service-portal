@@ -11,11 +11,12 @@ $staff=iw_cac_progress_staff($user,$job);
 $options=iw_cac_progress_next($lastCode);
 $templates=iw_cac_progress_templates();
 $clientAction=$open&&$client&&in_array($lastCode,['name_rejected','cac_query'],true);
+$isFinished=in_array($job['status'],['delivered','closed'],true);
 $proofs=$staff?iw_cac_progress_proofs((int)$job['id']):[];
 $existingFiles=array_column($files??[],'file_name','id');
 ?>
 <section class="iw-cac-progress" id="registration-progress" aria-label="Registration progress">
- <header><div><span class="iw-cac-kicker">REGISTRATION TRACKER</span><h2>Your registration journey</h2><p>Follow each verified update. Your application details are already saved.</p></div><span class="iw-cac-status-pill" data-tone="<?= $clientAction?'attention':($lastCode==='documents_ready'?'complete':'active') ?>"><?= e($clientAction?'Your response needed':($latest['title']??($assigned?'Assigned to team':($paid?'Payment confirmed':'Awaiting payment')))) ?></span></header>
+ <header><div><span class="iw-cac-kicker">REGISTRATION TRACKER</span><h2>Your registration journey</h2><p>Follow each verified update. Your application details are already saved.</p></div><span class="iw-cac-status-pill" data-tone="<?= $clientAction?'attention':($lastCode==='documents_ready'?'complete':'active') ?>"><?= e($job['status']==='cancelled'?'Cancelled':($isFinished?'Delivered':($clientAction?'Your response needed':($latest['title']??($assigned?'Assigned to team':($paid?'Payment confirmed':'Awaiting payment')))))) ?></span></header>
  <div class="iw-cac-steps">
  <?php foreach([['Application submitted',true],['Payment confirmed',$paid],['Team assigned',$assigned],['Name approved',in_array($lastCode,['name_approved','filing_submitted','cac_query','query_received','registered','documents_ready'],true)],['Registration approved',in_array($lastCode,['registered','documents_ready'],true)],['Documents ready',$lastCode==='documents_ready']] as $i=>[$label,$done]): ?>
   <span class="<?= $done?'is-done':'' ?>"><i class="bi <?= $done?'bi-check-circle-fill':'bi-circle' ?>" aria-hidden="true"></i><?= e($label) ?></span>
@@ -38,6 +39,8 @@ $existingFiles=array_column($files??[],'file_name','id');
  <?php if(!empty($event['proof_id'])&&isset($existingFiles[$event['proof_id']])): ?><a href="<?= e('download.php?id='.(int)$event['proof_id']) ?>"><i class="bi bi-file-earmark-arrow-down"></i> <?= e((string)$existingFiles[$event['proof_id']]) ?></a><?php endif; ?>
  </div></article>
  <?php endforeach; ?>
+ <?php if($paid&&$assigned): ?><article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-person-check"></i></span><div><h3>Processing team assigned</h3><p>Your request is assigned to the <?= !empty($job['agent_id'])?'processing agent':'administrator' ?>.</p></div></article><?php endif; ?>
+ <?php if($paid): ?><article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-check-lg"></i></span><div><h3>Payment confirmed</h3><p>Your payment is confirmed in the order record. No further registration form is required.</p></div></article><?php endif; ?>
  <article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-check-lg"></i></span><div><small><?= e((string)$job['created_at']) ?></small><h3>Application received</h3><p>Your registration information and documents were submitted through the guided application. No additional registration intake form is required.</p></div></article>
  </div>
  <?php if($staff&&$options): ?>

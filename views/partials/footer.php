@@ -925,6 +925,13 @@ $socialIcons = [
             var id = parseInt(String(item.id || 0), 10);
             if (!Number.isNaN(id) && id > latestSeen) {
               spawnToast(item);
+              try {
+                if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('iw-foreground-alerts-<?= (int)(current_user()['id']??0) ?>') === '1') {
+                  // Generic lock-screen text, never disclose names, order details or private queries.
+                  var alert = new Notification('iWorks Global update', {body:'Open your portal to view the latest update.',tag:'iworks-update-'+id});
+                  alert.onclick=function(){window.focus();window.location.href=notificationOpenUrl(item);alert.close();};
+                }
+              } catch (_) { /* In-app notification remains available on unsupported mobile browsers. */ }
             }
           });
           latestSeen = latestId;
