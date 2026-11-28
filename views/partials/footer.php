@@ -57,7 +57,7 @@ $socialIcons = [
 <?php else: ?>
 </main>
 
-<footer class="site-footer mt-4 py-4 border-top bg-white">
+<footer class="site-footer mt-4 py-4 border-top bg-white<?= !empty($iwGuestAccountPage)?' auth-page-footer':'' ?>">
   <div class="container d-flex flex-column flex-lg-row justify-content-between gap-2">
     <div class="small text-muted">&copy; <?= date('Y') ?> <?= e(footer_text()) ?>. All rights reserved.</div>
     <div class="d-flex align-items-center gap-2 flex-wrap">

@@ -6,7 +6,12 @@ try {
 } catch (Throwable $e) {
     $user = null;
 }
+// The controller resolves root and pretty-path login without a page query.
 $currentPage = $_GET['page'] ?? 'dashboard';
+if (!$user && isset($page) && is_string($page) && in_array($page,['login','register','forgot_password','otp','reset_password'],true)) {
+    $currentPage = $page;
+}
+$iwGuestAccountPage = !$user && in_array($currentPage,['login','register','forgot_password','otp','reset_password'],true);
 $logo = logo_path();
 $favicon = favicon_path();
 $seoDescriptionText = seo_description();
@@ -223,7 +228,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <link rel="apple-touch-icon" href="/assets/branding/iworks-favicon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <?php if (!$user && in_array($currentPage, ['login', 'register', 'forgot_password'], true)): ?>
+  <?php if ($iwGuestAccountPage): ?>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <?php else: ?>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -246,8 +251,8 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <?php if ($user && (string)($user['role'] ?? '') !== 'client'): ?><link rel="stylesheet" href="assets/css/admin-workspace-refresh.css?v=20261113a"><?php endif; ?>
   <?php if ($user && $currentPage === 'job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261113b"><?php endif; ?>
   <?php if (!$user && in_array($currentPage, ['login', 'register', 'forgot_password'], true)): ?>
-    <link rel="stylesheet" href="assets/css/auth-clean.css">
-    <link rel="stylesheet" href="assets/css/auth-compact.css?v=20261112c">
+    <link rel="stylesheet" href="/assets/css/auth-clean.css?v=20261128-auth2">
+    <link rel="stylesheet" href="/assets/css/auth-compact.css?v=20261128-auth2">
   <?php endif; ?>
   <link rel="stylesheet" href="assets/css/iworks-responsive-logo.css?v=20261113-logo1">
   <?php if (($user['role']??'')==='student' || in_array($currentPage, ['academy','academy_courses','academy_certificates','academy_profile'], true)): ?><link rel="stylesheet" href="/assets/css/academy.css?v=17"><?php endif; ?>
@@ -258,8 +263,11 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
       --brand-primary-dark: <?= e(brand_primary_dark_color()) ?>;
       --brand-accent: <?= e(brand_accent_color()) ?>;
     }
-    body { font-family: <?= !$user && in_array($currentPage, ['login', 'register', 'forgot_password'], true) ? "'Inter'" : "'Outfit'" ?>, sans-serif; }
+    body { font-family: <?= $iwGuestAccountPage ? "'Inter'" : "'Outfit'" ?>, sans-serif; }
   </style>
+  <?php if ($iwGuestAccountPage): ?>
+  <style id="iwGuestAccountLayout"><?php readfile(__DIR__.'/../../assets/css/auth-standalone.css'); ?></style>
+  <?php endif; ?>
 </head>
 <body class="<?= e($bodyClass) ?>">
 <?php require __DIR__ . '/portal-transition-overlay.php'; ?>
@@ -391,7 +399,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
 <main class="auth-main">
   <div class="auth-main-inner container">
 <?php else: ?>
-<nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
+<nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top<?= $iwGuestAccountPage?' iw-guest-account-nav':'' ?>">
   <div class="container">
     <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="<?= e(public_url('home')) ?>">
       <picture class="iw-auth-brand-picture">

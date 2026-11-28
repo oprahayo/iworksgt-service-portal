@@ -11,7 +11,7 @@
   <form class="iw-auth-form" method="post" action="<?= e(url('login')) ?>" target="_top">
     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
     <div><label for="iwLoginEmail">Email address</label><input id="iwLoginEmail" name="email" type="email" autocomplete="email" value="<?= e(old_input('email')) ?>" placeholder="you@example.com" required></div>
-    <div><label for="iwLoginPassword">Password</label><div class="iw-auth-password"><input id="iwLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Your password" required><button type="button" data-iw-password="iwLoginPassword" aria-label="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+    <div><label for="iwLoginPassword">Password</label><div class="iw-auth-password"><input id="iwLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Your password" required><button type="button" data-iw-password="iwLoginPassword" aria-label="Show password"><i class="bi bi-eye" aria-hidden="true"></i><span class="iw-auth-password-text">Show</span></button></div></div>
     <div class="iw-auth-form-options">
       <label class="iw-auth-remember"><input type="checkbox" name="remember_30days" value="1" <?= checked_if(!empty($_POST['remember_30days'])) ?>> Trust this device for 30 days</label>
       <a href="<?= e(url('forgot_password')) ?>" target="_top">Forgot password?</a>
@@ -37,7 +37,7 @@ document.querySelectorAll('[data-iw-password]').forEach(function (button) {
     var visible = input.type === 'password';
     input.type = visible ? 'text' : 'password';
     button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
-    button.innerHTML = visible ? '<i class="bi bi-eye-slash" aria-hidden="true"></i>' : '<i class="bi bi-eye" aria-hidden="true"></i>';
+    button.innerHTML = visible ? '<i class="bi bi-eye-slash" aria-hidden="true"></i><span class="iw-auth-password-text">Hide</span>' : '<i class="bi bi-eye" aria-hidden="true"></i><span class="iw-auth-password-text">Show</span>';
   });
 });
 document.querySelectorAll('[data-iw-auth-switch]').forEach(function (link) {

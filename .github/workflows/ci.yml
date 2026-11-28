@@ -200,6 +200,7 @@ jobs:
           php tests/cac_diaspora_pricing_test.php
           php tests/mobile_push_contract_test.php
           bash -n scripts/deploy_mobile_push_pilot.sh
+          bash -n scripts/deploy_mobile_auth_layout.sh
           bash -n scripts/deploy_cac_diaspora_checkout.sh
           php tests/remediation_release_gate_test.php
           php tests/cpanel_finalize_release_contract_test.php
@@ -321,6 +322,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
+          php tests/auth_mobile_render_test.php
+          node tests/auth_mobile_visual_test.mjs
           node tests/website_inbox_visual_test.mjs
           node tests/academy_responsive_visual_qa.mjs
       - name: Verify CAC customer journey on isolated MySQL
@@ -333,6 +336,7 @@ jobs:
           path: |
             docs/visual-qa/academy/*.png
             docs/visual-qa/communications/*.png
+            docs/visual-qa/auth/*.png
           if-no-files-found: ignore
 
   academy-preview:
