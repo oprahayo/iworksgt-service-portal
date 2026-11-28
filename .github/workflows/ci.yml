@@ -199,6 +199,7 @@ jobs:
           php tests/f13_cac_quote_consistency_test.php
           php tests/cac_diaspora_pricing_test.php
           php tests/mobile_push_contract_test.php
+          bash -n scripts/deploy_mobile_push_pilot.sh
           bash -n scripts/deploy_cac_diaspora_checkout.sh
           php tests/remediation_release_gate_test.php
           php tests/cpanel_finalize_release_contract_test.php

@@ -1,7 +1,7 @@
 
 (function(){
  const root=document.getElementById('iwMobilePush');if(!root)return;
- const button=root.querySelector('button'),status=root.querySelector('[role=status]');let config,reg;
+ const button=root.querySelector('button'),test=root.querySelector('[data-push-test]'),status=root.querySelector('[role=status]');let config,reg;
  const endpoint='/push-subscription.php';
  const report=msg=>{status.textContent=msg;};
  async function request(action,sub){
@@ -22,7 +22,7 @@
      if(!config.available){button.textContent='Disable alerts on this device';button.disabled=false;return;}
      reg=await navigator.serviceWorker.register('/portal-sw.js',{scope:'/'});
      await navigator.serviceWorker.ready;
-     button.disabled=false;button.textContent=config.registered?'Disable phone alerts':'Enable phone alerts';
+     test.hidden=!(config.can_test&&config.registered);button.disabled=false;button.textContent=config.registered?'Disable phone alerts':'Enable phone alerts';
      report(config.registered?'Phone alerts enabled for this sign-in.':'Receive updates even when the portal is closed, subject to your phone settings.');
    }catch(_){report('Background alerts are temporarily unavailable. Your inbox and email still work.');}
  }
@@ -33,7 +33,7 @@
        await request('disable');
        const active=reg||await navigator.serviceWorker.getRegistration('/');
        const sub=active&&await active.pushManager.getSubscription();if(sub)await sub.unsubscribe();
-       config.registered=false;button.textContent='Enable phone alerts';report('Phone alerts disabled for this sign-in.');return;
+       config.registered=false;test.hidden=true;button.textContent='Enable phone alerts';report('Phone alerts disabled for this sign-in.');return;
      }
      if(!config.available||!reg)return;
      const permission=await Notification.requestPermission();
@@ -41,11 +41,12 @@
      const encoded=config.public_key.replace(/-/g,'+').replace(/_/g,'/');
      const key=Uint8Array.from(atob(encoded+'='.repeat((4-encoded.length%4)%4)),c=>c.charCodeAt(0));
      let sub=await reg.pushManager.getSubscription();
-     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-     try{await request('subscribe',sub.toJSON());}catch(e){await sub.unsubscribe().catch(()=>{});throw e;}
-     config.registered=true;button.textContent='Disable phone alerts';report('Phone alerts enabled. New updates will appear on this device.');
+     const isNew=!sub;if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+     try{await request('subscribe',sub.toJSON());}catch(e){if(isNew)await sub.unsubscribe().catch(()=>{});throw e;}
+     config.registered=true;test.hidden=!config.can_test;button.textContent='Disable phone alerts';report('Phone alerts enabled. New updates will appear on this device.');
      try{localStorage.removeItem('iw-foreground-alerts-'+root.dataset.user);}catch(_){}
    }catch(e){report(e.message||'Could not update alerts.');}finally{button.disabled=false;}
  });
+ test.addEventListener('click',async()=>{test.disabled=true;try{await request('test');report('Test queued. Close the portal and check your phone notifications.');}catch(e){report(e.message);}finally{test.disabled=false;}});
  init();
 })();

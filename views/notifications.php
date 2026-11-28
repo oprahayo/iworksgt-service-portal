@@ -19,8 +19,9 @@
   <h2 class="h6"><i class="bi bi-phone"></i> Phone notifications</h2>
   <p class="small text-muted" role="status" aria-live="polite">Checking availability.</p>
   <button type="button" class="btn btn-outline-primary btn-sm align-self-start" disabled>Enable phone alerts</button>
+  <button type="button" data-push-test class="btn btn-outline-secondary btn-sm align-self-start mt-2" hidden>Send test notification</button>
 </section>
-<script src="/assets/js/mobile-push.js?v=1" defer></script>
+<script src="/assets/js/mobile-push.js?v=2" defer></script>
 <div class="card notification-center-card">
   <div class="card-body p-0">
     <?php foreach ($notifications as $notification): ?>

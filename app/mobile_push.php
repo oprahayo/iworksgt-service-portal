@@ -12,6 +12,9 @@ function iw_push_available():bool {
         && is_file(iw_push_private_dir().'/vendor/autoload.php')
         && schema_table_exists('mobile_push_devices') && schema_table_exists('mobile_push_queue');
 }
+function iw_push_account_allowed(array $user):bool {
+    return ($user['role']??'')==='admin'||setting('mobile_push_customer_enabled','0')==='1';
+}
 function iw_push_decode(string $value):string|false{
     if(!preg_match('/^[A-Za-z0-9_-]+$/D',$value))return false;
     return base64_decode(strtr($value,'-_','+/').str_repeat('=',(4-strlen($value)%4)%4),true);
@@ -37,7 +40,7 @@ function iw_push_session_token():string {
     return hash('sha256',(string)$_SESSION['iw_push_device_token']);
 }
 function iw_push_register(array $user,array $input):void{
-    if(!iw_push_available())throw new RuntimeException('Background alerts are not enabled.');
+    if(!iw_push_available()||!iw_push_account_allowed($user))throw new RuntimeException('Background alerts are not enabled for this account.');
     $sub=iw_push_validate($input);$hash=hash('sha256',$sub['endpoint']);$token=iw_push_session_token();
     $pdo=db();$pdo->beginTransaction();
     try{
@@ -61,6 +64,7 @@ function iw_push_revoke_session():void {
 }
 function iw_push_enqueue(int $notificationId,int $userId):void {
     if(!iw_push_available())return;
+    $account=find_user_by_id($userId);if(!$account||!iw_push_account_allowed($account))return;
     db_execute("INSERT IGNORE INTO mobile_push_queue(device_id,notification_id,status,attempts,next_attempt_at,created_at) SELECT id,:n,'pending',0,:at,:created FROM mobile_push_devices WHERE user_id=:u",['n'=>$notificationId,'u'=>$userId,'at'=>now(),'created'=>now()]);
 }
 function iw_push_payload():string {
