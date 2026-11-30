@@ -19,4 +19,15 @@ foreach(['root'=>['login',[]],'pretty-login'=>['login',[]],'query-login'=>['logi
  }
  file_put_contents($dir.'/'.$name.'.html',$html);
 }
-echo "PASS root, pretty and query login plus registration render with correct route and CSRF.\n";
+// Real authenticated shell, using only synthetic account data in the isolated CI database.
+foreach(['admin','client'] as $fixtureRole){
+ $GLOBALS['__current_user_cache']=['id'=>1,'role'=>$fixtureRole,'full_name'=>'iWorks Support — a deliberately long account name','email'=>'demo@example.invalid','country'=>'Nigeria'];
+ $_GET=['page'=>'dashboard'];$_POST=[];$_SERVER['REQUEST_URI']='/index.php?page=dashboard';$page='dashboard';$title='Dashboard - '.app_name();
+ ob_start();require __DIR__.'/../views/partials/header.php';
+ echo '<div style="min-height:1100px"><a id="fixturePdf" href="preview.php?id=901" data-file-preview data-file-name="Very-long-filename-for-mobile.pdf">Preview PDF</a> <a id="fixtureImage" href="preview.php?id=902" data-file-preview data-file-name="Image.png">Preview image</a></div>';
+ require __DIR__.'/../views/partials/footer.php';$html=ob_get_clean();
+ check_auth(str_contains($html,'id="iwPortalMobileLayout"')&&str_contains($html,'data-iw-account-menu')&&str_contains($html,'id="filePreviewOpenBtn"'),'Shared mobile controls must render');
+ file_put_contents($dir.'/portal-'.$fixtureRole.'.html',$html);
+}
+unset($GLOBALS['__current_user_cache']);
+echo "PASS sign-in, registration, OTP and authenticated portal shell rendering.\n";

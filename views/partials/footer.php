@@ -303,6 +303,8 @@ $socialIcons = [
     imageEl.classList.add('d-none');
     imageEl.removeAttribute('src');
     pdfEl.classList.add('d-none');
+    pdfEl.onload = null;
+    pdfEl.onerror = null;
     pdfEl.setAttribute('src', 'about:blank');
     videoEl.classList.add('d-none');
     videoEl.pause();
@@ -369,42 +371,20 @@ $socialIcons = [
   }
 
   function loadPdf(target, token, fileName, mime, sizeText) {
-    startPreviewTimeout(token, fileName, mime, sizeText);
-    var revealed = false;
-    var revealPdfStage = function () {
-      if (revealed || token !== activeToken) return;
-      revealed = true;
-      if (token !== activeToken) return;
-      if (previewLoadTimer) {
-        window.clearTimeout(previewLoadTimer);
-        previewLoadTimer = null;
-      }
-      stage.classList.remove('d-none');
-      loader.classList.add('d-none');
-      pdfEl.classList.remove('d-none');
-      pdfEl.onload = null;
-      pdfEl.onerror = null;
-    };
-
-    pdfEl.onload = function () {
-      revealPdfStage();
-    };
+    // Native iframe viewers need a visible box before navigation, particularly on mobile.
+    stage.classList.remove('d-none');
+    loader.classList.add('d-none');
+    pdfEl.classList.remove('d-none');
+    pdfEl.onload = null;
     pdfEl.onerror = function () {
       if (token !== activeToken) return;
-      showFallback(fileName, mime, sizeText, 'PDF could not be rendered in this browser. Use download.');
-      pdfEl.onload = null;
+      pdfEl.classList.add('d-none');
+      showFallback(fileName, mime, sizeText, 'Open the original file or download it if your browser cannot preview PDFs.');
       pdfEl.onerror = null;
     };
-
-    // Some browsers do not consistently fire iframe onload for inline PDFs.
-    window.setTimeout(revealPdfStage, 500);
-
     var pdfUrl = target.previewUrl;
     pdfUrl += (pdfUrl.indexOf('#') === -1 ? '#' : '&') + 'toolbar=1&navpanes=0&scrollbar=1&view=FitH';
-    // Give native mobile PDF viewers a visible, full-height iframe. The
-    // original-file action remains available if a browser cannot embed PDFs.
     pdfEl.src = pdfUrl;
-    revealPdfStage();
   }
 
   function loadVideo(target, token, fileName, mime, sizeText) {

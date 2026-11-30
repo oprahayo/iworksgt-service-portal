@@ -81,3 +81,13 @@
  .iw-job-document-actions .btn{min-height:42px}
 }
 @media(prefers-reduced-motion:reduce){.portal-sidebar{transition:none!important}}
+
+/* Keep the compact menu and preview controls usable with zoom/long names. */
+.iw-portal-account-trigger:focus-visible,.iw-portal-account-dropdown a:focus-visible{outline:2px solid #c74f0b;outline-offset:2px}
+@media(max-width:991.98px){
+ .file-preview-modal #filePreviewOpenBtn{white-space:nowrap}
+ .file-preview-modal #filePreviewOpenBtn::after{content:'Open';font-size:12px}
+ .iw-portal-account-trigger{max-width:76px}
+ .iw-portal-account-dropdown{max-width:min(220px,calc(100vw - 20px))}
+ .iw-client-topbar .iw-client-topbar-right #topbarUnreadBadge:not(.d-none){display:inline-block!important}
+}

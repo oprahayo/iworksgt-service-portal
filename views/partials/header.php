@@ -263,6 +263,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
     body { font-family: <?= $iwGuestAccountPage ? "'Inter'" : "'Outfit'" ?>, sans-serif; }
   </style>
   <?php if ($iwGuestAccountPage): ?>
+  <meta name="robots" content="noindex,nofollow">
   <style id="iwGuestAccountLayout"><?php readfile(__DIR__.'/../../assets/css/auth-standalone.css'); ?></style>
   <?php endif; ?>
   <?php if ($user): ?><style id="iwPortalMobileLayout"><?php if(is_readable(__DIR__.'/../../assets/css/portal-mobile-workspace.css')) readfile(__DIR__.'/../../assets/css/portal-mobile-workspace.css'); ?></style><?php endif; ?>
