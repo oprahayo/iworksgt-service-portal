@@ -4,7 +4,7 @@ set -Eeuo pipefail
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=deec8e6e61eb053ee3e32ea274ee780a9681b1c7
-RELEASE=9ff87ed8eb760dd11f5acb318d5c0391dc762e48
+RELEASE=f63a237893d78efc88af0677ea2c6713853bb3d8
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PHP_BIN="${IWORKS_PHP_BIN:-php}"
 if [[ -z "${IWORKS_PHP_BIN:-}" ]]; then
