@@ -264,6 +264,7 @@ try {
                 catch(Throwable $e){flash('error','We could not submit your request. Please try again or contact iWorks.');}
                 redirect(public_url('service',['slug'=>'business-launch']));
             }
+            $service=['slug'=>'business-launch','name'=>'iWorks Business Launch','short_description'=>'Business launch packages for Nigerian entrepreneurs and diaspora founders, with foreign ownership assessment.','price'=>0,'currency'=>'NGN'];
             $title='Business Launch - '.app_name();
             $pageSeo=['metaTitle'=>'Start a business in Nigeria from anywhere | iWorks Business Launch','metaDescription'=>'Business launch packages for local founders, diaspora Nigerians and foreign investors. Compare registration, branding and website support packages.'];
             $publicHeaderConfig=get_public_header_config();$publicServices=list_public_services_catalog();$publicServiceCategories=list_public_service_categories();$publicFooterData=get_public_footer_data('services');

@@ -16,10 +16,10 @@ $user=function_exists('current_user')?current_user():null;
   <?php if($m=flash('error')): ?><div class="iw-launch-alert iw-launch-error" role="alert"><?= e($m) ?></div><?php endif; ?>
   <section class="iw-launch-prices" aria-label="Business launch packages">
     <?php foreach($plans as $key=>$plan): $other=$market==='USD'?'NGN':'USD'; ?>
-    <article class="iw-launch-plan"><h2><?= e($plan['name']) ?></h2><p><?= e($plan['summary']) ?></p><div class="iw-launch-fee"><?= e(iw_business_launch_amount($plan[$market],$market)) ?></div><div class="iw-launch-alt"><?= $market==='USD'?'Nigeria resident fee':'International resident fee' ?>: <?= e(iw_business_launch_amount($plan[$other],$other)) ?></div><ul><?php foreach($plan['items'] as $item): ?><li><i class="bi bi-check2" aria-hidden="true"></i><span><?= e($item) ?></span></li><?php endforeach; ?></ul><a href="#launch-request" class="iw-launch-btn" data-launch-choose="<?= e($key) ?>">Choose package <i class="bi bi-arrow-right"></i></a></article>
+    <article class="iw-launch-plan"><h2><?= e($plan['name']) ?></h2><p><?= e($plan['summary']) ?></p><div class="iw-launch-fee"><?= e(iw_business_launch_amount($plan[$market],$market)) ?></div><div class="iw-launch-alt"><?= $market==='USD'?'International resident fee':'Nigeria resident fee' ?> · <?= $market==='USD'?'Nigeria':'International' ?>: <?= e(iw_business_launch_amount($plan[$other],$other)) ?></div><ul><?php foreach($plan['items'] as $item): ?><li><i class="bi bi-check2" aria-hidden="true"></i><span><?= e($item) ?></span></li><?php endforeach; ?></ul><a href="<?= e(public_url('service',['slug'=>'business-launch','plan'=>$key])) ?>#launch-request" class="iw-launch-btn" data-launch-choose="<?= e($key) ?>">Choose package <i class="bi bi-arrow-right"></i></a></article>
     <?php endforeach; ?>
   </section>
-  <p class="iw-launch-note">Prices are professional-service fees for the listed standard scope. Official fees, capital, permits, office rental, additional requirements and applicable tax are separate and will be confirmed in your quotation before payment. Foreign participation requires a specialist assessment; government approval and bank account opening are not guaranteed. Domain and hosting renewals after year one are separate.</p>
+  <p class="iw-launch-note">Prices are professional-service fees for the listed standard scope. Official fees, capital, permits, office rental, additional requirements and applicable tax are separate and will be confirmed in your quotation before payment. Foreign or uncertain ownership receives a bespoke quotation after a free initial assessment; the displayed standard package fees do not determine the foreign incorporation price.  government approval and bank account opening are not guaranteed. Domain and hosting renewals after year one are separate.</p>
   <form class="iw-launch-form" id="launch-request" method="post" action="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">
     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="business_launch_request">
     <h2>Start your business</h2><p>Two short steps. No account or payment required to request your quotation.</p>
@@ -35,6 +35,7 @@ $user=function_exists('current_user')?current_user():null;
       <div class="iw-launch-actions"><button type="button" class="iw-launch-btn" data-launch-next hidden>Continue <i class="bi bi-arrow-right"></i></button></div>
     </div>
     <div data-launch-step="2">
+      <div class="iw-launch-total" data-launch-confirm-total aria-live="polite"></div>
       <div class="iw-launch-fields">
         <label class="iw-launch-wide">Full name<input name="full_name" autocomplete="name" maxlength="150" value="<?= e((string)($user['full_name']??'')) ?>" required></label>
         <label>Email<input type="email" name="email" autocomplete="email" maxlength="190" value="<?= e((string)($user['email']??'')) ?>" required></label>
@@ -44,12 +45,29 @@ $user=function_exists('current_user')?current_user():null;
       <div class="iw-launch-actions"><button class="iw-launch-back" type="button" data-launch-back hidden>Back</button><button type="submit" class="iw-launch-btn">Request my quotation <i class="bi bi-arrow-right"></i></button></div>
     </div>
   </form>
+  <section class="iw-launch-faq" aria-labelledby="iwLaunchFaq" style="max-width:700px;margin:32px auto 0"><h2 id="iwLaunchFaq" style="font-size:23px">Frequently asked questions</h2>
+  <details style="padding:14px 0;border-bottom:1px solid #e1e6eb"><summary>Can I register a business in Nigeria while living abroad?</summary><p class="iw-launch-note">Yes, we coordinate remote registration support for Nigerian founders abroad. Identity verification, business address and official requirements still apply.</p></details>
+  <details style="padding:14px 0;border-bottom:1px solid #e1e6eb"><summary>Can a foreign national establish a company in Nigeria?</summary><p class="iw-launch-note">Foreign participation is assessed individually. Share capital, investment registration, business permits and sector requirements can differ. See the <a href="https://nipc.gov.ng/faq">Nigerian Investment Promotion Commission guidance</a>.</p></details>
+  <details style="padding:14px 0;border-bottom:1px solid #e1e6eb"><summary>What is included in the business launch price?</summary><p class="iw-launch-note">The prices cover the professional service scope listed in each package. Government fees, applicable tax, additional permits and rental are itemised before payment. You receive a confirmed quotation first.</p></details>
+  </section>
 </main>
 <script>
 (function(){
 const form=document.getElementById('launch-request'),one=form.querySelector('[data-launch-step="1"]'),two=form.querySelector('[data-launch-step="2"]'),next=form.querySelector('[data-launch-next]'),back=form.querySelector('[data-launch-back]'),plan=form.elements.launch_plan,residence=form.elements.launch_residence,ownership=form.elements.launch_ownership,total=form.querySelector('[data-launch-total]');
 const plans=<?= json_encode($plans,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
-function price(){const specialist=['foreign','unsure'].includes(ownership.value);if(specialist)plan.value='global';const p=plans[plan.value],currency=residence.value==='nigeria'?'NGN':'USD';total.textContent=p&&residence.value?('Professional fee: '+(currency==='USD'?'$':'₦')+p[currency].toLocaleString('en-US')+(specialist?' · Specialist assessment before final quote.':' · Official fees and tax confirmed separately.')):'Choose a package and residence to see your fee.';}
+const confirmation=form.querySelector('[data-launch-confirm-total]');
+function price(){const p=plans[plan.value],currency=residence.value==='nigeria'?'NGN':'USD',specialist=['foreign','unsure'].includes(ownership.value);
+let message='Choose a package and residence to see your fee.';
+if(p&&residence.value){message=specialist?'Custom quotation · '+p.name+' selected as scope reference. Free initial ownership assessment.':p.name+' · Professional fee: '+(currency==='USD'?'
+function stage(n){one.hidden=n===2;two.hidden=n===1;next.hidden=false;back.hidden=false;form.querySelector('[data-launch-step-label]').textContent=n===1?'1. Your business':'2. Contact details';if(n===2)form.elements.full_name.focus();}
+document.querySelectorAll('[data-launch-choose]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();plan.value=a.dataset.launchChoose;stage(1);price();form.scrollIntoView({block:'start'});plan.focus({preventScroll:true});}));
+[plan,residence,ownership].forEach(x=>{x.addEventListener('change',price);x.addEventListener('input',price);});window.addEventListener('pageshow',price);
+next.addEventListener('click',()=>{for(const x of one.querySelectorAll('input,select,textarea'))if(!x.reportValidity())return;stage(2);});back.addEventListener('click',()=>stage(1));
+form.addEventListener('invalid',e=>{if(one.contains(e.target))stage(1);},true);form.addEventListener('submit',e=>{price();if(one.hidden===false){e.preventDefault();next.click();}else{form.querySelector('[type=submit]').disabled=true;}});stage(1);price();
+})();
+</script>
+:'₦')+p[currency].toLocaleString('en-US')+' · Official fees and tax confirmed separately.';}
+total.textContent=message;confirmation.textContent=message;}
 function stage(n){one.hidden=n===2;two.hidden=n===1;next.hidden=false;back.hidden=false;form.querySelector('[data-launch-step-label]').textContent=n===1?'1. Your business':'2. Contact details';if(n===2)form.elements.full_name.focus();}
 document.querySelectorAll('[data-launch-choose]').forEach(a=>a.addEventListener('click',()=>{plan.value=a.dataset.launchChoose;stage(1);price();}));
 [plan,residence,ownership].forEach(x=>x.addEventListener('change',price));

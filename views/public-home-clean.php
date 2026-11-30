@@ -241,7 +241,7 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
         <p><?= e($introduction) ?></p>
         <div class="iw-clean-actions">
           <a class="iw-clean-btn iw-clean-btn-primary" href="<?= e($primaryHref) ?>"><?= e($primaryLabel) ?><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-          <a class="iw-clean-text-link" href="<?= e($businessUrl) ?>">Register a business <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          <a class="iw-clean-text-link" href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">Explore our packages <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </div>
         <p class="iw-clean-detail">Order online <span aria-hidden="true">·</span> Submit documents <span aria-hidden="true">·</span> Track your request</p>
       </div>
@@ -284,6 +284,7 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
     <?php endif; ?>
   </section>
 
+  <section class="iw-clean-section" aria-labelledby="iwHomeLaunchTitle" style="padding-block:32px;background:#fff7f1"><div class="container public-container" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px"><div style="max-width:660px"><span class="iw-clean-overline">ENTREPRENEUR PACKAGES</span><h2 id="iwHomeLaunchTitle" style="font-size:clamp(24px,3.8vw,40px);margin:8px 0">iWorks Business Launch</h2><p style="color:#657386;margin:0">Start a Nigerian business from anywhere. Combine registration, branding and digital setup with a package designed for your stage of growth.</p></div><a class="iw-clean-btn iw-clean-btn-primary" href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">Explore packages <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></section>
   <section class="iw-clean-section iw-clean-services" aria-labelledby="iw-clean-services-title">
     <div class="container public-container">
       <div class="iw-clean-section-head">
@@ -310,7 +311,7 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
           <span>Explore digital <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #f0d7c6;background:#fff9f5;border-radius:10px;padding:16px;margin:16px 0"><div><strong>iWorks Business Launch</strong><p style="font-size:13px;color:#657386;margin:5px 0 0">Starting a business? Get registration, branding and digital setup in one package.</p></div><a href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>" style="font-weight:650;color:#c65312">Explore launch packages <i class="bi bi-arrow-right"></i></a></div>
+      
       <a class="iw-clean-all-services" href="<?= e(public_url('services')) ?>">View all services <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
 
     </div>

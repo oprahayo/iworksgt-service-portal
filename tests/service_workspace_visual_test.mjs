@@ -14,11 +14,16 @@ try {
       if(view==='business-launch'){
         await page.locator('[data-launch-choose=starter]').click();
         await page.locator('[name=launch_residence]').selectOption('abroad');
+        await page.locator('[name=launch_ownership]').selectOption('nigerian');
+        assert.match(await page.locator('[data-launch-total]').innerText(),/99/);
+        await page.locator('[name=launch_residence]').selectOption('nigeria');
+        assert.match(await page.locator('[data-launch-total]').innerText(),/49,000/);
+        await page.locator('[name=launch_plan]').selectOption('professional');assert.match(await page.locator('[data-launch-total]').innerText(),/349,000/);
         await page.locator('[name=launch_ownership]').selectOption('foreign');
-        assert.equal(await page.locator('[name=launch_plan]').inputValue(),'global');
-        assert.match(await page.locator('[data-launch-total]').innerText(),/1,599/);
+        assert.equal(await page.locator('[name=launch_plan]').inputValue(),'professional');
+        assert.match(await page.locator('[data-launch-total]').innerText(),/Custom quotation/);
         await page.locator('[name=launch_activity]').fill('Consulting');await page.locator('[data-launch-next]').click();
-        assert.equal(await page.locator('[data-launch-step="2"]').isVisible(),true);await page.locator('[data-launch-back]').click();
+        assert.equal(await page.locator('[data-launch-step="2"]').isVisible(),true);assert.match(await page.locator('[data-launch-confirm-total]').innerText(),/Custom quotation/);await page.locator('[data-launch-back]').click();
         assert.equal(await page.locator('[data-launch-step="1"]').isVisible(),true);
       }
       if(view==='tracking'){
