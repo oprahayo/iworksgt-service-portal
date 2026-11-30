@@ -107,7 +107,8 @@ check_home(substr_count($html, 'class="iw-clean-step"') === 3, 'Home should have
 check_home(substr_count($html, '<details>') >= 6, 'Home should offer expanded collapsible FAQs.');
 check_home(str_contains($html, 'Can I use iWorks if I live outside Nigeria?'), 'Remote/diaspora service FAQ missing.');
 check_home(str_contains($html, 'Can I pay in naira or US dollars?'), 'Currency FAQ missing.');
-check_home(substr_count($html, '<section') <= 9, 'Keep marketing sections concise, including the requested illustrated benefits.');
+check_home(substr_count($html, '<section') <= 10, 'Keep marketing sections concise, including the requested illustrated benefits.');
+check_home(substr_count($html,'id="iwHomeLaunchTitle"')===1 && str_contains($html,'Explore our packages') && str_contains($html,'/services/business-launch'), 'Business Launch has separate prominent discovery without changing the existing service catalogue.');
 check_home(substr_count($html, 'class="iw-home-benefits"') === 1, 'Illustrated benefit section must appear once.');
 check_home(str_contains($html, 'class="iw-home-case-stories"'), 'Honest case-study section must appear before support.');
 check_home(str_contains($html, 'Our published case studies will appear here.')
