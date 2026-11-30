@@ -174,8 +174,15 @@ function iw_job_review_request_state(array $job, ?int $clock=null):array {
     if ($legacy) $entries[]=['comment'=>'Legacy automatic invitation','created_at'=>$legacy['created_at'],'actor_name'=>null];
     usort($entries,static fn(array $a,array $b):int=>strcmp((string)$b['created_at'],(string)$a['created_at']));
     $last=$entries[0]??null;
-    $assumed=!$entries && ($job['status']??'')==='closed' && !empty($job['accepted_at']);
+    // Manual reminders cannot erase the slot reserved for an unknown earlier
+    // invitation. Existing generic markers already constitute known history.
+    $initialKnown=(bool)$legacy;
+    foreach($entries as $entry) {
+        if(in_array($entry['comment'],['Review invitation sent.','Automatic customer review invitation sent.','Legacy automatic invitation'],true)) $initialKnown=true;
+    }
+    $assumed=!$initialKnown && ($job['status']??'')==='closed' && !empty($job['accepted_at']);
     $lastAt=$last['created_at']??($assumed?$job['accepted_at']:null);
+    if($assumed && strtotime((string)$job['accepted_at'])>strtotime((string)$lastAt)) $lastAt=$job['accepted_at'];
     $count=count($entries)+($assumed?1:0);
     $allowed=iw_job_review_reminder_allowed($count,$lastAt,$clock);
     $reason=$count>=3?'Invitation limit reached.':(!$allowed?'Next reminder available 72 hours after the last invitation.':'');
@@ -199,7 +206,7 @@ function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null)
             if($manualActor!==null)throw new RuntimeException('Review already submitted or review storage is unavailable.');
             if($own)$pdo->commit();return false;
         }
-        $marker='Review invitation sent.';
+        $marker=$manualActor===null?'Automatic customer review invitation sent.':'Customer review invitation sent by the service team.';
         $state=iw_job_review_request_state($job);
         // Initial automatic delivery/closure invitation is sent once. A
         // newly closed job timestamp is not evidence that an invite was sent.
