@@ -29,23 +29,36 @@ echo "=== iWorks compact OTP and mobile workspace ==="
 curl -fsSL --retry 2 -H "Cache-Control: no-cache" "https://api.github.com/repos/oprahayo/iworksgt-service-portal/actions/runs/$RUN?fresh=$(date +%s)" -o "$WORK/ci.json"
 "$PHP" -r '$j=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);if(($j["name"]??"")==="CI"&&($j["head_sha"]??"")===$argv[2]&&($j["conclusion"]??"")==="success")exit(0);fwrite(STDERR,"BLOCK pinned CI: ".($j["status"]??"unknown")." / ".($j["conclusion"]??"pending")."\n");exit(3);' "$WORK/ci.json" "$SHA"
 echo "PASS pinned CI"
+mkdir -p "$WORK/helpers"
+for helper in patch_mobile_auth_layout.php patch_portal_mobile_header.php; do
+ curl -fsSL --retry 2 "$REPO/$SHA/scripts/$helper" -o "$WORK/helpers/$helper"
+ "$PHP" -l "$WORK/helpers/$helper"
+done
 : > "$WORK/existing"; : > "$WORK/added"; : > "$WORK/changes"
-for f in assets/css/portal-mobile-workspace.css views/partials/portal-account-menu.php views/otp.php views/partials/header.php views/partials/client-header.php views/partials/footer.php views/job.php; do
+for f in assets/css/auth-standalone.css assets/css/portal-mobile-workspace.css views/partials/portal-account-menu.php views/otp.php views/partials/header.php views/partials/client-header.php views/partials/footer.php views/job.php; do
  echo "Checking $f"
  [[ ! -L "$ROOT/$f" && -d "$(dirname "$ROOT/$f")" ]] || { echo "BLOCK unexpected path $f"; exit 3; }
  mkdir -p "$WORK/target/$(dirname "$f")" "$WORK/stage/$(dirname "$f")"
  curl -fsSL --retry 2 "$REPO/$SHA/$f" -o "$WORK/target/$f"
  if [[ -f "$ROOT/$f" ]] && cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "PASS already current $f"; continue; fi
  case "$f" in
-  assets/css/portal-mobile-workspace.css|views/partials/portal-account-menu.php)
+  assets/css/auth-standalone.css|assets/css/portal-mobile-workspace.css|views/partials/portal-account-menu.php)
    [[ ! -e "$ROOT/$f" ]] || { echo "BLOCK unexpected custom file $f"; exit 3; }
    cp "$WORK/target/$f" "$WORK/stage/$f"; echo "$f" >> "$WORK/added";;
+  views/partials/header.php)
+   [[ -f "$ROOT/$f" ]] || { echo "BLOCK missing live header"; exit 3; }
+   "$PHP" "$WORK/helpers/patch_portal_mobile_header.php" "$ROOT/$f" "$WORK/stage/$f"
+   echo "PASS precise header anchor merge"
+   echo "$f" >> "$WORK/existing";;
   *)
    [[ -f "$ROOT/$f" ]] || { echo "BLOCK missing live template $f"; exit 3; }
    curl -fsSL --retry 2 "$REPO/$BASE/$f" -o "$WORK/base"
    if cmp -s "$ROOT/$f" "$WORK/base"; then cp "$WORK/target/$f" "$WORK/stage/$f"
    else
     cp "$ROOT/$f" "$WORK/stage/$f"
+    if [[ "$f" == views/partials/footer.php ]]; then
+      "$PHP" "$WORK/helpers/patch_mobile_auth_layout.php" footer "$ROOT/$f" "$WORK/stage/$f"
+    fi
     code=0; diff -u --label "$f" --label "$f" "$WORK/base" "$WORK/target/$f" > "$WORK/change.diff" || code=$?
     [[ "$code" == 1 ]] || { echo "BLOCK invalid source diff $f"; exit 3; }
     patch --batch --forward --fuzz=0 "$WORK/stage/$f" "$WORK/change.diff" > "$WORK/patch.log" || { echo "BLOCK overlapping live changes $f; no files changed"; cat "$WORK/patch.log"; exit 3; }
@@ -69,6 +82,7 @@ done < "$WORK/changes"
 for page in login register; do
  curl -fsSL --max-time 35 "https://portal.iworksgt.com/index.php?page=$page" -o "$WORK/auth.html"
  grep -Fq "name=\"csrf_token\"" "$WORK/auth.html" || { echo "BLOCK $page authentication form missing"; exit 3; }
+ grep -Fq 'id="iwGuestAccountLayout"' "$WORK/auth.html" || { echo "BLOCK $page critical auth CSS missing"; exit 3; }
 done
 for page in job profile notifications otp; do
  status="$(curl -sS --max-time 35 -o "$WORK/response" -w "%{http_code}" "https://portal.iworksgt.com/index.php?page=$page&id=1")"

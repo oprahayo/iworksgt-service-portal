@@ -217,6 +217,7 @@ jobs:
           bash -n scripts/deploy_mobile_auth_layout.sh
           bash -n scripts/deploy_otp_layout.sh
           bash -n scripts/deploy_portal_mobile_otp.sh
+          php tests/portal_mobile_header_merge_test.php
           php tests/mobile_auth_patch_test.php
           bash -n scripts/deploy_cac_diaspora_checkout.sh
           php tests/remediation_release_gate_test.php
