@@ -7,7 +7,7 @@ try {
   const page=await browser.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   for(const width of [320,390,1280]) {
-    for(const view of ['dashboard','job','media','insights','insight-editor','author-editor','tracking','business-launch','services','service-edit','registration-edit','trademark-edit','trademark']) {
+    for(const view of ['dashboard','job','job-delivered','media','insights','insight-editor','author-editor','tracking','business-launch','services','service-edit','registration-edit','trademark-edit','trademark']) {
       await page.setViewportSize({width,height:900});
       await page.goto('file://'+resolve('test-results/services/'+view+'.html'));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,view+' must fit at '+width);
@@ -102,5 +102,5 @@ try {
     }
   }
   assert.deepEqual(errors,[],'Rendered pages must not throw JavaScript errors');
-  console.log('PASS 39 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
+  console.log('PASS 42 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
 } finally {await browser.close();}

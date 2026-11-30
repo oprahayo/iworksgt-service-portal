@@ -111,8 +111,8 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     if (!$job || (int) ($job['client_id'] ?? 0) !== $clientId) {
         throw new RuntimeException('This order does not belong to your account.');
     }
-    if ((string) ($job['status'] ?? '') !== 'closed' || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid') {
-        throw new RuntimeException('Reviews are available after an order is completed and closed.');
+    if (!in_array((string)($job['status']??''),['delivered','closed'],true) || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid') {
+        throw new RuntimeException('Reviews are available after a paid order has been delivered.');
     }
     if (job_review_for_order($jobId)) {
         throw new RuntimeException('You have already reviewed this order.');
@@ -137,7 +137,7 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
  * A row lock prevents concurrent duplicate reminders. No reminders after a review.
  */
 function iw_job_review_can_request(array $actor,array $job):bool {
-    return ($job['status']??'')==='closed'
+    return in_array(($job['status']??''),['delivered','closed'],true)
         && ($job['payment_status_effective']??$job['payment_status']??'')==='paid'
         && (($actor['role']??'')==='admin'
             || (($actor['role']??'')==='agent' && (int)($job['agent_id']??0)===(int)($actor['id']??0)));
@@ -150,9 +150,9 @@ function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null)
     try {
         db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$jobId]);
         $job=get_job($jobId);
-        if (!$job || ($job['status']??'')!=='closed' || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid'
+        if (!$job || !in_array(($job['status']??''),['delivered','closed'],true) || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid'
             || ($manualActor!==null && !iw_job_review_can_request($manualActor,$job))) {
-            if($manualActor!==null)throw new RuntimeException('Only authorised staff may request feedback for a paid completed order.');
+            if($manualActor!==null)throw new RuntimeException('Only authorised staff may request feedback for a paid delivered order.');
             if($own)$pdo->commit();return false;
         }
         if (!schema_table_exists('job_reviews') || job_review_for_order($jobId)) {

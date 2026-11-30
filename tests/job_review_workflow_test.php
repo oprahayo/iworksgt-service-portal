@@ -41,7 +41,8 @@ expect_review(job_review_emoji(2) === '😠', 'Lowest emoji should be the unhapp
 expect_review(validate_job_review_input(4,'',false)['rating'] === 8, 'Four emoji selection must map to eight stored points.');
 $fakeJob['status'] = 'in_progress';
 expect_rejected(static fn() => submit_job_review(4, $client, 5, 'Professional assistance and prompt delivery.', true), 'Unfinished order must not accept ratings.');
-$fakeJob['status'] = 'closed';
+$fakeJob['status'] = 'delivered';
+expect_review(iw_job_review_can_request(['role'=>'admin','id'=>1],$fakeJob),'Delivered order can request review.');
 expect_rejected(static fn() => submit_job_review(4, ['id'=>16, 'role'=>'client'], 5, 'Professional assistance and prompt delivery.', true), 'Other clients cannot rate a job.');
 expect_rejected(static fn() => submit_job_review(4, ['id'=>15, 'role'=>'admin'], 5, 'Professional assistance and prompt delivery.', true), 'Staff cannot post a client review.');
 submit_job_review(4, $client, 5, 'Professional assistance and prompt delivery.', true);

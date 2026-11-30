@@ -5457,6 +5457,7 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
             iw_job_review_request($jobId,$changedBy);
         } elseif ($targetId === (int) $job['client_id'] && $newStatus === 'delivered') {
             iw_job_delivery_notification($job);
+            iw_job_review_request($jobId,$changedBy);
         } else {
             create_notification($targetId, 'Job status updated', 'Status changed to ' . str_replace('_', ' ', $newStatus) . '.', url('job', ['id' => $jobId]));
         }

@@ -54,11 +54,14 @@ if (!empty($job['managed_by_admin_name'])) {
 
 <?php if ($jobStatus === 'delivered'): ?>
   <div class="alert alert-success">
-    <div class="fw-semibold mb-1">This job has been delivered.</div>
+    <div class="fw-semibold mb-1">Work completed and delivered</div><p class="small mb-2">Customer acceptance is still pending. Delivery is complete; the existing revision window remains available until the order is closed.</p>
     <div class="small text-muted mb-2">
       Delivered<?= !empty($job['delivered_at']) ? ' on ' . e((string) $job['delivered_at']) : '' ?>
       <?= !empty($job['delivered_by_name']) ? ' by ' . e((string) $job['delivered_by_name']) : '' ?>.
     </div>
+    <?php if(has_role(['admin'])&&$jobPaymentStatus==='paid'): ?>
+      <form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>" class="mb-2" onsubmit="return confirm('Close this delivered order now? This ends the customer’s normal revision window.');"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="update_status"><input type="hidden" name="status" value="closed"><button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check2-circle"></i> Mark completed and close</button></form>
+    <?php endif; ?>
     <?php if ($canClientAcceptDelivery): ?>
       <div class="d-flex flex-column gap-2">
         <div class="d-flex flex-wrap gap-2">
@@ -89,27 +92,28 @@ if (!empty($job['managed_by_admin_name'])) {
 <?php elseif ($jobStatus === 'closed'): ?>
   <div class="alert alert-secondary">
     This job is closed<?= !empty($job['accepted_at']) ? ' on ' . e((string) $job['accepted_at']) : '' ?>.
-    <?php if (iw_job_review_can_request($user,$job)): ?>
-      <?php if (!empty($clientOrderReview)): ?>
-        <span class="badge text-bg-success">Customer review received</span>
-      <?php else: ?>
-        <form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>" class="mt-2">
-          <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-          <input type="hidden" name="form_action" value="request_order_review">
-          <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-envelope"></i> Send review request</button>
-          <small class="text-muted d-block">At most once every 48 hours; up to three reminders.</small>
-        </form>
-      <?php endif; ?>
-    <?php endif; ?>
+ 
   </div>
 <?php endif; ?>
 
 
-<?php if ($isClientOwner && $jobStatus === 'closed'): ?>
+<?php if(iw_job_review_can_request($user,$job)): 
+$reviewInvites=array_values(array_filter($comments??[],static fn($c)=>($c['comment_type']??'')==='system'&&($c['comment']??'')==='Review invitation sent.'));
+$inviteDates=array_column($reviewInvites,'created_at');rsort($inviteDates);
+$canSendReview=iw_job_review_reminder_allowed(count($reviewInvites),$inviteDates[0]??null,time());
+?>
+<section class="card mb-3"><div class="card-body d-flex align-items-center justify-content-between gap-2 flex-wrap"><div><h2 class="h6 mb-1">Customer review</h2>
+<?php if(!empty($clientOrderReview)): ?><p class="small mb-0 text-success">Review received</p>
+<?php elseif($reviewInvites): ?><p class="small mb-0 text-muted">Invitation sent <?= e((string)($inviteDates[0]??'')) ?> · <?= count($reviewInvites) ?> of 4</p>
+<?php else: ?><p class="small mb-0 text-muted">Request feedback now. No need to close the order first.</p><?php endif; ?></div>
+<?php if(empty($clientOrderReview)): ?><form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="request_order_review"><button class="btn btn-sm btn-outline-primary" type="submit" <?= $canSendReview?'':'disabled' ?>><i class="bi bi-envelope"></i> <?= $reviewInvites?'Send reminder':'Send review request' ?></button><?php if(!$canSendReview): ?><small class="text-muted d-block">48-hour interval · maximum 3 reminders</small><?php endif; ?></form><?php endif; ?>
+</div></section><?php endif; ?>
+
+<?php if ($isClientOwner && in_array($jobStatus,['delivered','closed'],true) && $jobPaymentStatus==='paid'): ?>
   <section class="iw-job-feedback mb-3" aria-labelledby="iw-job-feedback-title">
     <?php if (!empty($clientOrderReview)): ?>
       <h2 class="h5" id="iw-job-feedback-title">Your review</h2>
-      <p class="mb-2 fw-semibold">You rated this completed order <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
+      <p class="mb-2 fw-semibold">You rated this delivered order <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
       <?php if (trim((string) ($clientOrderReview['feedback'] ?? '')) !== ''): ?>
         <p class="mb-2"><?= nl2br(e((string) $clientOrderReview['feedback'])) ?></p>
       <?php endif; ?>
@@ -120,7 +124,7 @@ if (!empty($job['managed_by_admin_name'])) {
       </p>
     <?php else: ?>
       <h2 class="h5" id="iw-job-feedback-title">How was your experience?</h2>
-      <p class="small text-muted">Your order is complete. Tap the emoji that best describes your experience.</p>
+      <p class="small text-muted">Your work has been delivered. Tap the emoji that best describes your experience. Submitting a review does not close your order or waive revision rights.</p>
       <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="form_action" value="submit_order_review">
