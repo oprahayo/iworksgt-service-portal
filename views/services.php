@@ -208,6 +208,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
 
 
 <?php if(!$serviceFormMode): ?>
+<div class="iw-svc-panel" style="padding:14px"><strong>iWorks Business Launch</strong><p class="small text-muted mb-2">Dedicated package product. Requests arrive in Communications; confirm scope and use the existing custom service order workflow to invoice.</p><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-primary" href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">View packages</a><a class="btn btn-sm btn-outline-secondary" href="<?= e(url('website_inbox',['q'=>'business-launch'])) ?>">Launch requests</a></div></div>
 <?php require_once __DIR__.'/../app/launch_packages.php'; ?>
 <div class="iw-svc-toolbar">
   <div class="iw-svc-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="iwServiceSearch" class="form-control" aria-label="Search services" placeholder="Search services"></div>

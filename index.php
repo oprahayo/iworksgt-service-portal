@@ -251,6 +251,27 @@ try {
         && (!is_logged_in() || $requestedPrettyPublicPage
             || (should_enforce_split_domain() && request_host() === configured_host(public_base_url())))) {
         $publicSlug = $page === 'service' ? trim((string) ($_GET['slug'] ?? '')) : $page;
+        if ($page === 'service' && $publicSlug === 'business-launch') {
+            require_once __DIR__.'/app/business_launch.php';
+            if(method_is('POST')){
+                require_csrf();
+                try{
+                    if((string)($_POST['form_action']??'')!=='business_launch_request')throw new InvalidArgumentException('Invalid request.');
+                    $lead=iw_business_launch_request($_POST);
+                    save_website_lead($lead);
+                    flash('success','Your Business Launch request has been received. Our team will confirm the scope and send your quotation. No payment has been taken.');
+                }catch(InvalidArgumentException $e){flash('error',$e->getMessage());}
+                catch(Throwable $e){flash('error','We could not submit your request. Please try again or contact iWorks.');}
+                redirect(public_url('service',['slug'=>'business-launch']));
+            }
+            $title='Business Launch - '.app_name();
+            $pageSeo=['metaTitle'=>'Start a business in Nigeria from anywhere | iWorks Business Launch','metaDescription'=>'Business launch packages for local founders, diaspora Nigerians and foreign investors. Compare registration, branding and website support packages.'];
+            $publicHeaderConfig=get_public_header_config();$publicServices=list_public_services_catalog();$publicServiceCategories=list_public_service_categories();$publicFooterData=get_public_footer_data('services');
+            require __DIR__.'/views/partials/public-header.php';
+            require __DIR__.'/views/public-business-launch.php';
+            require __DIR__.'/views/partials/public-footer.php';
+            return;
+        }
         if ($page === 'service') {
             if (in_array((string)$publicSlug,['business-name-registration','business-name-registration-cac-nigeria'],true)) {
                 header('Location: ' . public_url('service',['slug'=>'cac-business-name']), true, 301);

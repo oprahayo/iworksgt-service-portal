@@ -41,6 +41,7 @@ $isAdminBlog=false;$GLOBALS['__current_user_cache']=['id'=>4,'role'=>'author','f
 $html['author-editor']=$render('blog.php',get_defined_vars());
 $GLOBALS['__current_user_cache']=['id'=>1,'role'=>'admin','full_name'=>'Demo Administrator','email'=>'admin@example.invalid'];$isAdminBlog=true;
 $layout=[];$publicTrackResult=null;$html['tracking']=$render('public-track-clean.php',get_defined_vars());
+$html['business-launch']=$render('public-business-launch.php',get_defined_vars());
 $html['services']=$render('services.php',get_defined_vars());
 $serviceFormMode=true;$editService=$service;
 $html['service-edit']=$render('services.php',get_defined_vars());

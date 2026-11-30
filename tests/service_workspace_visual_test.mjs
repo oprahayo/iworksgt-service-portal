@@ -7,10 +7,20 @@ try {
   const page=await browser.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   for(const width of [320,390,1280]) {
-    for(const view of ['dashboard','job','media','insights','insight-editor','author-editor','tracking','services','service-edit','registration-edit','trademark-edit','trademark']) {
+    for(const view of ['dashboard','job','media','insights','insight-editor','author-editor','tracking','business-launch','services','service-edit','registration-edit','trademark-edit','trademark']) {
       await page.setViewportSize({width,height:900});
       await page.goto('file://'+resolve('test-results/services/'+view+'.html'));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,view+' must fit at '+width);
+      if(view==='business-launch'){
+        await page.locator('[data-launch-choose=starter]').click();
+        await page.locator('[name=launch_residence]').selectOption('abroad');
+        await page.locator('[name=launch_ownership]').selectOption('foreign');
+        assert.equal(await page.locator('[name=launch_plan]').inputValue(),'global');
+        assert.match(await page.locator('[data-launch-total]').innerText(),/1,599/);
+        await page.locator('[name=launch_activity]').fill('Consulting');await page.locator('[data-launch-next]').click();
+        assert.equal(await page.locator('[data-launch-step="2"]').isVisible(),true);await page.locator('[data-launch-back]').click();
+        assert.equal(await page.locator('[data-launch-step="1"]').isVisible(),true);
+      }
       if(view==='tracking'){
         assert.equal(await page.locator('[data-iw-legacy-contact]').isVisible(),false);
         await page.locator('#iwTrackCode').fill('JOB-OLD-123');assert.equal(await page.locator('[data-iw-legacy-contact]').isVisible(),true);assert.equal(await page.locator('#iwTrackIdentifier').evaluate(e=>e.required),true);
@@ -87,5 +97,5 @@ try {
     }
   }
   assert.deepEqual(errors,[],'Rendered pages must not throw JavaScript errors');
-  console.log('PASS 36 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
+  console.log('PASS 39 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
 } finally {await browser.close();}
