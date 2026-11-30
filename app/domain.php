@@ -4643,12 +4643,7 @@ function maybe_auto_close_delivered_jobs(): void
             true
         );
         maybe_accrue_commission($jobId);
-        create_notification(
-            (int) $job['client_id'],
-            'Your order is complete — leave a review',
-            'Order ' . (string) ($job['job_code'] ?? '') . ' has been closed. Rate the experience on your order page.',
-            url('job', ['id' => $jobId])
-        );
+        automatically_request_job_review($jobId, $actorId);
     }
 }
 
@@ -5450,12 +5445,7 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
     ]));
     foreach ($targets as $targetId) {
         if ($targetId === (int) $job['client_id'] && $newStatus === 'closed') {
-            create_notification(
-                $targetId,
-                'Your order is complete — leave a review',
-                'Order ' . (string) ($job['job_code'] ?? '') . ' is complete. Please rate your experience on its order page.',
-                url('job', ['id' => $jobId])
-            );
+            automatically_request_job_review($jobId, $changedBy);
         } elseif ($targetId === (int) $job['client_id'] && $newStatus === 'delivered') {
             create_notification(
                 $targetId,

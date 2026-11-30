@@ -58,6 +58,15 @@ function iworks_order_intent_clear(): void
 /** Called after password, OTP, account creation and Google OAuth login. */
 function iworks_post_login_destination(?array $user): string
 {
+    $reviewJobId = (int) ($_SESSION['iworks_pending_review_job'] ?? 0);
+    unset($_SESSION['iworks_pending_review_job']);
+    if ($reviewJobId > 0 && ($user['role'] ?? '') === 'client') {
+        $reviewJob = get_job($reviewJobId);
+        if ($reviewJob && ($reviewJob['status'] ?? '') === 'closed'
+            && (int) $reviewJob['client_id'] === (int) $user['id']) {
+            return job_review_request_url($reviewJobId);
+        }
+    }
     $slug = iworks_order_intent_peek();
     if ($slug === 'trademark' && (string) ($user['role'] ?? '') === 'client') {
         return url('trademark');

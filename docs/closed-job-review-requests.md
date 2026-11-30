@@ -1,0 +1,7 @@
+# Closed-job review requests
+
+Admin and the assigned staff member (the existing internal `agent` role) can use Customer feedback on a closed job to request an honest review or copy the authenticated customer review link. Finance, unassigned staff and clients cannot send requests. The current customer-only review and explicit public consent are unchanged.
+
+The initial automatic invitation and up to two manual reminders share a per-job limit of three, with a 72-hour minimum interval. Requests stop after review submission. Sending records a portal notification, queues an email when enabled, and stores a system activity entry atomically; the entry survives inbox clearing. Older jobs use surviving automatic notification history or conservatively reserve one invitation slot using the closure date. Historical email delivery cannot be confirmed. External sharing is not a recorded or rate-limited portal notification. Login links resume only for the owning customer. No new database schema is required.
+
+Release: include app/job_reviews.php, app/domain.php, app/order_intent.php, index.php, views/job.php, views/client-job.php and views/partials/staff-customer-feedback.php in the existing cPanel deployment process. Verify with a test closed job, assigned staff, admin, unrelated staff, customer login, notification/email queue and review submission; no live customer messages are required for testing.

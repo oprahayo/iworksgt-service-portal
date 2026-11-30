@@ -5,12 +5,35 @@ declare(strict_types=1);
 $storedReview = null;
 $fakeJob = ['id' => 4, 'client_id' => 15, 'status' => 'closed', 'job_code' => 'JOB-4'];
 $lastQuery = '';
+$reviewHistory = [];
+$sentNotifications = [];
+$legacyNotification = null;
+$fakeJob['agent_id'] = 21;
+$fakeJob['payment_status'] = 'paid';
+class ReviewTestTransaction {
+    private bool $active = false;
+    public function inTransaction(): bool { return $this->active; }
+    public function beginTransaction(): bool { $this->active = true; return true; }
+    public function commit(): bool { $this->active = false; return true; }
+    public function rollBack(): bool { $this->active = false; return true; }
+}
+function db(): ReviewTestTransaction { static $pdo; return $pdo ??= new ReviewTestTransaction(); }
+function url(string $page, array $params = []): string { return 'index.php?' . http_build_query(['page'=>$page] + $params); }
+function create_notification(int $userId, string $title, string $message, string $target): void {
+    $GLOBALS['sentNotifications'][] = compact('userId','title','message','target');
+}
+function add_system_job_comment(int $jobId, int $actorId, string $comment, bool $notify): void {
+    if ($notify) throw new RuntimeException('Duplicate generic notifications must be suppressed.');
+    $GLOBALS['reviewHistory'][] = ['comment'=>$comment,'created_at'=>now(),'actor_name'=>'Staff'];
+}
 function is_configured(): bool { return true; }
 function schema_table_exists(string $table): bool { return true; }
 function now(): string { return '2026-11-12 11:00:00'; }
 function get_job(int $jobId): ?array { global $fakeJob; return $jobId === 4 ? $fakeJob : null; }
 function db_one(string $sql, array $params = []): ?array {
-    global $storedReview;
+    global $storedReview, $fakeJob, $legacyNotification;
+    if (str_contains($sql, 'FROM jobs WHERE id')) return (int) $params['id'] === 4 ? $fakeJob : null;
+    if (str_contains($sql, 'FROM notifications')) return $legacyNotification;
     return str_contains($sql, 'FROM job_reviews') ? $storedReview : null;
 }
 function db_execute(string $sql, array $params = []): int {
@@ -21,7 +44,7 @@ function db_execute(string $sql, array $params = []): int {
     }
     return 1;
 }
-function db_all(string $sql, array $params = []): array { global $lastQuery; $lastQuery = $sql; return []; }
+function db_all(string $sql, array $params = []): array { global $lastQuery, $reviewHistory; $lastQuery = $sql; return str_contains($sql, 'FROM job_comments') ? $reviewHistory : []; }
 function expect_review(bool $valid, string $message): void { if (!$valid) { throw new RuntimeException($message); } }
 function expect_rejected(callable $fn, string $message): void {
     try { $fn(); } catch (RuntimeException $e) { return; }
@@ -56,4 +79,43 @@ expect_review(str_contains($lastQuery, 'INNER JOIN jobs'), 'Only genuine jobs ca
 $jobView = file_get_contents(dirname(__DIR__) . '/views/job.php');
 expect_review(str_contains($jobView, 'form_action" value="submit_order_review"'), 'Completed order should display a feedback form.');
 expect_review(str_contains($jobView, 'publish_consent'), 'Publication consent must be explicit.');
+// Review-request authorization, cooldown, historical notifications and deep links.
+$admin = ['id'=>1,'role'=>'admin'];
+$staff = ['id'=>21,'role'=>'agent'];
+$otherStaff = ['id'=>22,'role'=>'agent'];
+$storedReview = null;
+$fakeJob['status'] = 'in_progress';
+expect_rejected(static fn() => request_job_review(4, $admin), 'Open jobs cannot request feedback.');
+$fakeJob['status'] = 'closed';
+expect_rejected(static fn() => request_job_review(4, $otherStaff), 'Unassigned staff must not request reviews.');
+expect_rejected(static fn() => request_job_review(4, $client), 'Clients cannot send invitations.');
+expect_rejected(static fn() => request_job_review(4, ['id'=>8,'role'=>'finance']), 'Finance cannot request feedback.');
+$fakeJob['accepted_at'] = now();
+automatically_request_job_review(4, 1);
+expect_review(count($sentNotifications) === 1 && count($reviewHistory) === 1, 'Automatic invitation and durable history required.');
+expect_review($sentNotifications[0]['userId'] === 15 && str_ends_with($sentNotifications[0]['target'], 'review=1#customer-feedback'), 'Invitation must target the customer and feedback section.');
+automatically_request_job_review(4, 1);
+expect_review(count($sentNotifications) === 1, 'Repeated automatic closure must not resend.');
+expect_rejected(static fn() => request_job_review(4, $staff), 'Immediate reminders must be rejected.');
+$reviewHistory[0]['created_at'] = '2026-11-08 10:00:00';
+request_job_review(4, $staff);
+expect_review(count($sentNotifications) === 2 && count($reviewHistory) === 2, 'Assigned staff can send an eligible reminder.');
+$reviewHistory[1]['created_at'] = '2026-11-08 11:00:00';
+request_job_review(4, $admin);
+expect_review(count($sentNotifications) === 3, 'Admin can send second reminder.');
+$reviewHistory[2]['created_at'] = '2026-11-08 12:00:00';
+expect_rejected(static fn() => request_job_review(4, $admin), 'Maximum of three invitations must be enforced.');
+$reviewHistory = [];
+$fakeJob['accepted_at'] = '2026-11-08 10:00:00';
+$legacyNotification = ['created_at'=>'2026-11-08 10:00:00'];
+expect_review(job_review_request_state($fakeJob)['count'] === 1, 'Historical automatic notification must count.');
+$legacyNotification = null;
+expect_review(job_review_request_state($fakeJob)['legacy_closure'], 'Cleared inbox must not imply a verified historical request.');
+submit_job_review(4, $client, 5, 'Everything was completed.', false);
+expect_rejected(static fn() => request_job_review(4, $admin), 'Reviewed orders must not receive reminders.');
+expect_review(!db()->inTransaction(), 'Review transactions must be closed.');
+$index = file_get_contents(dirname(__DIR__) . '/index.php');
+$staffView = file_get_contents(dirname(__DIR__) . '/views/partials/staff-customer-feedback.php');
+expect_review(str_contains($index, "request_job_review(\$jobId, \$user)"), 'Manual requests must use authenticated server-side authorization.');
+expect_review(str_contains($staffView, 'csrf_token') && str_contains($staffView, 'Copy review link'), 'Staff controls must be CSRF protected and shareable.');
 echo "job_review_workflow_test passed\n";

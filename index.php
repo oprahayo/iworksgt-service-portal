@@ -2305,6 +2305,9 @@ try {
             break;
 
         case 'job':
+            if (method_is('GET') && (string) ($_GET['review'] ?? '') === '1' && !is_logged_in()) {
+                $_SESSION['iworks_pending_review_job'] = max(0, (int) ($_GET['id'] ?? 0));
+            }
             require_login();
             maybe_auto_close_delivered_jobs();
             $jobId = (int) ($_GET['id'] ?? 0);
@@ -2401,6 +2404,11 @@ try {
                         }
                     }
 
+                    if ($action === 'request_customer_review') {
+                        request_job_review($jobId, $user);
+                        flash('success', 'Review request recorded and customer notified.');
+                    }
+
                     if ($action === 'submit_order_review') {
                         submit_job_review(
                             $jobId,
@@ -2452,10 +2460,15 @@ try {
                     break;
                 }
 
-                redirect(url('job', ['id' => $jobId]));
+                redirect($action === 'request_customer_review'
+                    ? url('job', ['id' => $jobId]) . '#staff-customer-feedback'
+                    : url('job', ['id' => $jobId]));
             }
 
             $job = get_job($jobId);
+            $staffReviewState = can_request_job_review($user, $job)
+                ? job_review_request_state($job)
+                : null;
             $clientOrderReview = ((string) ($user['role'] ?? '') === 'client' && (int) ($job['client_id'] ?? 0) === (int) $user['id'])
                 ? job_review_for_order($jobId)
                 : null;

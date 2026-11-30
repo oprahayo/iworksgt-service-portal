@@ -107,8 +107,8 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     if ($clientId <= 0 || (string) ($client['role'] ?? '') !== 'client') {
         throw new RuntimeException('Only the customer who placed the order can rate it.');
     }
-    $job = get_job($jobId);
-    if (!$job || (int) ($job['client_id'] ?? 0) !== $clientId) {
+    with_job_review_lock($jobId, static function (array $job) use ($jobId, $client, $clientId, $rating, $feedback, $publish): void {
+    if ((int) ($job['client_id'] ?? 0) !== $clientId) {
         throw new RuntimeException('This order does not belong to your account.');
     }
     if ((string) ($job['status'] ?? '') !== 'closed') {
@@ -131,6 +131,7 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
             'created_at' => now(),
         ]
     );
+    });
 }
 
 function list_public_job_reviews(int $limit = 4): array
@@ -149,4 +150,154 @@ function list_public_job_reviews(int $limit = 4): array
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT " . $limit
     );
+}
+
+/** Review requests use the durable job activity log, not deletable inbox items.
+ * The initial invitation and up to two reminders are allowed, 72 hours apart.
+ */
+const JOB_REVIEW_AUTO_LOG = 'Automatic customer review invitation sent.';
+const JOB_REVIEW_MANUAL_LOG = 'Customer review invitation sent by the service team.';
+const JOB_REVIEW_REQUEST_LIMIT = 3;
+const JOB_REVIEW_REQUEST_INTERVAL = 259200;
+
+function job_review_request_url(int $jobId): string
+{
+    return url('job', ['id' => $jobId, 'review' => 1]) . '#customer-feedback';
+}
+
+function can_request_job_review(array $actor, array $job): bool
+{
+    if ((int) ($actor['id'] ?? 0) <= 0 || ($job['status'] ?? '') !== 'closed') {
+        return false;
+    }
+    return ($actor['role'] ?? '') === 'admin'
+        || (($actor['role'] ?? '') === 'agent'
+            && (int) ($job['agent_id'] ?? 0) === (int) $actor['id']
+            && (string) ($job['payment_status_effective'] ?? $job['payment_status'] ?? '') === 'paid');
+}
+
+function job_review_request_state(array $job): array
+{
+    $jobId = (int) $job['id'];
+    $review = job_review_for_order($jobId);
+    $history = db_all(
+        "SELECT c.comment, c.created_at, u.full_name AS actor_name
+           FROM job_comments c LEFT JOIN users u ON u.id = c.user_id
+          WHERE c.job_id = :job AND c.comment_type = 'system'
+            AND c.comment IN (:automatic, :manual)
+          ORDER BY c.created_at DESC, c.id DESC",
+        ['job' => $jobId, 'automatic' => JOB_REVIEW_AUTO_LOG, 'manual' => JOB_REVIEW_MANUAL_LOG]
+    );
+    $hasAutomatic = false;
+    foreach ($history as $entry) {
+        if ($entry['comment'] === JOB_REVIEW_AUTO_LOG) {
+            $hasAutomatic = true;
+        }
+    }
+
+    // Older releases stored automatic invitations only in the notification inbox.
+    // Recognize a surviving notification, but do not claim delivery for old jobs
+    // whose inbox records have been cleared. Reserve one reminder slot for them.
+    $legacy = null;
+    if (!$hasAutomatic) {
+        $legacy = db_one(
+            "SELECT created_at FROM notifications
+              WHERE user_id = :client AND title = :title AND target_url = :target
+              ORDER BY created_at DESC, id DESC LIMIT 1",
+            ['client' => (int) $job['client_id'],
+             'title' => 'Your order is complete — leave a review',
+             'target' => url('job', ['id' => $jobId])]
+        );
+    }
+    if ($legacy) {
+        $history[] = ['comment' => JOB_REVIEW_AUTO_LOG, 'created_at' => $legacy['created_at'], 'actor_name' => null];
+        $hasAutomatic = true;
+    }
+    usort($history, static fn(array $a, array $b): int => strcmp((string) $b['created_at'], (string) $a['created_at']));
+    $last = $history[0] ?? null;
+    $legacyClosure = !$hasAutomatic && !empty($job['accepted_at']);
+    $lastTime = max(
+        $last ? (int) strtotime((string) $last['created_at']) : 0,
+        $legacyClosure ? (int) strtotime((string) $job['accepted_at']) : 0
+    );
+    $count = count($history) + ($legacyClosure ? 1 : 0);
+    $nextAt = $lastTime > 0 ? $lastTime + JOB_REVIEW_REQUEST_INTERVAL : 0;
+    $reason = '';
+    if ($review) {
+        $reason = 'The customer has already reviewed this job.';
+    } elseif ($count >= JOB_REVIEW_REQUEST_LIMIT) {
+        $reason = 'The review request limit has been reached.';
+    } elseif ($nextAt > (int) strtotime(now())) {
+        $reason = 'The next reminder is available on ' . date('Y-m-d H:i', $nextAt) . '.';
+    }
+    return ['review' => $review, 'history' => $history, 'last' => $last,
+        'has_automatic' => $hasAutomatic, 'legacy_closure' => $legacyClosure,
+        'count' => $count, 'reason' => $reason];
+}
+
+/** Serialize review submissions and review invitations on the same job row. */
+function with_job_review_lock(int $jobId, callable $operation): mixed
+{
+    $pdo = db();
+    $ownsTransaction = !$pdo->inTransaction();
+    if ($ownsTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $job = db_one('SELECT * FROM jobs WHERE id = :id FOR UPDATE', ['id' => $jobId]);
+        if (!$job) {
+            throw new RuntimeException('Job not found.');
+        }
+        $result = $operation($job);
+        if ($ownsTransaction) {
+            $pdo->commit();
+        }
+        return $result;
+    } catch (Throwable $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+function send_job_review_invitation(int $jobId, int $actorId, ?array $manualActor = null): bool
+{
+    return with_job_review_lock($jobId, static function (array $job) use ($jobId, $actorId, $manualActor): bool {
+        if ($manualActor !== null && !can_request_job_review($manualActor, $job)) {
+            throw new RuntimeException('Only admin or the assigned staff member can request a review for a closed job.');
+        }
+        if (($job['status'] ?? '') !== 'closed') {
+            return false;
+        }
+        if (!schema_table_exists('job_reviews')) {
+            throw new RuntimeException('Customer review storage is unavailable. Contact an administrator.');
+        }
+        $state = job_review_request_state($job);
+        $automatic = $manualActor === null;
+        if ($automatic) {
+            // The current closure timestamp is not an earlier invitation.
+            if ($state['review'] || $state['history']) {
+                return false;
+            }
+        } elseif ($state['reason'] !== '') {
+            throw new RuntimeException($state['reason']);
+        }
+        $target = job_review_request_url($jobId);
+        $title = $automatic ? 'Your order is complete — leave a review' : 'How was your experience with iWorks Global?';
+        $message = 'Your order ' . (string) $job['job_code'] . ' is complete. Please share your honest feedback about the service.';
+        create_notification((int) $job['client_id'], $title, $message, $target);
+        add_system_job_comment($jobId, $actorId, $automatic ? JOB_REVIEW_AUTO_LOG : JOB_REVIEW_MANUAL_LOG, false);
+        return true;
+    });
+}
+
+function request_job_review(int $jobId, array $actor): void
+{
+    send_job_review_invitation($jobId, (int) ($actor['id'] ?? 0), $actor);
+}
+
+function automatically_request_job_review(int $jobId, int $actorId): void
+{
+    send_job_review_invitation($jobId, $actorId);
 }
