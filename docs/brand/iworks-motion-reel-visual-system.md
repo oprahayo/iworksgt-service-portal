@@ -41,3 +41,19 @@ User requested a new, separate landscape, high-resolution **website welcome vide
 ## Publishing reference
 
 Facebook and Instagram Reel captions should be concise, platform-specific, and link to `https://www.iworksgt.com`. Verify provider publication statuses and public URLs; a pending scheduler entry is not yet a live publication.
+
+## Corrected production baseline — 30 November 2026
+
+The founder rejected the automatically assembled 231x830 GIF (3.6 seconds) as too long/narrow, too fast, too full of text and lacking substantive animation. Do not reuse that format.
+
+The corrected CAC Insight Reel V3 is a true video with **1080 x 1920 pixels (9:16)**, **24 fps**, **29 seconds**, **six scenes**, original gentle instrumental audio, and H.264/AAC MP4 output. This is the new baseline for vertical video sizes, padding, pacing and motion.
+
+- **Actual portrait delivery:** Render and export at 1080 x 1920 (not 231 x 830, not a stretched sprite strip, not a GIF passed off as a reel).
+- **Safe margins:** At least **126 px left and right** (roughly 12% of the width). Keep headlines and brand mark inside. Maintain significant top and bottom safe regions for social overlays; do not fill all available space.
+- **Reading pace:** Minimum about **4.5–5.0 seconds per main scene**. One major headline and at most one concise line per scene. No six-point paragraph lists on one scene.
+- **Motion:** Independently animate typography, cards, vector icons, tracking progress, orbits, and the camera-like drifting background using easing. Motion must evolve between successive frames, not just switch static images.
+- **Color:** Orange #FF6600, charcoal, off-white, clear contrast. On orange backgrounds use the *white* variant of the logo mark; on dark or light use the orange official mark.
+- **Final card:** Large iWORKS GLOBAL lockup, short action phrase, only short URL iworksgt.com. Put long article URLs in post captions instead.
+- **QA:** Verify video metadata (1080x1920, duration and frame rate), listen to audio, inspect a contact sheet, and compare two frames from each scene to verify actual movement. Do not claim published unless social platform reports a live link.
+
+CAC V3 video messaging: READY TO REGISTER? → NAME OPTIONS → YOUR DETAILS → YOUR BUSINESS → DOCUMENTS READY? → READ THE GUIDE. The exact article URL should be in the social post copy rather than overflowing the video.
