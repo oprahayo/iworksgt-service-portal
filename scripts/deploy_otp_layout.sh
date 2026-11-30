@@ -2,8 +2,8 @@
 # Independent template-only patch. Never changes auth handlers or DB.
 set -Eeuo pipefail
 umask 077
-SHA="{1:-}"
-RUN="{2:-}"
+SHA="${1:-}"
+RUN="${2:-}"
 [[ "$SHA" =~ ^[a-f0-9]{40}$ && "$RUN" =~ ^[0-9]+$ ]] || { echo 'BLOCK immutable SHA and CI run required'; exit 3; }
 BASE=fc0a48feaf52e9500eaf69993ef06a214ae822d1
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
