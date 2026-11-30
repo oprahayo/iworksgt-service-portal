@@ -50,11 +50,7 @@ if (!empty($job['managed_by_admin_name'])) {
   </div>
 <?php endif; ?>
 
-<?php if ($user['role'] === 'client' && is_array($intakeSummary ?? null) && (int) ($intakeSummary['required_total'] ?? 0) > 0 && !(bool) ($intakeSummary['all_submitted'] ?? false)): ?>
-  <div class="alert alert-info">
-    Action required: complete your required intake form(s) to enable smooth processing.
-  </div>
-<?php endif; ?>
+
 
 <?php if ($jobStatus === 'delivered'): ?>
   <div class="alert alert-success">
@@ -155,19 +151,22 @@ if (!empty($job['managed_by_admin_name'])) {
       </div>
     </div>
   </div>
-  <?php if ($user['role'] !== 'client'): ?>
-  <div class="col-md-3"><div class="card"><div class="card-body"><small class="kicker">Commission</small><div class="fw-semibold"><?= e(number_format((float) $job['commission_percent'], 2)) ?>% (<?= e(money((float) $job['commission_amount'], $job['currency'] ?? default_currency())) ?>)</div></div></div></div>
-  <?php endif; ?>
+  <div class="col-md-3"><div class="card"><div class="card-body"><small class="kicker">Assigned to</small><div class="fw-semibold"><?= e($jobAssigneeLabel) ?></div></div></div></div>
 </div>
 
 <div class="row g-3 iw-job-content">
   <div class="col-lg-8 iw-job-primary">
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5" id="iwJobOverview"><i class="bi bi-card-text" aria-hidden="true"></i> Job overview</h2>
-        <p class="mb-0"><?= nl2br(e($job['description'] ?: 'No description.')) ?></p>
-      </div>
-    </div>
+    <details class="card mb-3 iw-service-collapsible" id="iwJobOverview"><summary><i class="bi bi-card-text" aria-hidden="true"></i> Submitted details</summary><div class="card-body">
+      <?php if(!empty($trademarkSubmitted)): $submittedData=$trademarkSubmitted['data']; ?>
+        <dl class="row mb-0">
+        <?php foreach(['mark_name'=>'Trademark','mark_type'=>'Type','owner_name'=>'Owner','owner_email'=>'Email','owner_phone'=>'Phone','owner_address'=>'Address','description'=>'Goods and services'] as $key=>$label): ?>
+          <dt class="col-sm-4"><?= e($label) ?></dt><dd class="col-sm-8"><?= nl2br(e((string)($submittedData[$key]??''))) ?></dd>
+        <?php endforeach; ?>
+          <dt class="col-sm-4">Nice classes</dt><dd class="col-sm-8"><?= e(implode(', ',trademark_normalize_classes($submittedData['classes']??[]))) ?></dd>
+        </dl>
+        <?php if(!empty($trademarkSubmitted['logo_filename'])): ?><a href="<?= e(url('trademark_file',['id'=>(int)$trademarkSubmitted['id']])) ?>" target="_blank" rel="noopener">View submitted trademark artwork <i class="bi bi-arrow-up-right"></i></a><?php endif; ?>
+      <?php else: ?><p class="mb-0"><?= nl2br(e($job['description'] ?: 'No additional details.')) ?></p><?php endif; ?>
+    </div></details>
 
     <?php if (!empty($intakeSubmissions) && has_role(['admin'])): ?><details class="mb-3"><summary>Historical application records</summary><p class="small text-muted">Retained for audit; not required again.</p><?php foreach($intakeSubmissions as $legacy): ?><p><a href="<?= e(url('intake_submission',['id'=>(int)$legacy['id']])) ?>"><?= e((string)$legacy['form_title']) ?></a></p><?php endforeach; ?></details><?php endif; ?>
     <div class="card mb-3">
@@ -293,7 +292,7 @@ if (!empty($job['managed_by_admin_name'])) {
     <?php endif; ?>
 
     <?php if (has_role(['admin'])): ?>
-      <div class="card mb-3">
+      <details class="card mb-3 iw-service-collapsible"><summary>Admin ownership</summary>
         <div class="card-body">
           <h2 class="h6"><i class="bi bi-person-workspace" aria-hidden="true"></i> Admin ownership</h2>
           <?php if (!empty($job['managed_by_admin_name'])): ?>
@@ -307,9 +306,9 @@ if (!empty($job['managed_by_admin_name'])) {
             <button class="btn btn-outline-dark w-100" type="submit">Assign to admin</button>
           </form>
         </div>
-      </div>
+      </details>
 
-      <div class="card mb-3">
+      <details class="card mb-3 iw-service-collapsible"><summary>Assign staff</summary>
         <div class="card-body">
           <h2 class="h6"><i class="bi bi-person-plus" aria-hidden="true"></i> Assign staff</h2>
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
@@ -324,11 +323,11 @@ if (!empty($job['managed_by_admin_name'])) {
             <button class="btn btn-outline-primary w-100" type="submit">Save assignment</button>
           </form>
         </div>
-      </div>
+      </details>
     <?php endif; ?>
 
     <?php if (has_role(['admin']) || ($user['role'] === 'agent' && (int) $job['agent_id'] === (int) $user['id'])): ?>
-      <div class="card mb-3">
+      <details class="card mb-3 iw-service-collapsible"><summary>Delivery status</summary>
         <div class="card-body">
           <h2 class="h6"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Update progress</h2>
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
@@ -343,7 +342,7 @@ if (!empty($job['managed_by_admin_name'])) {
             <button class="btn btn-outline-primary w-100" type="submit">Update status</button>
           </form>
         </div>
-      </div>
+      </details>
     <?php endif; ?>
 
     <?php if (has_role(['admin']) && in_array($jobStatus, ['delivered', 'closed', 'revision_requested', 'cancelled'], true)): ?>
@@ -404,7 +403,7 @@ if (!empty($job['managed_by_admin_name'])) {
       </details>
     <?php endif; ?>
 
-    <div class="card">
+    <details class="card iw-service-collapsible"><summary><i class="bi bi-clock-history"></i> Activity history</summary>
       <div class="card-body">
         <h2 class="h6"><i class="bi bi-clock-history" aria-hidden="true"></i> Activity timeline</h2>
         <?php if (!empty($job['delivered_at'])): ?>
@@ -435,7 +434,7 @@ if (!empty($job['managed_by_admin_name'])) {
           <div class="text-muted small">No status updates yet.</div>
         <?php endif; ?>
       </div>
-    </div>
+    </details>
   </div>
 </div>
 </div><!-- /.iw-job-workspace -->

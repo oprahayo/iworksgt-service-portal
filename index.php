@@ -1738,9 +1738,13 @@ try {
             break;
 
         case 'trademark_file':
-            require_roles(['client']);
+            require_roles(['client','admin','finance','agent']);
             trademark_ensure_schema();
-            $application = trademark_find((int) ($_GET['id'] ?? 0), (int) current_user()['id']);
+            $application = db_one('SELECT * FROM trademark_applications WHERE id=:id LIMIT 1',['id'=>(int)($_GET['id']??0)]);
+            $linkedJob = $application && !empty($application['job_id']) ? get_job((int)$application['job_id']) : null;
+            if(!$application || !trademark_can_view_application(current_user(),$application,$linkedJob)){
+                http_response_code(404);exit('File not found.');
+            }
             $name = (string) ($application['logo_filename'] ?? '');
             if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D', $name)) {
                 http_response_code(404);
@@ -1789,7 +1793,7 @@ try {
                     }
                     if ($action === 'submit_for_payment') {
                         if ($appId <= 0) { throw new RuntimeException('Save the application before proceeding.'); }
-                        $invoiceId = trademark_checkout($appId, $clientId);
+                        $invoiceId = trademark_checkout($appId, $clientId, (string)($_POST['quote_acknowledgement']??''));
                         iworks_order_intent_clear();
                         flash('success', 'Review your payment options to finalise your trademark application.');
                         redirect(url('trademark', ['id'=>$appId, 'step'=>'payment']));
@@ -1821,18 +1825,25 @@ try {
                     redirect(url('trademark', ['id'=>$appId]));
                 }
             }
-            $trademarkUnit = ($trademarkApplication && $trademarkApplication['status'] !== 'draft')
-                ? (float) ($trademarkApplication['unit_price_usd'] ?? trademark_price_usd())
-                : trademark_price_usd();
-            $trademarkFxRate = ($trademarkApplication && $trademarkApplication['status'] !== 'draft')
-                ? (float) ($trademarkApplication['fx_rate_used'] ?? fx_ngn_per_usd())
-                : (float) fx_ngn_per_usd();
-            $trademarkQuote = trademark_quote(
-                $trademarkData['classes'] ?? [],
-                $trademarkData['currency'] ?? 'USD',
-                $trademarkUnit,
-                $trademarkFxRate
-            );
+            $trademarkPricingError = '';
+            $trademarkFxRate = (float)($trademarkApplication['fx_rate_used'] ?? fx_ngn_per_usd());
+            if ($trademarkApplication && $trademarkApplication['status'] !== 'draft') {
+                // Never reprice an already-issued invoice using current settings.
+                $count=count(trademark_normalize_classes($trademarkData['classes']??[]));
+                $total=(float)$trademarkApplication['total_amount'];
+                $trademarkQuote=['count'=>$count,'currency'=>$trademarkApplication['pay_currency'],
+                    'total'=>$total,'unit_price'=>$count>0?round($total/$count,2):0,
+                    'usd_total'=>(float)$trademarkApplication['price_usd']];
+            } else {
+                $market=iworks_client_country_currency(current_user()) ?: 'NGN';
+                try { $trademarkQuote=trademark_market_quote($trademarkData['classes']??[], $market, $trademarkFxRate); }
+                catch(RuntimeException $error){
+                    $trademarkPricingError=$error->getMessage();
+                    $trademarkQuote=['count'=>count(trademark_normalize_classes($trademarkData['classes']??[])),
+                        'currency'=>$market,'total'=>0.0,'unit_price'=>0.0,'usd_total'=>0.0];
+                }
+            }
+            $trademarkUnit=(float)$trademarkQuote['unit_price'];
             $trademarkMethods = $trademarkStage === 'payment'
                 ? list_available_payment_methods_for_currency((string) ($trademarkApplication['pay_currency'] ?? 'USD'))
                 : [];
@@ -1871,6 +1882,7 @@ try {
             }
 
             $stats = counts_for_dashboard($user);
+            $dashboardOrders = array_slice(list_accessible_jobs($user, ['payment_status'=>'paid','per_page'=>10,'sort'=>'newest'])['items'] ?? [], 0, 6);
             $transactionOverview = null;
             if (has_role(['admin', 'finance'])) {
                 require_once __DIR__ . '/app/transaction_dashboard.php';
@@ -1887,10 +1899,9 @@ try {
 
         case 'services':
             require_roles(['admin', 'finance']);
+            if (($_GET['section']??'')==='cac-pricing') redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
             $serviceFormMode = in_array($_GET['action'] ?? '', ['new', 'edit'], true);
             $editService = null;
-            $serviceIntakeAttachments = [];
-            $intakeForms = list_intake_forms('all', '');
 
             if (method_is('POST')) {
                 require_csrf();
@@ -1903,6 +1914,23 @@ try {
                 try {
                     $serviceAction = (string) ($_POST['form_action'] ?? '');
 
+                    if ($serviceAction === 'save_trademark_pricing') {
+                        $service=get_service((int)($_POST['service_id']??0));
+                        if(($service['slug']??'')!=='trademark')throw new RuntimeException('Select the trademark service.');
+                        $rates=[];
+                        foreach(['ngn'=>100000000,'usd'=>100000] as $currency=>$limit){
+                            $raw=trim((string)($_POST['trademark_price_'.$currency.'_per_class']??''));
+                            $value=filter_var($raw,FILTER_VALIDATE_FLOAT);
+                            if($currency==='ngn'&&$raw===''){$rates[$currency]='';continue;}
+                            if($value===false||!is_finite((float)$value)||$value<1||$value>$limit)throw new RuntimeException('Enter valid fixed trademark prices per class.');
+                            $rates[$currency]=number_format((float)$value,2,'.','');
+                        }
+                        db()->beginTransaction();
+                        try{foreach($rates as $currency=>$value)set_setting('trademark_price_'.$currency.'_per_class',$value);db()->commit();}
+                        catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+                        flash('success','Trademark prices saved for new applications.');
+                        redirect(url('services',['action'=>'edit','id'=>(int)$service['id']]));
+                    }
                     if ($serviceAction === 'save_service_market_price') {
                         $service=get_service((int)($_POST['service_id']??0));$slug=(string)($service['slug']??'');
                         if(!$service||!preg_match('/^[a-z0-9-]{1,100}$/D',$slug)||in_array($slug,['company-registration','trademark','cac-business-name'],true))throw new RuntimeException('Use the dedicated pricing policy.');
@@ -1914,7 +1942,7 @@ try {
                     }
                     if ($serviceAction === 'save_cac_diaspora_pricing') {
                         $rates=[];
-                        foreach (['business','partner','company','growth','director'] as $key) {
+                        foreach (['business','partner','company','growth','director','office','privacy'] as $key) {
                             $value=filter_var($_POST['cac_diaspora_'.$key.'_usd']??null,FILTER_VALIDATE_FLOAT);
                             if($value===false||!is_finite((float)$value)||$value<0||$value>100000)throw new RuntimeException('Enter valid USD registration prices.');
                             $rates[$key]=round((float)$value,2);
@@ -1928,7 +1956,7 @@ try {
                             db()->commit();
                         } catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
                         flash('success','International CAC pricing preferences saved. Existing invoices remain unchanged.');
-                        redirect(url('services',['section'=>'cac-pricing']));
+                        redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
                     }
                     if ($serviceAction === 'save_cac_pricing') {
                         $amounts = [];
@@ -1954,11 +1982,6 @@ try {
                         if ($amounts['cac_company_growth_ngn'] < $amounts['cac_company_base_ngn']) {
                             throw new RuntimeException('Growth-company pricing cannot be lower than the basic company fee.');
                         }
-                        $diasporaMultiplier = filter_var($_POST['diaspora_cac_service_multiplier'] ?? '1.6', FILTER_VALIDATE_FLOAT);
-                        if ($diasporaMultiplier === false || !is_finite((float)$diasporaMultiplier)
-                            || $diasporaMultiplier < 1.0 || $diasporaMultiplier > 4.0) {
-                            throw new RuntimeException('Set an overseas support multiplier between 1.0 and 4.0.');
-                        }
                         $virtualEnabled = isset($_POST['cac_virtual_address_enabled']);
                         $office = trim((string)($_POST['cac_virtual_address_details'] ?? ''));
                         if ($virtualEnabled && ($amounts['cac_virtual_address_ngn'] <= 0 || mb_safe_trim($office, 500) !== $office
@@ -1973,7 +1996,6 @@ try {
                                 if ($key === 'cac_company_base_ngn') continue;
                                 set_setting($key, number_format($value,2,'.',''));
                             }
-                            set_setting('diaspora_cac_service_multiplier', number_format((float)$diasporaMultiplier,2,'.',''));
                             set_setting('cac_virtual_address_enabled', $virtualEnabled ? '1' : '0');
                             set_setting('cac_virtual_address_details', $virtualEnabled ? $office : '');
                             db_execute("UPDATE services SET price=:price, currency='NGN' WHERE id=:id",
@@ -1984,7 +2006,7 @@ try {
                             throw $error;
                         }
                         flash('success', 'Unified Business Registration prices saved for future quotes. Existing invoices are unchanged.');
-                        redirect(url('services',['section'=>'cac-pricing']));
+                        redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
                     }
 
                     if ($serviceAction === 'save_service') {
@@ -2003,7 +2025,24 @@ try {
                             $payload['is_active'] = '1';
                             $payload['is_public'] = '1';
                         }
-                        save_service($payload, $serviceId);
+                        $saveMarket = array_key_exists('usd_price', $_POST) && !in_array($existingSlug,['company-registration','trademark'],true);
+                        if($saveMarket){
+                            $raw=trim((string)$_POST['usd_price']);
+                            $usd=filter_var($raw,FILTER_VALIDATE_FLOAT);
+                            if($raw!==''&&($usd===false||!is_finite((float)$usd)||round($usd,2)<=0||$usd>1000000))throw new RuntimeException('Enter a positive USD price, or leave blank to require a quote.');
+                            $domestic=filter_var($_POST['price']??null,FILTER_VALIDATE_FLOAT);
+                            if($domestic===false||!is_finite((float)$domestic)||$domestic<0||$domestic>100000000)throw new RuntimeException('Enter a valid Nigeria price.');
+                            $payload['currency']='NGN';
+                        }
+                        if($existingSlug==='trademark'){
+                            $payload['price']=$existing['price'];$payload['currency']=$existing['currency'];
+                        }
+                        db()->beginTransaction();
+                        try{
+                            $savedServiceId=save_service($payload, $serviceId);
+                            if($saveMarket){$savedService=get_service($savedServiceId);set_setting('service_usd_'.$savedService['slug'],$raw===''?'0':number_format($usd,2,'.',''));}
+                            db()->commit();
+                        }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
                         flash('success', $existingSlug === 'company-registration'
                             ? 'Business Registration content updated. Prices remain managed in the unified pricing panel.'
                             : 'Service saved.');
@@ -2027,9 +2066,6 @@ try {
 
             if (($_GET['action'] ?? '') === 'edit' && isset($_GET['id'])) {
                 $editService = get_service((int) $_GET['id']);
-                if ($editService) {
-                    $serviceIntakeAttachments = list_service_intake_forms((int) $editService['id']);
-                }
             }
 
             $services = array_values(array_filter(list_services(false), static fn(array $service): bool =>
@@ -2044,45 +2080,7 @@ try {
 
         case 'forms':
             require_roles(['admin']);
-            if (method_is('POST')) { http_response_code(410); exit('Post-payment form authoring is retired.'); }
-            $formAction = strtolower(trim((string) ($_GET['action'] ?? '')));
-            $formStatusFilter = strtolower(trim((string) ($_GET['status'] ?? 'all')));
-            $formSearch = trim((string) ($_GET['q'] ?? ''));
-            $editIntakeForm = null;
-            $servicesForAttachment = list_services(false);
-
-            if (method_is('POST')) {
-                require_csrf();
-
-                try {
-                    $action = (string) ($_POST['form_action'] ?? '');
-
-                    if ($action === 'save_intake_form') {
-                        $formId = !empty($_POST['intake_form_id']) ? (int) $_POST['intake_form_id'] : null;
-                        $savedId = save_intake_form($_POST, (int) current_user()['id'], $formId);
-                        flash('success', 'Intake form saved successfully.');
-                        redirect(url('forms', ['action' => 'edit', 'id' => $savedId]));
-                    }
-                } catch (Throwable $e) {
-                    flash('error', $e->getMessage());
-                    if (!empty($_POST['intake_form_id'])) {
-                        redirect(url('forms', ['action' => 'edit', 'id' => (int) $_POST['intake_form_id']]));
-                    }
-                    redirect(url('forms'));
-                }
-
-                redirect(url('forms'));
-            }
-
-            if ($formAction === 'edit' && !empty($_GET['id'])) {
-                $editIntakeForm = get_intake_form((int) $_GET['id']);
-            }
-
-            $intakeFormsList = list_intake_forms($formStatusFilter, $formSearch);
-            $title = 'Intake Forms - ' . app_name();
-            require __DIR__ . '/views/partials/header.php';
-            require __DIR__ . '/views/forms.php';
-            require __DIR__ . '/views/partials/footer.php';
+            redirect(url('services'));
             break;
 
         case 'jobs':
@@ -2548,6 +2546,11 @@ try {
             $cacLinked = schema_table_exists('cac_filing_applications')
                 ? db_one('SELECT id,client_id,kind FROM cac_filing_applications WHERE job_id=:job LIMIT 1',['job'=>$jobId])
                 : null;
+            $trademarkSubmitted = null;
+            if (($user['role']??'') !== 'client' && schema_table_exists('trademark_applications')) {
+                $submitted = db_one('SELECT * FROM trademark_applications WHERE job_id=:job LIMIT 1',['job'=>$jobId]);
+                if($submitted && trademark_can_view_application($user,$submitted,$job))$trademarkSubmitted=trademark_decode($submitted);
+            }
             $intakeSubmissions = list_job_intake_submissions_for_user($jobId, $user);
             $intakeSummary = intake_job_completion_summary($jobId);
             $cacProgress = [];
@@ -2781,12 +2784,12 @@ try {
                 try {
                     if (($_POST['form_action'] ?? '') === 'create_agent') {
                         if (!has_role(['admin'])) {
-                            throw new RuntimeException('Only admin can create agents.');
+                            throw new RuntimeException('Only admin can create staff accounts.');
                         }
 
                         $email = trim($_POST['email'] ?? '');
                         if ($email === '' || find_user_by_email($email)) {
-                            throw new RuntimeException('Agent email is invalid or already exists.');
+                            throw new RuntimeException('Staff email is invalid or already exists.');
                         }
 
                         create_user([
@@ -2802,7 +2805,7 @@ try {
                             'bank_currency' => $_POST['bank_currency'] ?? default_currency(),
                         ]);
 
-                        flash('success', 'Agent user created.');
+                        flash('success', 'Staff account created.');
                         redirect(url('agents'));
                     }
                 } catch (Throwable $e) {
@@ -2812,7 +2815,7 @@ try {
             }
 
             $agents = list_users_by_role('agent');
-            $title = 'Agents - ' . app_name();
+            $title = 'Staff - ' . app_name();
             require __DIR__ . '/views/partials/header.php';
             require __DIR__ . '/views/agents.php';
             require __DIR__ . '/views/partials/footer.php';
@@ -2870,7 +2873,7 @@ try {
                     if ($action === 'open_agent_chat') {
                         $target = get_manageable_user($userId);
                         if (!$target || (string) ($target['role'] ?? '') !== 'agent') {
-                            throw new RuntimeException('Agent account not found for chat.');
+                            throw new RuntimeException('Staff account not found for chat.');
                         }
 
                         $threadId = ensure_chat_thread((int) current_user()['id'], $userId);
@@ -2919,7 +2922,7 @@ try {
                     if ($action === 'start_chat' && $user['role'] === 'admin') {
                         $agentId = (int) ($_POST['agent_id'] ?? 0);
                         if ($agentId <= 0) {
-                            throw new RuntimeException('Select an agent to start chat.');
+                            throw new RuntimeException('Select a staff member to start chat.');
                         }
 
                         $threadId = ensure_chat_thread((int) $user['id'], $agentId);
@@ -3478,7 +3481,7 @@ try {
 
                     if ($action === 'save_cac_pricing') {
                         flash('error', 'CAC pricing has moved to Services → Business Registration to avoid conflicting prices.');
-                        redirect(url('services',['section'=>'cac-pricing']));
+                        redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
                     }
 
                     if ($action === 'save_rules') {
@@ -3486,14 +3489,9 @@ try {
                         $cooldown = max((int) ($_POST['withdrawal_cooldown_days'] ?? 14), 1);
                         $cryptoRefresh = max(5, min(30, (int) ($_POST['crypto_rates_refresh_minutes'] ?? 10)));
 
-                        $trademarkPrice = filter_var($_POST['trademark_price_usd_per_class'] ?? null, FILTER_VALIDATE_FLOAT);
-                        if ($trademarkPrice === false || $trademarkPrice < 1 || $trademarkPrice > 100000) {
-                            throw new RuntimeException('Trademark price per class must be between USD 1 and USD 100,000.');
-                        }
                         set_setting('withdrawal_minimum', (string) $minimum);
                         set_setting('withdrawal_cooldown_days', (string) $cooldown);
                         set_setting('crypto_rates_refresh_minutes', (string) $cryptoRefresh);
-                        set_setting('trademark_price_usd_per_class', number_format((float) $trademarkPrice, 2, '.', ''));
 
                         flash('success', 'Business rules updated.');
                     }

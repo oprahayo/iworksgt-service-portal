@@ -58,10 +58,11 @@ check_quote($company['base_ngn']===46000.0
     && $company['total']===167700.0,
     'Configured tax and add-ons must produce one total.');
 $companyData['currency']='USD';
+$GLOBALS['settings'] += ['cac_diaspora_fixed_enabled'=>'1','cac_diaspora_company_usd'=>'100','cac_diaspora_director_usd'=>'10','cac_diaspora_office_usd'=>'25','cac_diaspora_privacy_usd'=>'30'];
 $usd=cac_filing_quote('company',$companyData);
-check_quote($usd['subtotal']===156.0
-    && $usd['tax_amount']===11.7
-    && $usd['total']===167.7,
+check_quote($usd['subtotal']===195.0
+    && $usd['tax_amount']===14.63
+    && $usd['total']===209.63,
     'USD amount and tax must use the same invoice-currency rounding.');
 $display=iworks_customer_product_price($service);
 check_quote(str_contains($display['tax_note'],'7.50%'),

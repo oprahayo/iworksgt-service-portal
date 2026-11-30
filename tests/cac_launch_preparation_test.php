@@ -3,7 +3,8 @@ declare(strict_types=1);
 function cac_assert(bool $condition,string $message):void {
     if(!$condition)throw new RuntimeException($message);
 }
-function setting(string $key,string $default=''):string{return $default;}
+$settings=[];
+function setting(string $key,string $default=''):string{global $settings;return $settings[$key]??$default;}
 function get_service_by_slug(string $slug):?array{return $slug==='company-registration'?['price'=>100000,'currency'=>'NGN']:null;}
 function convert_amount(float $amount,string $from,string $to):float{return $amount;}
 function fx_ngn_per_usd():float{return 1500;}
@@ -27,8 +28,11 @@ $input=['structure'=>'partnership','people'=>[
 $quote=cac_filing_quote('business',$input);
 cac_assert($quote['ngn']===41000.0 && $quote['currency']==='NGN','NGN partnership quote must be calculated on server.');
 $input['currency']='USD';
+$blocked=false;try{cac_filing_quote('business',$input);}catch(RuntimeException $e){$blocked=true;}
+cac_assert($blocked,'Unconfigured overseas fee cannot become an FX conversion.');
+$settings['cac_diaspora_fixed_enabled']='1';
 $quote=cac_filing_quote('business',$input);
-cac_assert($quote['ngn']===41000.0 && $quote['currency']==='USD','USD quote should preserve NGN base.');
+cac_assert($quote['subtotal']===138.0 && $quote['currency']==='USD','USD partnership uses fixed base and partner fees.');
 $company=cac_filing_quote('company',['people'=>[
     ['role'=>'Director and shareholder'],['role'=>'Shareholder']
 ], 'currency'=>'NGN']);

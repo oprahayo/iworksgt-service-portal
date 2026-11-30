@@ -1194,11 +1194,11 @@ function default_portal_faq_items(): array
         ],
         [
             'q' => 'When does processing start after I make payment?',
-            'a' => "1. Your invoice must show as Paid or Confirmed.\n2. The system creates or activates the job in your portal.\n3. If the service requires an intake form, you will be prompted to complete it.\n4. Once the required details are complete, an agent or admin starts processing.\n5. Status updates then move from Pending to Processing and onward.",
+            'a' => "1. Submit the service information and documents before payment.\n2. Once payment is confirmed, your order joins the service pool.\n3. A staff member or administrator takes responsibility for the order.\n4. Follow progress and any requests for clarification inside your service.\n5. Review the completed work when it is delivered.",
         ],
         [
             'q' => 'How do I submit my business documents and requirements?',
-            'a' => "1. Open your job from the dashboard.\n2. Complete any required intake form attached to that service.\n3. Use the file upload area to drag in or choose your documents.\n4. Review the staged files and remove anything you do not want to send.\n5. Submit the uploaded files so the assigned team can review them.",
+            'a' => "1. Provide the required information and documents while ordering, before payment.\n2. To send an additional document, open the service from your dashboard.\n3. Use Documents to drag in or choose the requested files.\n4. Review the staged files and remove anything you do not want to send.\n5. Submit the files so the assigned team can review them.",
         ],
         [
             'q' => 'How do I track the status of my service request?',
@@ -1206,14 +1206,14 @@ function default_portal_faq_items(): array
         ],
         [
             'q' => 'What happens if more information or corrections are needed?',
-            'a' => "1. The admin or assigned agent will request an update.\n2. You will receive a notification and see the note inside your job or form.\n3. Reopen the form or job request that needs correction.\n4. Update the missing details or upload the requested documents.\n5. Resubmit so processing can continue without delay.",
+            'a' => "1. The admin or assigned staff member will request an update.\n2. You will receive a notification and see the note inside your job or form.\n3. Reopen the form or job request that needs correction.\n4. Update the missing details or upload the requested documents.\n5. Resubmit so processing can continue without delay.",
         ],
         [
             'q' => 'Can I pay in NGN or USD, and how is the payment method selected?',
             'a' => "1. Choose your preferred pay currency where the service allows it.\n2. The portal shows the supported payment methods for that currency.\n3. NGN-based orders typically show local gateway or transfer options.\n4. USD-based orders typically show the international payment options configured by admin.\n5. After payment is successful, your invoice and job update automatically.",
         ],
         [
-            'q' => 'How do I communicate with support, admin, or the assigned agent?',
+            'q' => 'How do I communicate with support, admin, or the assigned staff member?',
             'a' => "1. Open the job or support area in your portal.\n2. Use the comment or messaging section to send your question.\n3. Press Enter to send, or Shift+Enter for a new line where supported.\n4. Attach files if your message needs supporting documents.\n5. You will receive notifications when there is a reply or status change.",
         ],
         [
@@ -1491,7 +1491,7 @@ function default_page_layout_privacy(): array
             'type' => 'rich_text',
             'data' => [
                 'title' => 'Data Privacy',
-                'htmlOrDelta' => '<h3>1. Information we collect</h3><p>We collect account details, contact information, service order data, submitted documents, communication records, and payment-related references needed to deliver requested services.</p><h3>2. How we use your information</h3><p>Your information is used to process orders, verify requirements, communicate updates, provide support, improve service quality, and meet legal obligations.</p><h3>3. File and document handling</h3><p>Uploaded files are stored in secured locations and are only accessible to authorized roles involved in your job workflow (client, assigned agent, and admin as applicable).</p><h3>4. Payment and security</h3><p>Payment processing may involve third-party gateways. Sensitive payment credentials are handled by configured payment providers according to their security standards.</p><h3>5. Sharing of information</h3><p>We do not sell personal data. Information is shared only when required for service delivery, legal compliance, fraud prevention, or with trusted processing partners.</p><h3>6. Retention</h3><p>We retain records for operational, compliance, and audit purposes for as long as reasonably necessary, or as required by law.</p><h3>7. Your rights</h3><p>You may request corrections to inaccurate account data and update profile/contact records through the portal or support channels.</p><h3>8. Cookies and website support</h3><p>We use session tools for authentication, security and website support. When you start a support chat, we keep the messages, their timestamps, a masked network address and, when available, an approximate country hint. If you choose to remember the conversation, a secure browser cookie lets you reopen it for up to 30 days. Optional settings let you receive an email when support replies while you are offline and share the current public page with staff while the chat is active. We do not collect your precise GPS location, street address or a full website browsing trail through this chat feature. You can decline these optional settings and still use support.</p><h3>9. Policy updates</h3><p>This policy may be updated periodically. The latest version is always published on this page.</p><h3>10. Contact</h3><p>For privacy concerns or requests, please contact iWorks Global support through the Contact page.</p>',
+                'htmlOrDelta' => '<h3>1. Information we collect</h3><p>We collect account details, contact information, service order data, submitted documents, communication records, and payment-related references needed to deliver requested services.</p><h3>2. How we use your information</h3><p>Your information is used to process orders, verify requirements, communicate updates, provide support, improve service quality, and meet legal obligations.</p><h3>3. File and document handling</h3><p>Uploaded files are stored in secured locations and are only accessible to authorized roles involved in your job workflow (client, assigned staff member, and admin as applicable).</p><h3>4. Payment and security</h3><p>Payment processing may involve third-party gateways. Sensitive payment credentials are handled by configured payment providers according to their security standards.</p><h3>5. Sharing of information</h3><p>We do not sell personal data. Information is shared only when required for service delivery, legal compliance, fraud prevention, or with trusted processing partners.</p><h3>6. Retention</h3><p>We retain records for operational, compliance, and audit purposes for as long as reasonably necessary, or as required by law.</p><h3>7. Your rights</h3><p>You may request corrections to inaccurate account data and update profile/contact records through the portal or support channels.</p><h3>8. Cookies and website support</h3><p>We use session tools for authentication, security and website support. When you start a support chat, we keep the messages, their timestamps, a masked network address and, when available, an approximate country hint. If you choose to remember the conversation, a secure browser cookie lets you reopen it for up to 30 days. Optional settings let you receive an email when support replies while you are offline and share the current public page with staff while the chat is active. We do not collect your precise GPS location, street address or a full website browsing trail through this chat feature. You can decline these optional settings and still use support.</p><h3>9. Policy updates</h3><p>This policy may be updated periodically. The latest version is always published on this page.</p><h3>10. Contact</h3><p>For privacy concerns or requests, please contact iWorks Global support through the Contact page.</p>',
             ],
         ],
         [
@@ -3659,6 +3659,8 @@ function ensure_system_custom_service(): int
 
 function save_service(array $input, ?int $id = null): int
 {
+    $existingService = $id === null ? null : get_service($id);
+    if ($id !== null && !$existingService) throw new RuntimeException('Service not found.');
     $currency = strtoupper(trim($input['currency'] ?? default_currency()));
     if (!in_array($currency, currency_options(), true)) {
         $currency = default_currency();
@@ -3666,7 +3668,7 @@ function save_service(array $input, ?int $id = null): int
 
     $payload = [
         'name' => trim($input['name']),
-        'slug' => slugify($input['name']),
+        'slug' => $existingService['slug'] ?? slugify($input['name']),
         'description' => sanitize_limited_html((string) ($input['description'] ?? '')),
         'short_description' => trim((string) ($input['short_description'] ?? '')),
         'price' => (float) ($input['price'] ?? 0),
@@ -5265,7 +5267,7 @@ function can_access_job(array $user, array $job): bool
 
     if ($user['role'] === 'agent') {
         // Missing ownership/management fields must never imply a job is in
-        // the unassigned agent pool. The same policy gates pages and files.
+        // the unassigned staff member pool. The same policy gates pages and files.
         if (!array_key_exists('agent_id', $job)
             || !array_key_exists('managed_by_admin_id', $job)
             || !array_key_exists('payment_status', $job)) {
@@ -5372,10 +5374,10 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
 
     if ($actorRole === 'agent') {
         if ((int) ($job['agent_id'] ?? 0) !== $changedBy) {
-            throw new RuntimeException('Only the assigned agent can update this job.');
+            throw new RuntimeException('Only the assigned staff member can update this job.');
         }
         if (!in_array($newStatus, agent_job_status_options(), true)) {
-            throw new RuntimeException('Agents can only move jobs through active delivery states.');
+            throw new RuntimeException('Staff can only move jobs through active delivery states.');
         }
         if (in_array((string) $job['status'], ['closed', 'cancelled'], true)) {
             throw new RuntimeException('Closed or cancelled jobs can only be reopened by admin.');
@@ -6726,7 +6728,7 @@ function intake_client_can_edit(array $submission): bool
 function list_job_files(int $jobId): array
 {
     return db_all(
-        'SELECT f.*, u.full_name
+        'SELECT f.*, u.full_name, u.role AS uploader_role
          FROM job_files f
          JOIN users u ON u.id = f.user_id
          WHERE f.job_id = :job_id
@@ -7801,7 +7803,7 @@ function counts_for_dashboard(array $user): array
     return [
         'clients' => (int) (db_one("SELECT COUNT(*) AS c FROM users WHERE role = 'client' AND deleted_at IS NULL")['c'] ?? 0),
         'agents' => (int) (db_one("SELECT COUNT(*) AS c FROM users WHERE role = 'agent' AND deleted_at IS NULL")['c'] ?? 0),
-        'jobs_open' => (int) (db_one("SELECT COUNT(*) AS c FROM jobs WHERE status NOT IN ('closed', 'cancelled')")['c'] ?? 0),
+        'jobs_open' => (int) (db_one("SELECT COUNT(*) AS c FROM jobs WHERE payment_status='paid' AND status NOT IN ('closed', 'cancelled')")['c'] ?? 0),
     ];
 }
 
@@ -7859,7 +7861,7 @@ function portal_next_step_hint(array $user, string $currentPage): ?array
 
         return [
             'title' => 'Team Collaboration',
-            'message' => 'Use Community to ask questions and share delivery tips with other agents.',
+            'message' => 'Use Community to ask questions and share delivery tips with other staff.',
             'url' => url('community'),
             'button' => 'Open community',
         ];
@@ -9804,7 +9806,7 @@ function admin_create_manageable_user(array $input, int $adminId): int
 {
     $role = strtolower(trim((string) ($input['role'] ?? 'client')));
     if (!in_array($role, ['client', 'agent', 'author'], true)) {
-        throw new RuntimeException('Role must be client, agent or author.');
+        throw new RuntimeException('Role must be client, staff or author.');
     }
 
     $email = strtolower(trim((string) ($input['email'] ?? '')));
@@ -10442,7 +10444,7 @@ function create_withdrawal_request(int $agentId, float $amount, string $note = '
         ]
     );
 
-    notify_roles(['admin', 'finance'], 'New withdrawal request', 'An agent requested a commission withdrawal.', url('withdrawals'));
+    notify_roles(['admin', 'finance'], 'New withdrawal request', 'A staff member requested a commission withdrawal.', url('withdrawals'));
 }
 
 function update_withdrawal_request_status(int $requestId, string $status, int $reviewedBy, string $adminNote = ''): void

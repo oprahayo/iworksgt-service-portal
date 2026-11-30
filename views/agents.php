@@ -1,6 +1,6 @@
 <?php $viewer = current_user(); ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h4 mb-0">Agents</h1>
+  <h1 class="h4 mb-0">Staff</h1>
   <?php if (has_role(['admin'])): ?>
     <a class="btn btn-primary" href="<?= e(url('agents', ['action' => 'new'])) ?>">Add agent</a>
   <?php endif; ?>
@@ -9,7 +9,7 @@
 <?php if ($showCreateForm && has_role(['admin'])): ?>
 <div class="card mb-4">
   <div class="card-body">
-    <h2 class="h5">Create agent user</h2>
+    <h2 class="h5">Create staff account user</h2>
     <form method="post" action="<?= e(url('agents')) ?>">
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="form_action" value="create_agent">
@@ -24,7 +24,7 @@
         <div class="col-md-4"><label class="form-label">SWIFT / sort code</label><input class="form-control" name="bank_swift"></div>
         <div class="col-md-4"><label class="form-label">Currency</label><input class="form-control" name="bank_currency" value="<?= e(default_currency()) ?>"></div>
       </div>
-      <button class="btn btn-primary mt-3" type="submit">Create agent</button>
+      <button class="btn btn-primary mt-3" type="submit">Create staff account</button>
       <a class="btn btn-outline-secondary mt-3" href="<?= e(url('agents')) ?>">Cancel</a>
     </form>
   </div>
@@ -35,7 +35,7 @@
   <div class="table-responsive">
     <table class="table table-mobile-cards table-hover align-middle mb-0">
       <thead>
-      <tr><th>Agent</th><th>Email</th><th>Phone</th><th>Bank</th><th>Account</th><th>Currency</th></tr>
+      <tr><th>Staff</th><th>Email</th><th>Phone</th><th>Bank</th><th>Account</th><th>Currency</th></tr>
       </thead>
       <tbody>
       <?php foreach ($agents as $agent): ?>

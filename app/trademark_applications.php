@@ -13,6 +13,33 @@ function trademark_price_usd(): float
     return $value >= 1 && $value <= 100000 ? round($value, 2) : 185.00;
 }
 
+function trademark_market_unit_price(string $currency): float
+{
+    if ($currency === 'USD') return trademark_price_usd();
+    $raw = setting('trademark_price_ngn_per_class', '');
+    if ($currency !== 'NGN' || !is_numeric($raw) || !is_finite((float)$raw)
+        || (float)$raw < 1 || (float)$raw > 100000000) {
+        throw new RuntimeException('Contact iWorks for a Nigeria trademark quote before payment.');
+    }
+    return round((float)$raw, 2);
+}
+
+/** Independent prices for new orders; historical invoices use stored totals. */
+function trademark_market_quote(array $classes, string $currency, float $fxRate): array
+{
+    $unit = trademark_market_unit_price($currency);
+    $quote = trademark_quote($classes, 'USD', trademark_price_usd(), $fxRate);
+    $quote['currency'] = $currency;
+    $quote['unit_price'] = $unit;
+    $quote['total'] = round($quote['count'] * $unit, 2);
+    return $quote;
+}
+
+function trademark_quote_acknowledgement(array $quote): string
+{
+    return hash('sha256', $quote['currency'].'|'.$quote['count'].'|'.number_format($quote['total'],2,'.',''));
+}
+
 function trademark_class_labels(): array
 {
     return [
@@ -89,6 +116,9 @@ function trademark_form_values(array $post): array
     $data['classes'] = trademark_normalize_classes($post['classes'] ?? []);
     $currency = (string) ($post['currency'] ?? 'USD');
     $data['currency'] = in_array($currency, ['USD','NGN'], true) ? $currency : 'USD';
+    if (function_exists('current_user') && function_exists('iworks_client_country_currency')) {
+        $data['currency'] = iworks_client_country_currency(current_user()) ?: $data['currency'];
+    }
     return $data;
 }
 
@@ -172,6 +202,21 @@ function trademark_list(int $clientId): array
         WHERE tm.client_id = :client_id ORDER BY tm.updated_at DESC, tm.id DESC LIMIT 100',
         ['client_id'=>$clientId]
     ));
+}
+
+/** Submitted details and original artwork share the same ownership policy. */
+function trademark_can_view_application(array $user, array $application, ?array $job): bool
+{
+    $userId=(int)($user['id']??0);
+    if($userId<1)return false;
+    $role=(string)($user['role']??'');
+    if($role==='client')return (int)($application['client_id']??0)===$userId;
+    if(!$job || (int)($application['job_id']??0)<1
+        || (int)$application['job_id']!==(int)$job['id']
+        || (int)$application['client_id']!==(int)$job['client_id'])return false;
+    if(in_array($role,['admin','finance'],true))return true;
+    return $role==='agent' && (int)($job['agent_id']??0)===$userId
+        && ($job['payment_status_effective']??$job['payment_status']??'')==='paid';
 }
 
 function trademark_private_logo_dir(): string
@@ -261,7 +306,7 @@ function trademark_delete_draft(int $id, int $clientId): void
     trademark_remove_logo($row['logo_filename'] ?? null);
 }
 
-function trademark_checkout(int $id, int $clientId): int
+function trademark_checkout(int $id, int $clientId, string $priceAcknowledgement = ''): int
 {
     db()->beginTransaction();
     try {
@@ -278,7 +323,11 @@ function trademark_checkout(int $id, int $clientId): int
             throw new RuntimeException('Trademark ordering is not active. Contact iWorks support.');
         }
         $fx = (float) fx_ngn_per_usd();
-        $quote = trademark_quote($data['classes'], $data['currency'], trademark_price_usd(), $fx);
+        $currency = iworks_client_country_currency(current_user());
+        $quote = trademark_market_quote($data['classes'], $currency, $fx);
+        if (!hash_equals(trademark_quote_acknowledgement($quote), $priceAcknowledgement)) {
+            throw new RuntimeException('Review the current trademark price before continuing to payment.');
+        }
         $markName = (string) $data['mark_name'];
         $description = "Trademark application for {$markName}\n";
         $description .= "Country: Nigeria\n";
@@ -286,7 +335,7 @@ function trademark_checkout(int $id, int $clientId): int
         $description .= "Trademark type: " . $data['mark_type'] . "\n";
         $description .= "Owner: " . $data['owner_name'] . "\n";
         $description .= "Applicant reference: TM-{$id}\n";
-        $description .= "Fee: USD " . number_format($quote['unit_usd'], 2, '.', '') . " per class, " . $quote['count'] . " classes.";
+        $description .= 'Fee: '.$quote['currency'].' '.number_format($quote['unit_price'],2,'.','').' per class, '.$quote['count'].' classes.';
         $jobId = create_job([
             'service_id'=>(int) $service['id'],
             'client_id'=>$clientId,'created_by'=>$clientId,

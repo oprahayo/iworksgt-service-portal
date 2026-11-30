@@ -39,9 +39,9 @@ $existingFiles=array_column($files??[],'file_name','id');
  <?php if(!empty($event['proof_id'])&&isset($existingFiles[$event['proof_id']])): ?><a href="<?= e('download.php?id='.(int)$event['proof_id']) ?>"><i class="bi bi-file-earmark-arrow-down"></i> <?= e((string)$existingFiles[$event['proof_id']]) ?></a><?php endif; ?>
  </div></article>
  <?php endforeach; ?>
- <?php if($paid&&$assigned): ?><article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-person-check"></i></span><div><h3>Processing team assigned</h3><p>Your request is assigned to the <?= !empty($job['agent_id'])?'processing agent':'administrator' ?>.</p></div></article><?php endif; ?>
+ <?php if($paid&&$assigned): ?><article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-person-check"></i></span><div><h3>Processing team assigned</h3><p>Your request is assigned to the <?= !empty($job['agent_id'])?'assigned staff member':'administrator' ?>.</p></div></article><?php endif; ?>
  <?php if($paid): ?><article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-check-lg"></i></span><div><h3>Payment confirmed</h3><p>Your payment is confirmed in the order record. No further registration form is required.</p></div></article><?php endif; ?>
- <article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-check-lg"></i></span><div><small><?= e((string)$job['created_at']) ?></small><h3>Application received</h3><p>Your registration information and documents were submitted through the guided application. No additional registration intake form is required.</p></div></article>
+ <article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-check-lg"></i></span><div><small><?= e((string)$job['created_at']) ?></small><h3>Application received</h3><p>Your registration information and documents were submitted through the guided application.</p></div></article>
  </div>
  <?php if($staff&&$options): ?>
  <details class="iw-cac-staff-actions" open><summary><i class="bi bi-plus-circle"></i> Publish registration update</summary>

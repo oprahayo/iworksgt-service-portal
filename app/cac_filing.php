@@ -81,7 +81,7 @@ function cac_diaspora_fixed_enabled():bool {
     return setting('cac_diaspora_fixed_enabled','0')==='1';
 }
 function cac_diaspora_rates():array {
-    $defaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25];
+    $defaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25,'office'=>0,'privacy'=>0];
     $rates=[];
     foreach($defaults as $key=>$default){
         $raw=setting('cac_diaspora_'.$key.'_usd',(string)$default);
@@ -98,22 +98,24 @@ function cac_diaspora_base_usd(string $kind,int $people,int $directors,float $ca
     return round($kind==='business'?$rates['business']+max(0,$people-1)*$rates['partner']:
         ($capital>1000000?$rates['growth']:$rates['company'])+max(0,$directors-1)*$rates['director'],2);
 }
-/** Shared catalogue and checkout price; the existing multiplier is the fallback. */
+/** New overseas quotes use an explicitly enabled, independent USD tariff. */
 function cac_market_start_price(float $ngn,string $kind,string $market,float $capital=1000000):float {
     if($market!=='USD')return round($ngn,2);
-    if(cac_diaspora_fixed_enabled())return cac_diaspora_base_usd($kind,1,1,$capital);
-    $premium=(float)setting('diaspora_cac_service_multiplier','1.6');
-    if(!is_finite($premium)||$premium<1||$premium>4)throw new RuntimeException('International CAC pricing is not configured.');
-    return round($ngn*$premium/max(1,fx_ngn_per_usd()),2);
+    if(!cac_diaspora_fixed_enabled())throw new RuntimeException('Contact iWorks for an international registration quote.');
+    return cac_diaspora_base_usd($kind,1,1,$capital);
 }
-function cac_market_extra_price(float $ngn,string $market):float {
+function cac_market_extra_price(float $ngn,string $market,string $option=''):float {
     if($market!=='USD')return round($ngn,2);
-    if(cac_diaspora_fixed_enabled())return round($ngn/max(1,fx_ngn_per_usd()),2);
-    return cac_market_start_price($ngn,'business',$market);
+    if(!cac_diaspora_fixed_enabled()||!in_array($option,['office','privacy'],true))
+        throw new RuntimeException('Contact iWorks for an international add-on quote.');
+    $rate=cac_diaspora_rates()[$option];
+    if($rate<=0)throw new RuntimeException('This optional service is not available in USD yet.');
+    return $rate;
 }
 function cac_market_partner_price(string $market):float {
-    if($market==='USD'&&cac_diaspora_fixed_enabled())return cac_diaspora_rates()['partner'];
-    return cac_market_extra_price(cac_money_setting('cac_business_partner_extra_ngn',15000),$market);
+    if($market!=='USD')return cac_money_setting('cac_business_partner_extra_ngn',15000);
+    if(!cac_diaspora_fixed_enabled())throw new RuntimeException('International registration pricing is not configured.');
+    return cac_diaspora_rates()['partner'];
 }
 /** An acknowledgement token detects price changes; it is never a source of price authority. */
 function cac_quote_acknowledgement(array $quote):string {
@@ -153,25 +155,17 @@ function cac_filing_quote(string $kind, array $data): array {
     $required = function_exists('iworks_client_country_currency')
         && is_array($actor) ? iworks_client_country_currency($actor) : '';
     if ($required !== '') $currency = $required;
-    $fixed = $required === 'USD' && cac_diaspora_fixed_enabled();
-    if ($required === 'USD' && !$fixed) {
-        $premium = (float)setting('diaspora_cac_service_multiplier', '1.6');
-        if (!is_finite($premium) || $premium < 1.0 || $premium > 4.0) {
-            throw new RuntimeException('International CAC pricing is not configured.');
-        }
-        // iWORKS support fee only; government and adviser fees must be
-        // separately disclosed, never incorrectly marked up as tax.
-        $subtotalNgn = round($subtotalNgn * $premium, 2);
-    }
+    $fixed = $currency === 'USD';
+    if($fixed&&!cac_diaspora_fixed_enabled())throw new RuntimeException('Contact iWorks for an international registration quote before payment.');
     $fx = max(1, fx_ngn_per_usd());
     $displayBase = $currency==='NGN'?$baseNgn:round($baseNgn/$fx,2);
     $displayExtras = array_map(static fn($v)=>$currency==='NGN'?(float)$v:round($v/$fx,2),$extras);
-    if($required==='USD'&&!$fixed){
-        $displayBase=round($baseNgn*$premium/$fx,2);
-        $displayExtras=array_map(static fn($v)=>round($v*$premium/$fx,2),$extras);
-    }
     if($fixed){
         $displayBase=cac_diaspora_base_usd($kind,count($people),$directors,(float)($data['share_capital']??1000000));
+        $displayExtras=[
+            'registered_office'=>$addressChoice==='virtual'?cac_market_extra_price($extras['registered_office'],'USD','office'):0.0,
+            'privacy_advisory'=>!empty($data['privacy_advisory'])?$directors*cac_market_extra_price(0,'USD','privacy'):0.0,
+        ];
         $subtotalNgn=round(($displayBase+array_sum($displayExtras))*$fx,2);
     }
     $subtotal = $fixed ? round($displayBase+array_sum($displayExtras),2) : ($currency === 'NGN' ? $subtotalNgn : round($subtotalNgn / $fx, 2));

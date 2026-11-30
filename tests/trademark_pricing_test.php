@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-function setting(string $key, string $default=''): string { return $default; }
+$settings=[];
+function setting(string $key, string $default=''): string { global $settings;return $settings[$key]??$default; }
 function tm_test(bool $ok,string $message): void { if (!$ok) { throw new RuntimeException($message); } }
 require dirname(__DIR__) . '/app/trademark_applications.php';
 
@@ -21,6 +22,15 @@ try { trademark_quote(['35'],'EUR',185,1500); throw new RuntimeException('EUR ac
 catch (RuntimeException $e) { tm_test(str_contains($e->getMessage(),'USD or NGN'), 'Invalid payment currency should fail.'); }
 try { trademark_quote(['35'],'NGN',185,0); throw new RuntimeException('Missing FX accepted'); }
 catch (RuntimeException $e) { tm_test(str_contains($e->getMessage(),'exchange rate'), 'Zero FX must fail.'); }
+$blocked=false;try{trademark_market_quote(['35'],'NGN',1500);}catch(RuntimeException $e){$blocked=true;}
+tm_test($blocked,'An unconfigured Nigeria tariff must require a quote.');
+$settings['trademark_price_ngn_per_class']='60000';
+$fixed=trademark_market_quote(['9','35'],'NGN',1500);
+tm_test($fixed['total']===120000.0 && trademark_market_quote(['9','35'],'NGN',2100)['total']===120000.0,'Domestic class pricing is fixed independently of FX.');
+tm_test(trademark_market_quote(['9','35'],'USD',1500)['total']===370.0,'International class tariff stays independent.');
+$ack=trademark_quote_acknowledgement($fixed);
+$settings['trademark_price_ngn_per_class']='65000';
+tm_test(trademark_quote_acknowledgement(trademark_market_quote(['9','35'],'NGN',1500))!==$ack,'A changed class fee requires another price review.');
 $data = trademark_form_values([
     'mark_name'=>'<script>alert(1)</script> Test Mark',
     'mark_type'=>'logo',

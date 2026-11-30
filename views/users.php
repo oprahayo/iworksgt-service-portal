@@ -325,7 +325,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
                 </div>
                 <div class="col-12">
                   <label class="form-label">Description / requirements (optional)</label>
-                  <textarea class="form-control form-control-sm" name="description" rows="2" placeholder="Add custom job notes for the client and assigned agent."></textarea>
+                  <textarea class="form-control form-control-sm" name="description" rows="2" placeholder="Add custom job notes for the client and assigned staff member."></textarea>
                 </div>
                 <div class="col-12 d-flex justify-content-end">
                   <button class="btn btn-sm btn-primary" type="submit">Create custom invoice</button>

@@ -11,11 +11,16 @@ $privacyPerDirector = cac_money_setting('cac_privacy_advisory_per_director_ngn',
 $nameScreen = cac_name_review((string)($filing['first_choice'] ?? ''),$filingKind);
 $first = static fn(string $key): string => (string) ($filing[$key] ?? '');
 $clientCurrency = iworks_client_country_currency(current_user()) ?: 'NGN';
+$privacyAvailable=true;
+if($clientCurrency==='USD'){
+ try{cac_market_extra_price(0,'USD','office');}catch(Throwable $e){$virtualAddressAvailable=false;}
+ try{cac_market_extra_price(0,'USD','privacy');}catch(Throwable $e){$privacyAvailable=false;}
+}
 $displayOptionPrice=static function(float $amount,string $kind='extra')use($clientCurrency):string{
     // The isolated view smoke test deliberately stubs the quote service.
     if(!function_exists('cac_market_extra_price'))return '₦'.number_format($amount,0);
     try {
-        $amount=$kind==='partner'?cac_market_partner_price($clientCurrency):cac_market_extra_price($amount,$clientCurrency);
+        $amount=$kind==='partner'?cac_market_partner_price($clientCurrency):cac_market_extra_price($amount,$clientCurrency,$kind);
         return money($amount,$clientCurrency);
     }catch(Throwable $e){return 'confirmed at review';}
 };
@@ -43,7 +48,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
     <?php if (!$editable): ?>
       <section class="iw-tm-panel">
         <h2>Application submitted to iWorks</h2>
-        <p><?= $submittedPaid?'Your payment is confirmed. Follow your registration journey for the latest progress. No additional registration intake form is required.':'Your registration request has been saved. Complete payment to begin processing.' ?></p>
+        <p><?= $submittedPaid?'Your payment is confirmed. Follow your registration journey for the latest progress. All submitted details stay with your service.':'Your registration request has been saved. Complete payment to begin processing.' ?></p>
         <dl><dt>First proposed name</dt><dd><?= e((string)($filing['first_choice']??'')) ?></dd><dt>Second proposed name</dt><dd><?= e((string)($filing['second_choice']??'')) ?></dd></dl>
         <?php if ($submittedPaid && !empty($cacSubmittedJob)): ?>
           <a href="<?= e(url('job',['id'=>(int)$cacSubmittedJob['id']])) ?>" class="iw-client-button">Track registration <i class="bi bi-arrow-right"></i></a>
@@ -135,7 +140,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               <select id="cacAddressMode" name="filing[address_mode]">
                 <option value="own" <?= $first('address_mode')!=='virtual'?'selected':'' ?>>Use my own traceable Nigerian office address</option>
                 <?php if($virtualAddressAvailable): ?>
-                  <option value="virtual" <?= $first('address_mode')==='virtual'?'selected':'' ?>>Use iWorks managed registered office (+<?= e($displayOptionPrice($virtualOfficePrice)) ?>)</option>
+                  <option value="virtual" <?= $first('address_mode')==='virtual'?'selected':'' ?>>Use iWorks managed registered office (+<?= e($displayOptionPrice($virtualOfficePrice,'office')) ?>)</option>
                 <?php endif; ?>
               </select>
               <textarea id="cacAddress" rows="2" name="filing[business_address]" required <?= $first('address_mode')==='virtual'?'readonly':'' ?>><?= e($first('business_address')) ?></textarea>
@@ -148,11 +153,11 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
                 <?php endif; ?>
               </small>
             </div>
-            <?php if (!$business): ?>
+            <?php if (!$business && $privacyAvailable): ?>
             <div class="iw-tm-field iw-tm-field-full iw-cac-advisory">
               <label class="iw-cac-checkbox">
                 <input type="checkbox" name="filing[privacy_advisory]" value="1" <?= !empty($filing['privacy_advisory'])?'checked':'' ?>>
-                Add optional director privacy and registered-address advisory (+<?= e($displayOptionPrice($privacyPerDirector)) ?> per director)
+                Add optional director privacy and registered-address advisory (+<?= e($displayOptionPrice($privacyPerDirector,'privacy')) ?> per director)
               </label>
               <p class="iw-cac-explain">Advisory only: personal data minimisation and lawful address arrangements. This does <strong>not</strong> hide names or beneficial ownership information CAC must make public. No secrecy or registration outcome is guaranteed.</p>
             </div>

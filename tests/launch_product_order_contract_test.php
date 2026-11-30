@@ -2,6 +2,9 @@
 declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root.'/app/helpers.php';
+// Exercise real setting() lookups with isolated tariffs, without bootstrapping
+// production configuration or connecting to a database.
+$__settings_cache = [];
 require $root.'/app/launch_packages.php';
 require $root.'/app/customer_service_policy.php';
 function launch_check(bool $ok, string $why):void { if (!$ok) throw new RuntimeException($why); }
@@ -35,6 +38,15 @@ launch_check(iworks_international_standard_rate('seo-smm-digital-marketing')===4
     'Overseas ordinary services need independent rates.');
 launch_check(iworks_international_standard_rate('unknown-product')===null,
     'Unconfigured overseas fees must fail closed to quotation.');
+$__settings_cache['service_usd_seo-smm-digital-marketing'] = '512.34';
+launch_check(iworks_international_standard_rate('seo-smm-digital-marketing')===512.34,
+    'Saved service tariffs must override the published default.');
+foreach (['0', '-1', 'invalid', '1e309'] as $invalidRate) {
+    $__settings_cache['service_usd_seo-smm-digital-marketing'] = $invalidRate;
+    launch_check(iworks_international_standard_rate('seo-smm-digital-marketing')===null,
+        'An invalid saved tariff must require a quotation, not fall back to a charge.');
+}
+$__settings_cache = [];
 $web = iworks_customer_published_service([
     'id'=>1,'slug'=>'website-design-development','name'=>'Website Design','price'=>250000,
     'currency'=>'NGN','is_active'=>1,'is_public'=>1,
@@ -93,7 +105,7 @@ launch_check(str_contains($region,'New CAC registration order')
     && str_contains($region,'CAC registration order received'),
     'Guided CAC orders must enqueue customer and staff notifications.');
 launch_check(str_contains($region,'cac_company_growth_ngn')
-    && str_contains($region,'diaspora_cac_service_multiplier')
+    && str_contains($region,'cac_diaspora_base_usd')
     && str_contains($region,'$shareCapital'),
     'Growth capital tier and diaspora CAC fee must be calculated server-side.');
 foreach(['OPTION 1','OPTION 2','OPTION 3','OPTION 4','incorporated-trustees','tier\'=>\'growth'] as $token) {

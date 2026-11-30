@@ -6,11 +6,12 @@
   </div>
 </div>
 
+<?php if($serviceFormMode && ($editService['slug']??'')==='company-registration'): ?>
 <section class="card mb-4 iw-cac-pricing-panel" id="cac-pricing">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
       <div>
-        <span class="iw-ops-eyebrow">ONE PRODUCT / MULTIPLE PATHWAYS</span>
+        <span class="iw-ops-eyebrow">REGISTRATION PRICING</span>
         <h2 class="h5 mb-1">Business Registration · CAC Nigeria</h2>
         <p class="small text-muted mb-0">One product for Business Name (sole or partnership) and Private Limited Company (single or multiple owners). These are iWorks filing/support fees, not automatically CAC statutory charges.</p>
       </div>
@@ -26,12 +27,9 @@
         <input id="cacPartnerBase" class="form-control" type="number" min="0" max="100000000" step="0.01" name="cac_business_partner_extra_ngn" value="<?= e((string)cac_money_setting('cac_business_partner_extra_ngn',15000)) ?>" required></div>
       <div class="col-md-4"><label class="form-label" for="cacCompanyBase">Private Limited Company base (NGN)</label>
         <input id="cacCompanyBase" class="form-control" type="number" min="1" max="100000000" step="0.01" name="cac_company_base_ngn" value="<?= e((string)($cacUnifiedCompany['price'] ?? 75000)) ?>" required>
-        <small class="form-text">Stored in the existing Company Registration service record for backwards-compatible invoices.</small></div>
+        <small class="form-text">Applies to new company registrations.</small></div>
       <div class="col-md-4"><label class="form-label" for="cacGrowthBase">Private Ltd ₦2m–₦5m share capital (NGN)</label>
         <input id="cacGrowthBase" class="form-control" type="number" min="1" max="100000000" step="0.01" name="cac_company_growth_ngn" value="<?= e((string)cac_money_setting('cac_company_growth_ngn',150000)) ?>" required></div>
-      <div class="col-md-4"><label class="form-label" for="cacDiasporaMultiplier">Overseas CAC support multiplier</label>
-        <input id="cacDiasporaMultiplier" class="form-control" type="number" min="1" max="4" step="0.05" name="diaspora_cac_service_multiplier" value="<?= e(setting('diaspora_cac_service_multiplier','1.6')) ?>" required>
-        <small class="form-text">Separate international service fee; not a mark-up on government charges.</small></div>
       <div class="col-md-4"><label class="form-label" for="cacDirectorBase">Each additional director (NGN)</label>
         <input id="cacDirectorBase" class="form-control" type="number" min="0" max="100000000" step="0.01" name="cac_company_extra_director_ngn" value="<?= e((string)cac_money_setting('cac_company_extra_director_ngn',0)) ?>" required></div>
       <div class="col-md-4"><label class="form-label" for="cacVirtualFee">Managed registered-office fee (NGN)</label>
@@ -61,12 +59,12 @@
     <hr class="my-4">
     <details class="iw-cac-office-config" open>
       <summary class="fw-semibold">International registration pricing</summary>
-      <p class="small text-muted mt-2">Set independent USD support fees for clients residing outside Nigeria. The proposed starting rates below remain inactive until enabled and saved. Optional office and privacy charges use the configured NGN/USD conversion, and configured tax is calculated before payment. Statutory charges are separate.</p>
-      <?php $diasporaDefaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25]; ?>
+      <p class="small text-muted mt-2">Set independent USD support fees for clients residing outside Nigeria. The proposed starting rates below remain inactive until enabled and saved. Office and privacy add-ons also have independent USD fees. Set an add-on to zero to leave it unavailable overseas. Tax is shown before payment. Statutory charges are separate.</p>
+      <?php $diasporaDefaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25,'office'=>0,'privacy'=>0]; ?>
       <form method="post" action="<?= e(url('services')) ?>" class="row g-3">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="form_action" value="save_cac_diaspora_pricing">
-        <?php foreach(['business'=>'Business Name · one proprietor','partner'=>'Each additional partner','company'=>'Private Ltd · up to ₦1m capital','growth'=>'Private Ltd · above ₦1m to ₦5m capital','director'=>'Each additional director'] as $key=>$label): ?>
+        <?php foreach(['business'=>'Business Name · one proprietor','partner'=>'Each additional partner','company'=>'Private Ltd · up to ₦1m capital','growth'=>'Private Ltd · above ₦1m to ₦5m capital','director'=>'Each additional director','office'=>'Managed registered-office address','privacy'=>'Privacy advisory · per director'] as $key=>$label): ?>
           <div class="col-md-4"><label class="form-label" for="cac-overseas-<?= e($key) ?>"><?= e($label) ?> (USD)</label><input class="form-control" id="cac-overseas-<?= e($key) ?>" type="number" name="cac_diaspora_<?= e($key) ?>_usd" min="<?= in_array($key,['business','company','growth'],true)?'0.01':'0' ?>" max="100000" step="0.01" value="<?= e(setting('cac_diaspora_'.$key.'_usd',(string)$diasporaDefaults[$key])) ?>" required></div>
         <?php endforeach; ?>
         <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" name="cac_diaspora_fixed_enabled" value="1" <?= checked_if(setting('cac_diaspora_fixed_enabled','0')==='1') ?>> Enable these fixed overseas prices for new registration quotations</label></div>
@@ -79,17 +77,12 @@
     <?php endif; ?>
   </div>
 </section>
+<?php endif; ?>
 
 <?php
 require_once __DIR__ . '/partials/admin-media-picker.php';
 
-$intakeForms = is_array($intakeForms ?? null) ? $intakeForms : [];
-$serviceIntakeAttachments = is_array($serviceIntakeAttachments ?? null) ? $serviceIntakeAttachments : [];
 $mediaAssets = is_array($mediaAssets ?? null) ? $mediaAssets : [];
-$attachedByFormId = [];
-foreach ($serviceIntakeAttachments as $attachmentRow) {
-    $attachedByFormId[(int) ($attachmentRow['intake_form_id'] ?? 0)] = $attachmentRow;
-}
 $servicesReturnUrl = url('services');
 if ($serviceFormMode && $editService && !empty($editService['id'])) {
     $servicesReturnUrl = url('services', ['action' => 'edit', 'id' => (int) $editService['id']]);
@@ -109,22 +102,18 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
       <div class="row g-3">
         <div class="col-md-5">
           <label class="form-label">Service name</label>
-          <input class="form-control" name="name" required value="<?= e($editService['name'] ?? '') ?>" <?= ($editService['slug']??'')==='company-registration'?'readonly':'' ?>>
+          <input class="form-control" name="name" required value="<?= e($editService['name'] ?? '') ?>" <?= in_array($editService['slug']??'',['company-registration','trademark'],true)?'readonly':'' ?>>
         </div>
+        <?php if(!in_array($editService['slug']??'',['company-registration','trademark'],true)): ?>
         <div class="col-md-3">
-          <label class="form-label">Price</label>
-          <input class="form-control" name="price" type="number" min="0" step="0.01" required value="<?= e($editService['price'] ?? '0') ?>" <?= ($editService['slug']??'')==='company-registration'?'readonly':'' ?>>
-          <?php if (($editService['slug']??'')==='company-registration'): ?><small class="text-muted">Controlled by Business Registration pricing above, not by individual service editing.</small><?php endif; ?>
+          <label class="form-label">Nigeria base price (NGN)</label>
+          <input class="form-control" name="price" type="number" min="0" step="0.01" required value="<?= e(($editService['currency']??'NGN')==='NGN'?($editService['price']??'0'):'') ?>" <?= in_array($editService['slug']??'',['company-registration','trademark'],true)?'readonly':'' ?>>
         </div>
-        <div class="col-md-2">
-          <label class="form-label">Currency</label>
-          <select class="form-select" name="currency" required>
-            <?php $currentCurrency = $editService['currency'] ?? default_currency(); ?>
-            <?php foreach (currency_options() as $currency): ?>
-              <option value="<?= e($currency) ?>" <?= selected_if($currency, $currentCurrency) ?>><?= e($currency) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
+        <?php endif; ?>
+        <?php if(!in_array($editService['slug']??'',['company-registration','trademark'],true)): require_once __DIR__.'/../app/launch_packages.php'; ?>
+        <div class="col-md-3"><label class="form-label" for="serviceUsdPrice">International price (USD)</label><input class="form-control" name="usd_price" id="serviceUsdPrice" type="number" min="0.01" max="1000000" step="0.01" value="<?= e((string)($editService?iworks_international_standard_rate($editService['slug']):'')) ?>" placeholder="Quote required"><small class="text-muted">Independent fixed fee. Blank requires a quote.</small></div>
+        <?php endif; ?>
+        <input type="hidden" name="currency" value="NGN">
         <div class="col-md-2">
           <label class="form-label">Commission %</label>
           <input class="form-control" name="commission_percent" type="number" min="0" max="100" step="0.01" required value="<?= e($editService['commission_percent'] ?? '0') ?>">
@@ -192,12 +181,15 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
         <a class="btn btn-outline-secondary" href="<?= e(url('services')) ?>">Cancel</a>
       </div>
     </form>
-    <?php if($editService&&!in_array($editService['slug'],['company-registration','trademark'],true)): require_once __DIR__.'/../app/launch_packages.php'; ?>
-    <hr><form method="post" action="<?= e(url('services')) ?>" class="row g-2 align-items-end">
-      <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="save_service_market_price"><input type="hidden" name="service_id" value="<?= (int)$editService['id'] ?>">
-      <div class="col-md-7"><label class="form-label" for="serviceUsdPrice">International price (USD)</label><input class="form-control" name="usd_price" id="serviceUsdPrice" type="number" min="0.01" max="1000000" step="0.01" value="<?= e((string)(iworks_international_standard_rate($editService['slug'])??'')) ?>" placeholder="<?= $editService['slug']==='scuml-document-support'?'Suggested: 99.00':'Quote required' ?>"><small class="text-muted">Independent USD tariff; blank requires a quote. Existing invoices are unchanged.</small></div>
-      <div class="col-md-5"><button class="btn btn-primary">Save USD price</button></div>
-    </form><?php endif; ?>
+    <?php if(($editService['slug']??'')==='trademark'): ?>
+    <hr><form method="post" action="<?= e(url('services')) ?>" class="row g-3">
+      <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="save_trademark_pricing"><input type="hidden" name="service_id" value="<?= (int)$editService['id'] ?>">
+      <div class="col-md-6"><label class="form-label" for="trademarkPriceNgn">Nigeria price per class (NGN)</label><input class="form-control" type="number" id="trademarkPriceNgn" name="trademark_price_ngn_per_class" min="1" max="100000000" step="0.01" value="<?= e(setting('trademark_price_ngn_per_class','')) ?>" placeholder="Quote required until set"></div>
+      <div class="col-md-6"><label class="form-label" for="trademarkPriceUsd">International price per class (USD)</label><input class="form-control" type="number" id="trademarkPriceUsd" name="trademark_price_usd_per_class" min="1" max="100000" step="0.01" required value="<?= e((string)trademark_price_usd()) ?>"></div>
+      <div class="col-12"><button class="btn btn-primary">Save trademark prices</button></div>
+    </form>
+    <?php endif; ?>
+
   </div>
 </div>
 
@@ -208,28 +200,10 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
 <?php endif; ?>
 <?php endif; ?>
 
-<script>
-(function () {
-  document.querySelectorAll('.intake-attach-toggle').forEach(function (toggle) {
-    function syncRow() {
-      var row = toggle.closest('tr');
-      if (!row) return;
-      var required = row.querySelector('.intake-required-check');
-      if (required) {
-        required.disabled = !toggle.checked;
-      }
-      row.classList.toggle('opacity-50', !toggle.checked);
-    }
 
-    toggle.addEventListener('change', syncRow);
-    syncRow();
-  });
-})();
-</script>
 
-<div class="alert alert-light border mb-3 small">
-  <strong>Customer catalogue:</strong> only active, published services shown in the public website are offered in New Application. The Business Registration record powers two customer choices (Enterprise and Private Ltd), with different pricing and guided forms. Trademark uses its own class-aware flow. Incorporated Trustees and Ltd by Guarantee require specialist enquiry. Legacy company bundles and system placeholders remain in admin records but are not sold as new customer orders.
-</div>
+<?php if(!$serviceFormMode): ?>
+<p class="text-muted small">Open a service to edit its details, Nigeria price and international price.</p>
 <div class="card service-catalog-card">
   <div class="table-responsive">
     <table class="table table-mobile-cards table-hover align-middle mb-0 table-borderless service-catalog-table">
@@ -238,8 +212,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
           <th>Service</th>
           <th>Category</th>
           <th>Domestic / base price</th><th>International (USD)</th>
-          <th>Tax</th>
-          <th>Commission</th>
+
           <th>Status</th>
           <th>Website</th>
           <th></th>
@@ -272,12 +245,15 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
             </div>
           </td>
           <td data-label="Category"><?= e(ucwords(str_replace(['-', '_'], ' ', (string) ($service['category'] ?? 'general')))) ?></td>
-          <td data-label="Price"><?= ($service['slug']??'')==='company-registration'
-                ? 'From NGN ' . e(number_format(cac_money_setting('cac_business_base_ngn',26000),0)) . ' (select pathway)'
-                : e(money((float) $service['price'], $service['currency'] ?? default_currency())) ?></td>
-          <td data-label="International (USD)"><?php require_once __DIR__.'/../app/launch_packages.php'; $rate=iworks_international_standard_rate((string)$service['slug']); ?><?= $service['slug']==='company-registration'?'Guided pricing':($service['slug']==='trademark'?'Per class':($rate===null?'Quote required':e(money($rate,'USD')))) ?></td>
-          <td data-label="Tax"><?= e(number_format((float) ($service['tax_percent'] ?? 0), 2)) ?>%</td>
-          <td data-label="Commission"><?= e(number_format((float) $service['commission_percent'], 2)) ?>%</td>
+          <td data-label="Nigeria (NGN)"><?php
+              if($service['slug']==='company-registration') echo 'From NGN '.e(number_format(cac_money_setting('cac_business_base_ngn',26000),0));
+              elseif($service['slug']==='trademark') {
+                  try { echo e(money(trademark_market_unit_price('NGN'),'NGN')).' per class'; }
+                  catch(RuntimeException $error){ echo 'Quote required'; }
+              } else echo ($service['currency']??'NGN')==='NGN'?e(money((float)$service['price'],'NGN')):'Set Nigeria price';
+          ?></td>
+          <td data-label="International (USD)"><?php require_once __DIR__.'/../app/launch_packages.php'; $rate=iworks_international_standard_rate((string)$service['slug']); ?><?= $service['slug']==='company-registration'?'Guided pricing':($service['slug']==='trademark'?e(money(trademark_price_usd(),'USD')).' per class':($rate===null?'Quote required':e(money($rate,'USD')))) ?></td>
+
           <td data-label="Status"><?= status_badge((int) $service['is_active'] === 1 ? 'active' : 'inactive') ?></td>
           <td data-label="Website">
             <div class="d-flex flex-wrap gap-1">
@@ -306,9 +282,11 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
         </tr>
       <?php endforeach; ?>
       <?php if (!$services): ?>
-        <tr class="table-empty-row"><td colspan="9" class="text-center text-muted py-4">No services yet.</td></tr>
+        <tr class="table-empty-row"><td colspan="7" class="text-center text-muted py-4">No services yet.</td></tr>
       <?php endif; ?>
       </tbody>
     </table>
   </div>
 </div>
+
+<?php endif; ?>

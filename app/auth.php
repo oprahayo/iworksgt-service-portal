@@ -1010,6 +1010,7 @@ function can_view_full_bank_details(array $viewer, array $agent): bool
 
 function role_label(string $role): string
 {
+    if ($role === 'agent') return 'Staff';
     return ucwords(str_replace('_', ' ', $role));
 }
 

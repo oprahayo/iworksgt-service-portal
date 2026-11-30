@@ -37,7 +37,7 @@
             <?php
               $isActive = $activeThread && (int) $activeThread['id'] === (int) $thread['id'];
               $isAdminViewer = role_has_admin_access((string) ($currentUser['role'] ?? ''));
-              $label = $isAdminViewer ? ($thread['agent_name'] ?? 'Agent') : ($thread['admin_name'] ?? 'Admin');
+              $label = $isAdminViewer ? ($thread['agent_name'] ?? 'Staff') : ($thread['admin_name'] ?? 'Admin');
               $online = $isAdminViewer
                 ? is_user_online((string) ($thread['agent_last_seen_at'] ?? ''))
                 : is_user_online((string) ($thread['admin_last_seen_at'] ?? ''));
