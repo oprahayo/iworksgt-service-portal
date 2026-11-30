@@ -57,6 +57,8 @@ function iw_service_progress_publish(array $user,int $id,string $code,string $no
   $body='[Service update: '.$code.'] '.$title."\n".$message.($note!==''?"\n".$note:'').($proof>0?"\nEvidence: ".$file['file_name'].' (document #'.$proof.')':'');
   $last=db_one("SELECT comment FROM job_comments WHERE job_id=:j AND comment_type='system' ORDER BY id DESC LIMIT 1",['j'=>$id]);
   if(($last['comment']??'')===$body)throw new InvalidArgumentException('This update is already recorded.');
+  $target=match($code){'review','working','submitted','approved'=>'in_progress','clarification'=>'waiting_client',default=>null};
+  if($target!==null&&$job['status']!==$target)update_job_status($id,$target,(int)$user['id'],(string)$user['role'],$title.'.');
   add_system_job_comment($id,(int)$user['id'],$body,false);
   create_notification((int)$job['client_id'],$title,$message.' Open your service for details.',url('job',['id'=>$id]));
   $pdo->commit();

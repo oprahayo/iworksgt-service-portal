@@ -14,9 +14,9 @@ $ok(!iw_cac_progress_staff(['role'=>'agent','id'=>3],$job),'Unassigned agent den
 $ok(!iw_cac_progress_staff(['role'=>'client','id'=>4],$job),'Customer cannot publish staff updates');
 $job['payment_status']='unpaid';$ok(!iw_cac_progress_staff(['role'=>'agent','id'=>4],$job),'Unpaid job denied');
 $domain=$read('app/domain.php');$router=$read('index.php');$form=$read('views/client-cac-filing.php');
-$ok(str_contains($domain,'if (iworks_cac_owns_job_intake($jobId)) return;'),'Payment hook must skip wizard duplicates');
-$ok(str_contains($domain,"iworks_cac_owns_job_intake(\$jobId)) return ['required_total'=>0"),'Legacy duplicate forms cannot block processing');
-$ok(str_contains($router,"iworks_cac_owns_job_intake((int)\$intakeSubmission['job_id'])"),'Legacy direct form routes protected');
+$hook=substr($domain,strpos($domain,'function maybe_prepare_job_intake_requirements('));$hook=substr($hook,0,strpos($hook,'function sanitize_intake_answer_value'));$ok(!str_contains($hook,'create_intake_submission_draft('),'Payment hook must never generate forms');
+$ok(str_contains($domain,"return ['required_total'=>0,'submitted_total'=>0,'pending_total'=>0,'all_submitted'=>true]"),'Historical forms cannot block processing');
+$ok(str_contains($router,'Post-payment forms are retired.'),'Legacy direct customer form routes retired');
 $ok(strpos($form,'Sign on screen (recommended)')<strpos($form,'Upload a signature image instead'),'Signature must be primary');
 $ok(str_contains($read('views/partials/client-header.php'),'topbarUnreadBadge'),'Customer notification bell required');
 $ok(str_contains($read('views/partials/cac-progress.php'),'Publish & notify customer'),'Templated workflow required');
