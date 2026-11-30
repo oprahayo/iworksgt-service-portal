@@ -57,3 +57,17 @@ The corrected CAC Insight Reel V3 is a true video with **1080 x 1920 pixels (9:1
 - **QA:** Verify video metadata (1080x1920, duration and frame rate), listen to audio, inspect a contact sheet, and compare two frames from each scene to verify actual movement. Do not claim published unless social platform reports a live link.
 
 CAC V3 video messaging: READY TO REGISTER? → NAME OPTIONS → YOUR DETAILS → YOUR BUSINESS → DOCUMENTS READY? → READ THE GUIDE. The exact article URL should be in the social post copy rather than overflowing the video.
+
+## Approved square Instagram educational carousel standard — 30 November 2026
+
+For educational carousels like **Before CAC Registration — Six Things to Prepare**:
+- Canvas: **1080 × 1080 pixels on every slide**, equal square size. Do not silently use tall 4:5 or 9:16 graphics.
+- Match the original square light/cream layout: top-left authentic iWORKS GLOBAL lockup, bold black headings, orange **#FF6600** highlights, partial thin orange circles at the top-right and orange lower-left corner.
+- **Text-led, not illustration-led**: prefer clear explanation, realistic example, and a concise actionable tip. Avoid large icons and graphics. The cover may use simple orange checkmarks in a checklist.
+- Composition: generous left/right inset, consistent header and footer, restrained rounded white text cards, small slide count/progress, coherent visual hierarchy and enough free space.
+- Series: cover with **Swipe to prepare smarter** → separate name options, ID, business address, contact details, business activity/ownership and required documents → final invitation to seek iWORKS assistance.
+- For name choice, teach distinct name word plus honest activity descriptor; e.g., a supplies business may consider a name containing **Resources**, while a food business may choose **Foods**. This is illustrative only; check CAC name availability, which may reject identical or confusingly similar names. CAC's published FAQ mentions up to two proposed names in a name-availability request.
+- CTA at end: iWORKS support with name guidance, filing details, online requests and progress tracking; iworksgt.com. No fake approval promise.
+- Export a numbered eight-image set of **1080x1080 PNGs**, in order, and a ZIP for social upload. Keep the exact copy readable; inspect every slide for cropping and typo errors.
+
+Generated assets: `iWORKS_CAC_Instagram_Carousel_8_Square_Slides.zip` and eight numbered files in the iWorks Brand ChatGPT conversation as a reference deliverable. This note records their creative specification; the files themselves are not committed in this repository.
