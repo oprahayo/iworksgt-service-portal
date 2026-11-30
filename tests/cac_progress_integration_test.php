@@ -49,6 +49,8 @@ db_execute("INSERT INTO job_files(job_id,user_id,file_name,stored_name,file_path
 $send($agent,'name_approved','',$proof);$send($agent,'filing_submitted');$send($agent,'cac_query','Please clarify the business activity.');$send($client,'query_received','Synthetic clarification');$send($agent,'registered','',$proof);$send($agent,'documents_ready','',$proof);
 $events=iw_cac_progress_get($job);ok(count($events)===9&&end($events)['code']==='documents_ready','Full name retry and clarification journey');
 ok(iw_cac_progress_file_referenced($job,$proof),'Official evidence protected');
+ok(get_job($job)['status']==='delivered'&&!empty(get_job($job)['delivered_at']),'Final registration milestone automatically delivers the job.');
+ok((int)db_one("SELECT COUNT(*) n FROM notifications WHERE user_id=:id AND title='Your iWorks service has been delivered'",['id'=>$clientId])['n']===1,'Exactly one customer delivery notification.');
 $row=db_one('SELECT data_json,quoted_total,quoted_currency FROM cac_filing_applications WHERE id=:id',['id'=>$filing]);
 $data=json_decode($row['data_json'],true);unset($data['_iworks_progress_v1']);ok($data===$original&&(float)$row['quoted_total']===10000.0&&$row['quoted_currency']==='NGN','Original application and quote unchanged');
 ok((int)db_one("SELECT COUNT(*) n FROM notifications WHERE user_id=:id AND target_url LIKE :target",['id'=>$clientId,'target'=>'%page=job%id='.$job])['n']>=6,'Customer milestone notifications persisted');

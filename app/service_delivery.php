@@ -41,7 +41,7 @@ function iw_service_progress_templates():array{return [
  'submitted'=>['Application submitted','We have submitted your application to the relevant provider or authority.','active'],
  'clarification'=>['Your response is required','Please review the specific request and reply in Messages.','attention'],
  'approved'=>['Approval received','The relevant approval has been received.','complete'],
- 'ready'=>['Documents or work ready','Your deliverables are available for review in Documents.','complete'],
+ 'ready'=>['Deliver service','Your service has been delivered. Your completed work is available in Documents.','complete'],
 ];}
 function iw_service_progress_staff(array $user,array $job):bool {
  return ($job['payment_status_effective']??$job['payment_status']??'')==='paid'&&!in_array($job['status'],['delivered','closed','cancelled'],true)&&(!empty($job['agent_id'])||!empty($job['managed_by_admin_id']))&&(($user['role']??'')==='admin'||(($user['role']??'')==='agent'&&(int)$job['agent_id']===(int)$user['id']));
@@ -53,16 +53,16 @@ function iw_service_progress_publish(array $user,int $id,string $code,string $no
  try{
   db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$id]);$job=get_job($id);
   if(!$job||!iw_service_progress_staff($user,$job)||iworks_cac_owns_job_intake($id))throw new InvalidArgumentException('Assign a paid non-CAC order before publishing.');
-  if(in_array($code,['approved','ready'],true)&&$proof<1)throw new InvalidArgumentException('Select uploaded evidence.');
+  if(in_array($code,['approved','ready'],true)&&$proof<1)throw new InvalidArgumentException('Upload a delivery document or supporting proof in Documents, then select it before publishing.');
   if($proof>0){$file=db_one("SELECT f.id,f.file_name FROM job_files f JOIN users u ON u.id=f.user_id WHERE f.id=:f AND f.job_id=:j AND u.role IN ('admin','agent') FOR UPDATE",['f'=>$proof,'j'=>$id]);if(!$file)throw new InvalidArgumentException('Choose evidence uploaded by staff for this order.');}
   [$title,$message,$tone]=$templates[$code];
   $body='[Service update: '.$code.'] '.$title."\n".$message.($note!==''?"\n".$note:'').($proof>0?"\nEvidence: ".$file['file_name'].' (document #'.$proof.')':'');
   $last=db_one("SELECT comment FROM job_comments WHERE job_id=:j AND comment_type='system' ORDER BY id DESC LIMIT 1",['j'=>$id]);
   if(($last['comment']??'')===$body)throw new InvalidArgumentException('This update is already recorded.');
-  $target=match($code){'review','working','submitted','approved'=>'in_progress','clarification'=>'waiting_client',default=>null};
+  $target=match($code){'review','working','submitted','approved'=>'in_progress','clarification'=>'waiting_client','ready'=>'delivered',default=>null};
   if($target!==null&&$job['status']!==$target)update_job_status($id,$target,(int)$user['id'],(string)$user['role'],$title.'.');
   add_system_job_comment($id,(int)$user['id'],$body,false);
-  create_notification((int)$job['client_id'],$title,$message.' Open your service for details.',url('job',['id'=>$id]));
+  if($target!=='delivered')create_notification((int)$job['client_id'],$title,$message.' Open your service for details.',url('job',['id'=>$id]));
   $pdo->commit();
  }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }

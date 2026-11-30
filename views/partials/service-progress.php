@@ -13,8 +13,20 @@ $latest=null;foreach(array_reverse($comments??[]) as $c){$p=iw_service_comment_d
 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="service_progress">
 <label>Progress update<select name="event_code" class="form-select" required><option value="">Choose an update</option><?php foreach(iw_service_progress_templates() as $code=>[$label]): ?><option value="<?= e($code) ?>"><?= e($label) ?></option><?php endforeach; ?></select></label>
 <label>Details<textarea name="event_note" class="form-control" rows="2" maxlength="1000" placeholder="Explain what the customer needs to know. Required when asking for a response."></textarea></label>
-<label>Supporting document<select name="proof_id" class="form-select"><option value="">None</option><?php foreach($files??[] as $file): if(!in_array($file['uploader_role']??'',['admin','agent'],true))continue; ?><option value="<?= (int)$file['id'] ?>"><?= e((string)$file['file_name']) ?></option><?php endforeach; ?></select></label>
-<small class="text-muted">Approval and ready updates require a document uploaded by staff.</small>
-<button class="btn btn-primary mt-2">Publish and notify customer</button>
+<label data-iw-proof-field>Supporting document<select name="proof_id" class="form-select"><option value="">Select uploaded proof</option><?php foreach($files??[] as $file): if(!in_array($file['uploader_role']??'',['admin','agent'],true))continue; ?><option value="<?= (int)$file['id'] ?>"><?= e((string)$file['file_name']) ?></option><?php endforeach; ?></select></label>
+<p data-iw-proof-help class="small text-muted">Approval and delivery require proof uploaded by staff. <a href="#iwJobFiles" data-iw-upload-proof>Upload documents</a></p>
+<button class="btn btn-primary mt-2" data-iw-publish>Publish and notify customer</button>
 </form></details>
+<script>
+(function(){
+ const form=document.querySelector('.iw-service-update-form');if(!form)return;
+ const event=form.querySelector('[name=event_code]'),proof=form.querySelector('[name=proof_id]'),help=form.querySelector('[data-iw-proof-help]'),button=form.querySelector('[data-iw-publish]');
+ function sync(){const required=['approved','ready'].includes(event.value);proof.required=required;
+ const missing=required&&proof.options.length<2;
+ help.classList.toggle('text-danger',missing);help.classList.toggle('text-muted',!missing);
+ help.firstChild.textContent=missing?'Upload proof before submitting this update. ':'Approval and delivery require proof uploaded by staff. ';
+ button.disabled=missing;button.textContent=event.value==='ready'?'Deliver and notify customer':'Publish and notify customer';}
+ event.addEventListener('change',sync);sync();
+})();
+</script>
 <?php endif; ?></section>

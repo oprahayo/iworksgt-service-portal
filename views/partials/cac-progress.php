@@ -52,10 +52,12 @@ $existingFiles=array_column($files??[],'file_name','id');
  <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="cac_progress"><input type="hidden" name="event_code" value="<?= e($code) ?>"><input type="hidden" name="expected_event" value="<?= e($expected) ?>">
  <p><?= e($message) ?></p>
  <?php if($requiresNote): ?><label>Suggested names or specific information needed<textarea class="form-control" name="event_note" rows="3" maxlength="1000" required></textarea></label><?php endif; ?>
- <?php if($requiresProof): ?><label>Official evidence<select name="proof_id" class="form-select" required><option value="">Select uploaded evidence</option><?php foreach($proofs as $proof): ?><option value="<?= (int)$proof['id'] ?>"><?= e((string)$proof['file_name']) ?></option><?php endforeach; ?></select></label><?php if(!$proofs): ?><p>First upload the proof in the Documents section.</p><?php endif; ?><?php endif; ?>
- <button class="btn btn-primary mt-2"<?= $requiresProof&&!$proofs?' disabled':'' ?>>Publish & notify customer</button>
+ <?php if($requiresProof): ?><label>Official evidence<select name="proof_id" class="form-select" required><option value="">Select uploaded evidence</option><?php foreach($proofs as $proof): ?><option value="<?= (int)$proof['id'] ?>"><?= e((string)$proof['file_name']) ?></option><?php endforeach; ?></select></label><?php if(!$proofs): ?><p class="small text-danger" role="status">Upload an official PDF or image before you can submit this update. <a href="#iwJobFiles" data-iw-upload-proof>Upload documents</a></p><?php endif; ?><?php endif; ?>
+ <button class="btn btn-primary mt-2"<?= $requiresProof&&!$proofs?' disabled':'' ?>><?= $code==='documents_ready'?'Deliver and notify customer':'Publish & notify customer' ?></button>
  </form></details>
  <?php endforeach; ?>
  </details>
- <?php elseif($staff&&!$options): ?><p class="iw-cac-kicker">All registration milestones recorded. Use normal delivery controls when ready.</p><?php endif; ?>
+ <?php elseif($staff&&!$options): ?><form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>">
+<input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="update_status"><input type="hidden" name="status" value="delivered">
+<p class="small">Registration documents were recorded before automatic delivery was introduced.</p><button class="btn btn-primary">Complete recorded delivery</button></form><?php endif; ?>
 </section>

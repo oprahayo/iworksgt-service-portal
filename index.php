@@ -499,17 +499,16 @@ try {
             && method_is('POST')
             && ($publicSlug === 'track' || (string) ($_POST['form_action'] ?? '') === 'public_track')) {
             require_csrf();
-            $jobCode = trim((string) ($_POST['job_code'] ?? ''));
-            $identifier = trim((string) ($_POST['identifier'] ?? ''));
-            $publicTrackResult = null;
-            if ($jobCode !== '' && $identifier !== '') {
-                $publicTrackResult = find_public_job_track($jobCode, $identifier);
-                if (!$publicTrackResult) {
-                    flash('error', 'No job found with that ID and contact.');
-                }
-            } else {
-                flash('error', 'Enter your Job ID and email or phone.');
-            }
+            header('Cache-Control: private, no-store');
+            $jobCode=trim((string)($_POST['job_code']??''));
+            $identifier=trim((string)($_POST['identifier']??''));
+            $publicTrackResult=null;
+            try {
+                if(!iworks_auth_limit_allows('public_track_ip',iworks_auth_ip(),15,900))throw new RuntimeException('Tracking temporarily limited.');
+                iworks_auth_limit_record('public_track_ip',iworks_auth_ip(),900);
+                $publicTrackResult=find_public_job_track($jobCode,$identifier);
+                if(!$publicTrackResult)flash('error','No matching order. Check your job ID and, for older references, the email or phone used for your order.');
+            }catch(Throwable $e){flash('error','Tracking is temporarily unavailable. Please try again shortly or sign in.');}
         }
 
         require __DIR__ . '/views/partials/public-header.php';

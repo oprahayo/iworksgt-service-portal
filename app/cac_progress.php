@@ -15,7 +15,7 @@ function iw_cac_progress_templates():array {
         'cac_query'=>['CAC clarification required','CAC has requested clarification. Please review the request below and respond so processing can continue.','attention'],
         'query_received'=>['Clarification received','Your response has been received. Our team will review it and update the filing where appropriate.','active'],
         'registered'=>['Registration approved','CAC registration has been approved. Your registration evidence is attached to this update.','complete'],
-        'documents_ready'=>['Registration documents ready','Your registration documents are ready to review and download from this service record.','complete'],
+        'documents_ready'=>['Deliver registration documents','Your registration documents have been delivered and are available to preview or download.','complete'],
     ];
 }
 function iw_cac_progress_events(array $row):array {
@@ -90,7 +90,9 @@ function iw_cac_progress_append(array $user,int $jobId,string $code,string $note
         db_execute('UPDATE cac_filing_applications SET data_json=:data,updated_at=:at WHERE id=:id',['data'=>json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),'at'=>now(),'id'=>(int)$row['id']]);
         // Keep the general order status consistent with the specific workflow.
         $targetStatus=in_array($code,['name_rejected','cac_query'],true)?'waiting_client':'in_progress';
-        if(in_array($job['status'],['pending','in_progress','waiting_client'],true)&&$job['status']!==$targetStatus){
+        if($code==='documents_ready'){
+            update_job_status($jobId,'delivered',(int)$user['id'],(string)$user['role'],'Registration documents delivered.');
+        }elseif(in_array($job['status'],['pending','in_progress','waiting_client','revision_requested'],true)&&$job['status']!==$targetStatus){
             db_execute('UPDATE jobs SET status=:status,updated_at=:at WHERE id=:id',['status'=>$targetStatus,'at'=>now(),'id'=>$jobId]);
             record_job_status_change($jobId,(string)$job['status'],$targetStatus,(int)$user['id']);
         }
@@ -100,7 +102,7 @@ function iw_cac_progress_append(array $user,int $jobId,string $code,string $note
             $target=(int)($job['agent_id']??0)?: (int)($job['managed_by_admin_id']??0);
             if($target)create_notification($target,$title,$message,url('job',['id'=>$jobId]));
             else notify_roles(['admin'],$title,$message,url('job',['id'=>$jobId]));
-        }else create_notification((int)$job['client_id'],$title,$message.($note!==''?' Open your order to read the details.':''),url('job',['id'=>$jobId]));
+        }elseif($code!=='documents_ready')create_notification((int)$job['client_id'],$title,$message.($note!==''?' Open your order to read the details.':''),url('job',['id'=>$jobId]));
         $pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }

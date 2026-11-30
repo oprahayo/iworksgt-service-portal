@@ -424,19 +424,20 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
         <span class="iw-clean-overline">WHY iWORKS</span>
         <h2 id="iw-clean-support-title">Support that stays with you.</h2>
         <p>Find what you need, send your details and follow your job without juggling messages and files across different platforms.</p>
-        <form class="iw-home-track" method="post" action="<?= e(public_url('home')) ?>">
+        <form class="iw-home-track" method="post" action="<?= e(public_url('track')) ?>">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="form_action" value="public_track">
           <label for="iwHomeJobId">Job ID</label>
           <input id="iwHomeJobId" name="job_code" required maxlength="80" placeholder="Your job ID" autocomplete="off">
-          <label for="iwHomeIdentifier">Email or phone used for the order</label>
-          <input id="iwHomeIdentifier" name="identifier" required maxlength="254" placeholder="Email or phone" autocomplete="off">
+          <div id="iwHomeLegacyContact"><label for="iwHomeIdentifier">Email or phone (older job IDs)</label>
+          <input id="iwHomeIdentifier" name="identifier" maxlength="254" placeholder="Email or phone" autocomplete="off"></div>
+          <script>(function(){const c=document.getElementById('iwHomeJobId'),w=document.getElementById('iwHomeLegacyContact'),i=document.getElementById('iwHomeIdentifier');function sync(){const strong=/^JOB-[A-F0-9]{24}$/i.test(c.value.trim());w.hidden=strong;i.required=!strong;}c.addEventListener('input',sync);sync();})();</script>
           <button class="iw-clean-btn iw-clean-btn-primary" type="submit">Track an existing order <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
         </form>
         <a class="iw-home-track-alt" href="<?= e(public_url('track')) ?>">Open the full tracking page <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
         <?php if (!empty($publicTrackResult)): ?>
           <div class="iw-home-track-result" role="status">
-            <strong><?= e((string) ($publicTrackResult['service_name'] ?? 'Service')) ?></strong>
+            <strong>Order status</strong>
             <span>Job <?= e((string) ($publicTrackResult['job_code'] ?? '')) ?> · <?= e(ucfirst((string) ($publicTrackResult['status'] ?? 'pending'))) ?></span>
             <a href="<?= e(portal_url('login')) ?>" data-iw-auth="login">Sign in to see full details</a>
           </div>

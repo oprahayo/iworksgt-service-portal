@@ -339,9 +339,10 @@ if (!empty($job['managed_by_admin_name'])) {
     <?php endif; ?>
 
     <?php if (has_role(['admin']) || ($user['role'] === 'agent' && (int) $job['agent_id'] === (int) $user['id'])): ?>
-      <details class="card mb-3 iw-service-collapsible"><summary>Delivery status</summary>
+      <details class="card mb-3 iw-service-collapsible"><summary>Advanced status controls</summary>
         <div class="card-body">
-          <h2 class="h6"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Update progress</h2>
+          <h2 class="h6"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Manual status adjustment</h2>
+          <p class="small text-muted">Use the service tracker for normal delivery. These controls are for exceptions and previously recorded deliveries.</p>
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="form_action" value="update_status">
@@ -498,6 +499,9 @@ if (!empty($job['managed_by_admin_name'])) {
 })();
 
 (function () {
+  document.querySelectorAll('[data-iw-upload-proof]').forEach(function(link){
+    link.addEventListener('click',function(){var target=document.getElementById('iwJobFiles');if(target){var details=target.closest('details');if(details)details.open=true;}});
+  });
   var form = document.getElementById('jobFileUploadForm');
   var input = document.getElementById('jobFileAttachmentInput');
   var dropzone = document.getElementById('jobFileDropzone');

@@ -105,7 +105,7 @@ $paymentMethodOptions = is_array($paymentMethodOptions ?? null) ? $paymentMethod
         <th>Status</th>
         <th>Proof</th>
         <th>Submitted</th>
-        <th style="min-width: 280px;">Review</th>
+        <th>Review</th>
       </tr>
       </thead>
       <tbody>
@@ -132,7 +132,7 @@ $paymentMethodOptions = is_array($paymentMethodOptions ?? null) ? $paymentMethod
           </td>
           <td data-label="Proof" class="cell-actions">
             <?php if (!empty($payment['proof_path'])): ?>
-              <a class="btn btn-sm btn-outline-secondary" href="download.php?payment_id=<?= (int) $payment['id'] ?>">Download</a>
+              <a class="btn btn-sm btn-outline-secondary" href="preview.php?payment_id=<?= (int) $payment['id'] ?>" data-file-preview><i class="bi bi-eye"></i> Preview</a>
             <?php else: ?>
               <span class="text-muted">-</span>
             <?php endif; ?>
@@ -144,17 +144,11 @@ $paymentMethodOptions = is_array($paymentMethodOptions ?? null) ? $paymentMethod
             <?php endif; ?>
           </td>
           <td data-label="Review" class="cell-form">
-            <form method="post" action="<?= e($paymentActionUrl) ?>" class="iw-payment-review-form">
-              <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-              <input type="hidden" name="form_action" value="review_payment">
-              <input type="hidden" name="payment_id" value="<?= (int) $payment['id'] ?>">
-              <select class="form-select form-select-sm" name="status" required>
-                <option value="confirmed" <?= selected_if('confirmed', $payment['status']) ?>>Confirm</option>
-                <option value="rejected" <?= selected_if('rejected', $payment['status']) ?>>Reject</option>
-              </select>
-              <input class="form-control form-control-sm" name="review_note" placeholder="Reason (required for rejection)">
-              <button class="btn btn-sm btn-outline-primary" type="submit">Save review</button>
-            </form>
+            <?php if($payment['status']==='submitted'): ?>
+              <button type="button" class="btn btn-sm btn-outline-primary iw-payment-open-review" data-bs-toggle="modal" data-bs-target="#iwPaymentReviewModal"
+                data-payment-id="<?= (int)$payment['id'] ?>" data-payment-invoice="<?= e($payment['invoice_number']) ?>" data-payment-client="<?= e($payment['client_name']) ?>" data-payment-amount="<?= e(money((float)$payment['amount'],$payment['invoice_currency']??default_currency())) ?>"
+                data-payment-reference="<?= e($payment['reference']) ?>" data-payment-proof="<?= !empty($payment['proof_path'])?'1':'0' ?>">Review payment</button>
+            <?php else: ?><span class="small text-muted">Reviewed</span><?php endif; ?>
           </td>
         </tr>
       <?php endforeach; ?>
@@ -207,8 +201,32 @@ $paymentMethodOptions = is_array($paymentMethodOptions ?? null) ? $paymentMethod
   </nav>
 </div>
 
+<div class="modal fade" id="iwPaymentReviewModal" tabindex="-1" aria-labelledby="iwPaymentReviewTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title h5" id="iwPaymentReviewTitle">Review payment</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <p class="fw-semibold mb-1" id="iwPayReviewAmount"></p><p class="small text-muted" id="iwPayReviewInfo"></p>
+      <p class="small">Verify the transaction against your payment records before confirming.</p>
+      <a id="iwPayReviewProof" class="btn btn-sm btn-outline-secondary mb-3" href="#" data-file-preview><i class="bi bi-eye"></i> Preview proof</a>
+      <form method="post" action="<?= e($paymentActionUrl) ?>" class="iw-payment-review-form" id="iwPayReviewForm">
+        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="review_payment"><input type="hidden" name="payment_id" value="">
+        <label for="iwPayDecision">Decision</label><select class="form-select" name="status" id="iwPayDecision" required><option value="">Choose decision</option><option value="confirmed">Confirm payment</option><option value="rejected">Reject payment</option></select>
+        <label for="iwPayNote">Reason (required for rejection)</label><textarea id="iwPayNote" class="form-control" name="review_note" rows="2"></textarea>
+        <button class="btn btn-primary" type="submit" id="iwPaySave" disabled>Save decision</button>
+      </form>
+    </div>
+  </div></div>
+</div>
 <script>
 (function () {
+  var modal=document.getElementById('iwPaymentReviewModal'), form=document.getElementById('iwPayReviewForm'), decision=document.getElementById('iwPayDecision'), note=document.getElementById('iwPayNote'), save=document.getElementById('iwPaySave');
+  if(modal&&form){modal.addEventListener('show.bs.modal',function(event){var row=event.relatedTarget;if(!row)return;
+    form.reset();form.elements.payment_id.value=row.dataset.paymentId;
+    document.getElementById('iwPayReviewAmount').textContent=row.dataset.paymentAmount;
+    document.getElementById('iwPayReviewInfo').textContent=[row.dataset.paymentInvoice,row.dataset.paymentClient,row.dataset.paymentReference].join(' · ');
+    var proof=document.getElementById('iwPayReviewProof');proof.hidden=row.dataset.paymentProof!=='1';proof.href='preview.php?payment_id='+encodeURIComponent(row.dataset.paymentId);sync();
+  });function sync(){note.required=decision.value==='rejected';save.disabled=!decision.value;save.textContent=decision.value==='confirmed'?'Confirm payment':decision.value==='rejected'?'Reject payment':'Save decision';}decision.addEventListener('change',sync);}
+
   var filterToggle = document.getElementById('paymentFilterToggle');
   var filterPanel = document.getElementById('paymentFilterPanel');
   if (filterToggle && filterPanel) {

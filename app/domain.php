@@ -1342,12 +1342,12 @@ function default_page_layout_track(): array
             'data' => [
                 'kicker' => 'Order tracking',
                 'headline' => 'Track your order progress in seconds.',
-                'subheadline' => 'Enter your Job ID with the email or phone used for the order to see a quick status summary.',
+                'subheadline' => 'Enter your job ID to see its status. Older references also require your order email or phone.',
                 'primaryCta' => ['label' => 'Login', 'href' => portal_url('login')],
                 'secondaryCta' => ['label' => 'Browse Services', 'href' => public_url('services')],
                 'proofItems' => [
-                    ['title' => 'Quick status summary', 'text' => 'View job and payment progress without opening the full portal.'],
-                    ['title' => 'Secure access check', 'text' => 'Tracking works only when the contact matches the order record.'],
+                    ['title' => 'Quick status summary', 'text' => 'View a limited job status without opening the full portal.'],
+                    ['title' => 'Secure access check', 'text' => 'Older references require matching contact details; private information always requires sign-in.'],
                     ['title' => 'Continue in portal', 'text' => 'Use login for full files, comments, and delivery details.'],
                 ],
                 'imageId' => null,
@@ -1357,7 +1357,7 @@ function default_page_layout_track(): array
             'type' => 'rich_text',
             'data' => [
                 'title' => 'How tracking works',
-                'htmlOrDelta' => '<p>Tracking returns your latest status and payment summary. Sign in to view files, comments, and full job details.</p>',
+                'htmlOrDelta' => '<p>Tracking returns your latest service status. Sign in to view files, comments, and full job details.</p>',
             ],
         ],
         [
@@ -3010,35 +3010,28 @@ function get_service_by_slug(string $slug): ?array
     return $service ? service_marketing_payload($service) : null;
 }
 
-function find_public_job_track(string $jobCode, string $identifier): ?array
+function iw_public_track_strong_code(string $code):bool {
+    return preg_match('/^JOB-[A-F0-9]{24}$/D',strtoupper(trim($code)))===1;
+}
+function iw_public_track_contact_matches(string $identifier,string $email,string $phone):bool {
+    $identifier=trim($identifier);$email=trim($email);
+    if(filter_var($identifier,FILTER_VALIDATE_EMAIL))return $email!==''&&strcasecmp($identifier,$email)===0;
+    if(!preg_match('/^[+0-9().\s-]{7,35}$/D',$identifier))return false;
+    $digits=preg_replace('/\D+/','',$identifier);
+    $stored=preg_replace('/\D+/','',$phone);
+    if(strlen($digits)<7||strlen($stored)<7)return false;
+    return hash_equals($stored,$digits);
+}
+function find_public_job_track(string $jobCode, string $identifier=''): ?array
 {
-    $identifier = strtolower(trim($identifier));
-    if ($identifier === '') {
-        return null;
-    }
-
-    $job = db_one(
-        'SELECT j.*, s.name AS service_name, c.full_name AS client_name, c.email AS client_email, c.phone AS client_phone
-         FROM jobs j
-         JOIN services s ON s.id = j.service_id
-         JOIN users c ON c.id = j.client_id
-         WHERE j.job_code = :job_code
-         LIMIT 1',
-        ['job_code' => strtoupper(trim($jobCode))]
-    );
-
-    if (!$job) {
-        return null;
-    }
-
-    $matchEmail = strtolower((string) ($job['client_email'] ?? '')) === $identifier;
-    $matchPhone = preg_replace('/\D+/', '', (string) ($job['client_phone'] ?? '')) === preg_replace('/\D+/', '', $identifier);
-
-    if (!$matchEmail && !$matchPhone) {
-        return null;
-    }
-
-    return $job;
+    $code=strtoupper(trim($jobCode));
+    if(!preg_match('/^[A-Z0-9-]{5,80}$/D',$code))return null;
+    $strong=iw_public_track_strong_code($code);
+    if(!$strong&&trim($identifier)==='')return null;
+    $job=db_one('SELECT j.job_code,j.status,c.email AS client_email,c.phone AS client_phone FROM jobs j JOIN users c ON c.id=j.client_id WHERE j.job_code=:job_code LIMIT 1',['job_code'=>$code]);
+    if(!$job||(!$strong&&!iw_public_track_contact_matches($identifier,(string)($job['client_email']??''),(string)($job['client_phone']??''))))return null;
+    $labels=['pending'=>'Received','in_progress'=>'Processing','waiting_client'=>'Action required','revision_requested'=>'Processing','delivered'=>'Delivered','closed'=>'Completed','cancelled'=>'Cancelled'];
+    return ['job_code'=>(string)$job['job_code'],'status'=>$labels[$job['status']]??'Received'];
 }
 
 function crypto_supported_assets(): array
@@ -4797,7 +4790,7 @@ function list_accessible_jobs(array $user, array $filters = []): array
 
 function job_code(): string
 {
-    return 'JOB-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+    return 'JOB-' . strtoupper(bin2hex(random_bytes(12)));
 }
 
 function invoice_number(): string
@@ -5396,7 +5389,11 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
         throw new RuntimeException('You cannot update this job status.');
     }
 
-    if ($newStatus === 'delivered' && iworks_cac_owns_job_intake($jobId)) {
+    if (in_array($newStatus,['delivered','closed'],true) && !in_array($job['status'],['delivered','closed'],true)) {
+        $proof=db_one("SELECT f.id FROM job_files f JOIN users u ON u.id=f.user_id WHERE f.job_id=:job AND u.role IN ('admin','agent') LIMIT 1",['job'=>$jobId]);
+        if(!$proof)throw new RuntimeException('Upload staff delivery proof in Documents before completing this service.');
+    }
+    if (in_array($newStatus,['delivered','closed'],true) && !in_array($job['status'],['delivered','closed'],true) && iworks_cac_owns_job_intake($jobId)) {
         require_once __DIR__.'/cac_progress.php';
         $registrationEvents=iw_cac_progress_get($jobId);
         $lastRegistrationEvent=$registrationEvents?end($registrationEvents):[];
@@ -6771,6 +6768,7 @@ function delete_job_file(int $jobId, int $fileId, int $actorUserId): void
         throw new RuntimeException('File not found.');
     }
 
+    if (in_array($job['status'],['delivered','closed'],true)) throw new RuntimeException('Reopen this service before changing delivered documents.');
     if (iworks_cac_owns_job_intake($jobId)) {
         require_once __DIR__.'/cac_progress.php';
         if (iw_cac_progress_file_referenced($jobId,$fileId)) throw new RuntimeException('This file is evidence for a registration update and cannot be removed.');
