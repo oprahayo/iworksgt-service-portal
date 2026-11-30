@@ -5463,7 +5463,7 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
     if ($statusNote === null || trim($statusNote) === '') {
         $statusNote = 'Job status updated to ' . ucwords(str_replace('_', ' ', $newStatus)) . '.';
     }
-    add_system_job_comment($jobId, $changedBy, trim($statusNote));
+    add_system_job_comment($jobId, $changedBy, trim($statusNote),!in_array($newStatus,['delivered','closed'],true));
 
     maybe_accrue_commission($jobId);
 }

@@ -78,25 +78,32 @@ try {
     if(!r?.ok())throw Error('Payment fixture HTTP '+r?.status());
     const review=await page.evaluate(()=>{
       const card=document.querySelector('.iw-payment-table tbody tr:not(.table-empty-row)');
-      const form=document.querySelector('.iw-payment-review-form');
-      const button=form?.querySelector('button');
+      const trigger=document.querySelector('.iw-payment-open-review');
       const rect=e=>{let r=e.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right}};
-      return {
-        viewport:window.innerWidth,scroll:document.documentElement.scrollWidth,
-        card:card?rect(card):null,
-        form:form?rect(form):null,
-        button:button?rect(button):null,
-        select:!!form?.querySelector('select[name=status]'),
-        csrf:!!form?.querySelector('input[name=csrf_token]'),
-        note:!!form?.querySelector('input[name=review_note]')
-      };
+      return {viewport:innerWidth,scroll:document.documentElement.scrollWidth,card:card?rect(card):null,
+        trigger:trigger?rect(trigger):null,preview:!!document.querySelector('a[href="preview.php?payment_id=1"]')};
     });
-    console.log(JSON.stringify({mode:'mobile-review',width,...review}));
-    if(!review.card||!review.form||!review.button
-      ||review.scroll>review.viewport+2||review.card.height>570
-      ||review.button.right>width+2||!review.select||!review.csrf||!review.note)
-      throw Error('Mobile admin review layout failed at '+width);
+    if(!review.card||!review.trigger||review.scroll>width+2||review.card.height>570||review.trigger.right>width+2||!review.preview)
+      throw Error('Mobile admin review card failed: '+JSON.stringify(review));
     await page.screenshot({path:'docs/visual-qa/payments-'+width+'.png',fullPage:true,animations:'disabled'});
+    await page.locator('.iw-payment-open-review').click();
+    const dialog=page.locator('#iwPaymentReviewModal');
+    await dialog.waitFor({state:'visible'});
+    const form=dialog.locator('form');
+    if(await form.locator('[name=payment_id]').inputValue()!=='1'||await form.locator('[name=csrf_token]').inputValue()!=='visual-test-token')throw Error('Wrong payment or missing CSRF');
+    if(!await form.locator('button[type=submit]').isDisabled())throw Error('No default confirm action allowed');
+    await form.locator('[name=status]').selectOption('rejected');
+    if(!await form.locator('[name=review_note]').evaluate(el=>el.required&&!el.checkValidity()))throw Error('Reject needs a reason');
+    await form.locator('[name=review_note]').fill('Synthetic rejection reason');
+    if(!await form.locator('[name=review_note]').evaluate(el=>el.checkValidity()))throw Error('Reason did not validate');
+    await form.locator('[name=status]').selectOption('confirmed');
+    if(await form.locator('[name=review_note]').evaluate(el=>el.required))throw Error('Confirm should not require rejection reason');
+    const modalMetrics=await dialog.locator('.modal-dialog').boundingBox();
+    if(!modalMetrics||modalMetrics.x<0||modalMetrics.x+modalMetrics.width>width+2)throw Error('Review dialog overflows');
+    await page.screenshot({path:'docs/visual-qa/payments-dialog-'+width+'.png',animations:'disabled'});
+    await dialog.locator('.btn-close').click();
+    await dialog.waitFor({state:'hidden'});
+    console.log(JSON.stringify({mode:'mobile-review',width,...review,dialog:modalMetrics}));
     await mobile.close();
   }
 } finally {await browser.close();}

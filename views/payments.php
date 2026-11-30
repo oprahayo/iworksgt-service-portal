@@ -207,7 +207,7 @@ $paymentMethodOptions = is_array($paymentMethodOptions ?? null) ? $paymentMethod
     <div class="modal-body">
       <p class="fw-semibold mb-1" id="iwPayReviewAmount"></p><p class="small text-muted" id="iwPayReviewInfo"></p>
       <p class="small">Verify the transaction against your payment records before confirming.</p>
-      <a id="iwPayReviewProof" class="btn btn-sm btn-outline-secondary mb-3" href="#" data-file-preview><i class="bi bi-eye"></i> Preview proof</a>
+      <p id="iwPayReviewProof" class="small text-muted">Use Preview in the payment list to inspect the proof before deciding.</p>
       <form method="post" action="<?= e($paymentActionUrl) ?>" class="iw-payment-review-form" id="iwPayReviewForm">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="review_payment"><input type="hidden" name="payment_id" value="">
         <label for="iwPayDecision">Decision</label><select class="form-select" name="status" id="iwPayDecision" required><option value="">Choose decision</option><option value="confirmed">Confirm payment</option><option value="rejected">Reject payment</option></select>
@@ -224,7 +224,7 @@ $paymentMethodOptions = is_array($paymentMethodOptions ?? null) ? $paymentMethod
     form.reset();form.elements.payment_id.value=row.dataset.paymentId;
     document.getElementById('iwPayReviewAmount').textContent=row.dataset.paymentAmount;
     document.getElementById('iwPayReviewInfo').textContent=[row.dataset.paymentInvoice,row.dataset.paymentClient,row.dataset.paymentReference].join(' · ');
-    var proof=document.getElementById('iwPayReviewProof');proof.hidden=row.dataset.paymentProof!=='1';proof.href='preview.php?payment_id='+encodeURIComponent(row.dataset.paymentId);sync();
+    var proof=document.getElementById('iwPayReviewProof');proof.hidden=row.dataset.paymentProof!=='1';sync();
   });function sync(){note.required=decision.value==='rejected';save.disabled=!decision.value;save.textContent=decision.value==='confirmed'?'Confirm payment':decision.value==='rejected'?'Reject payment':'Save decision';}decision.addEventListener('change',sync);}
 
   var filterToggle = document.getElementById('paymentFilterToggle');

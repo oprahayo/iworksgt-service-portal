@@ -62,7 +62,8 @@ function iw_cac_progress_append(array $user,int $jobId,string $code,string $note
     if($isClient!==in_array($code,$clientCodes,true))throw new InvalidArgumentException('This update is not available to your account.');
     $pdo=db();$pdo->beginTransaction();
     try{
-        // Serialize events for this application, including duplicate browser submissions.
+        // Serialize the job first, then its registration events.
+        db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$jobId]);
         $row=db_one("SELECT c.* FROM cac_filing_applications c JOIN jobs j ON j.id=c.job_id AND j.client_id=c.client_id WHERE c.job_id=:job AND c.status<>'draft' FOR UPDATE",['job'=>$jobId]);
         $job=get_job($jobId);
         if(!$row||!$job||!can_access_job($user,$job))throw new InvalidArgumentException('Registration record is not available.');
