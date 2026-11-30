@@ -1655,33 +1655,9 @@ try {
 
         case 'cac_document':
             require_login();
-            $user=current_user();
-            $filingId=(int)($_GET['id']??0);
-            cac_filing_schema();
-            $cacRaw=db_one('SELECT * FROM cac_filing_applications WHERE id=:id LIMIT 1',['id'=>$filingId]);
-            $cacRow=$cacRaw?cac_filing_decode($cacRaw):null;
-            $allowed=$cacRow&&((int)$cacRow['client_id']===(int)$user['id']
-                || (($user['role']??'')!=='client' && !empty($cacRow['job_id'])
-                    && ($linkedJob=get_job((int)$cacRow['job_id'])) && can_access_job($user,$linkedJob)));
-            if(!$allowed){http_response_code(403);exit('Not allowed.');}
-            $person=(int)($_GET['person']??-1);
-            $type=(string)($_GET['type']??'');
-            if (!$cacRow || $person<0 || !in_array($type,['id','photo','signature'],true)) {
-                http_response_code(404);exit('Document not found.');
-            }
-            $file=$cacRow['docs'][$person][$type]??null;
-            $path=is_array($file)?(string)($file['path']??''):'';
-            $root=realpath(upload_directory().'/cac');
-            $real=$path!==''?realpath($path):false;
-            if (!$root || !$real || !str_starts_with($real,$root.DIRECTORY_SEPARATOR) || !is_file($real)) {
-                http_response_code(404);exit('Document not found.');
-            }
-            header('Cache-Control: private, no-store');
-            header('X-Content-Type-Options: nosniff');
-            header('Content-Type: '.(($file['mime']??'')==='pdf'?'application/pdf':(($file['mime']??'')==='png'?'image/png':'image/jpeg')));
-            header('Content-Disposition: attachment; filename="cac-document.'.e((string)($file['mime']??'jpg')).'"');
-            readfile($real);
-            break;
+            // Legacy links still preview via the same permission-checked endpoint.
+            redirect('preview.php?'.http_build_query(['cac_filing_id'=>(int)($_GET['id']??0),
+                'person'=>(int)($_GET['person']??-1),'type'=>(string)($_GET['type']??'')]));
 
         case 'card_vault':
             require_roles(['client']);
@@ -2375,6 +2351,10 @@ try {
             break;
 
         case 'job':
+            if (!is_logged_in() && !method_is('POST') && (int)($_GET['id']??0)>0) {
+                $_SESSION['iw_job_resume']=['id'=>(int)$_GET['id'],'preview_file'=>max(0,(int)($_GET['preview_file']??0)),
+                    'review'=>(string)($_GET['review']??'')==='1'?1:0,'at'=>time()];
+            }
             require_login();
             maybe_auto_close_delivered_jobs();
             $jobId = (int) ($_GET['id'] ?? 0);
@@ -2480,6 +2460,9 @@ try {
                         }
                     }
 
+                    if ($action === 'request_order_review') {
+                        if (iw_job_review_request($jobId,(int)$user['id'],$user)) flash('success','Review request sent to the customer.');
+                    }
                     if ($action === 'submit_order_review') {
                         submit_job_review(
                             $jobId,
@@ -2536,6 +2519,7 @@ try {
 
             $job = get_job($jobId);
             $clientOrderReview = ((string) ($user['role'] ?? '') === 'client' && (int) ($job['client_id'] ?? 0) === (int) $user['id'])
+                || iw_job_review_can_request($user,$job)
                 ? job_review_for_order($jobId)
                 : null;
             $comments = array_values(array_filter(list_comments($jobId),static fn(array $c):bool=>!iw_service_old_form_prompt($c)));

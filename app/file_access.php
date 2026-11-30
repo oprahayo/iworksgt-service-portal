@@ -9,6 +9,28 @@ function file_access_error(string $message, int $status = 400): RuntimeException
 
 function resolve_portal_file_request(array $user, array $query): array
 {
+    $cacId = (int) ($query['cac_filing_id'] ?? 0);
+    if ($cacId > 0) {
+        $raw = db_one('SELECT * FROM cac_filing_applications WHERE id=:id LIMIT 1', ['id'=>$cacId]);
+        $row = $raw ? cac_filing_decode($raw) : null;
+        $linked = $row && !empty($row['job_id']) ? get_job((int)$row['job_id']) : null;
+        $owner = $row && ($user['role']??'') === 'client' && (int)$row['client_id'] === (int)$user['id'];
+        $staff = $linked && ($user['role']??'') !== 'client' && can_access_job($user,$linked)
+            && (($user['role']??'') !== 'agent' || (int)($linked['agent_id']??0) === (int)$user['id']);
+        if (!$owner && !$staff) throw file_access_error('Access denied.',403);
+        $person = (int)($query['person']??-1);
+        $type = (string)($query['type']??'');
+        if ($person<0 || !in_array($type,['id','photo','signature'],true)) throw file_access_error('Document not found.',404);
+        $file = $row['docs'][$person][$type]??null;
+        $root = realpath(upload_directory().'/cac');
+        $real = is_array($file) && !empty($file['path']) ? realpath((string)$file['path']) : false;
+        if (!$root || !$real || !str_starts_with($real,$root.DIRECTORY_SEPARATOR) || !is_file($real)) throw file_access_error('Document not found.',404);
+        $ext = (string)($file['mime']??'');
+        $mime = ['pdf'=>'application/pdf','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg'][$ext]??'';
+        if ($mime==='') throw file_access_error('Unsupported document.',415);
+        return ['path'=>$real,'name'=>'cac-'.$type.'-'.($person+1).'.'.$ext,'mime'=>$mime];
+    }
+
     $announcementId = (int) ($query['announcement_id'] ?? 0);
     if ($announcementId > 0) {
         $announcement = get_announcement($announcementId);

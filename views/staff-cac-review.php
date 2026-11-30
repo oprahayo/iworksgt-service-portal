@@ -59,7 +59,7 @@ $docs=is_array($cacRow['docs']??null)?$cacRow['docs']:[];
   <div class="d-flex gap-2 flex-wrap mt-2">
     <?php foreach (['id'=>'View government ID','photo'=>'View photograph','signature'=>'View signature'] as $type=>$label): ?>
       <?php if(!empty($docs[$i][$type]['path'])): ?>
-        <a class="btn btn-sm btn-outline-primary" href="<?= e(url('cac_document',['id'=>(int)$cacRow['id'],'person'=>(int)$i,'type'=>$type])) ?>">
+        <a class="btn btn-sm btn-outline-primary" href="<?= e('preview.php?'.http_build_query(['cac_filing_id'=>(int)$cacRow['id'],'person'=>(int)$i,'type'=>$type])) ?>" data-file-preview>
           <i class="bi bi-file-earmark-lock"></i> <?= e($label) ?></a>
       <?php else: ?>
         <span class="badge text-bg-warning"><?= e($label) ?> missing</span>

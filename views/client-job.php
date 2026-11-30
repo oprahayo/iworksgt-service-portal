@@ -78,13 +78,13 @@ $clientCanRevise = can_client_request_job_revision($job);
       <?php else: ?><p class="iw-client-small-muted">Messages are read-only for this delivered or closed service.</p><?php endif; ?>
     </section>
 
-    <section class="iw-client-detail-panel">
+    <section class="iw-client-detail-panel" id="iwOrderFiles">
       <div class="iw-client-detail-panel-title"><h2>Files</h2><span class="iw-client-small-muted">Uploaded documents and deliverables</span></div>
       <div class="iw-client-form-list">
         <?php foreach ($files as $file): ?>
           <div class="iw-client-form-row">
             <div><strong><?= e((string) ($file['file_name'] ?? 'File')) ?></strong><small>Uploaded <?= e((string) ($file['created_at'] ?? '')) ?></small></div>
-            <a class="iw-client-button iw-client-button-soft" href="<?= e('download.php?id=' . (int) ($file['id'] ?? 0)) ?>">Download</a>
+            <a class="iw-client-button iw-client-button-soft" href="<?= e('preview.php?id=' . (int) ($file['id'] ?? 0)) ?>" data-file-preview data-job-file-id="<?= (int)$file['id'] ?>" data-file-name="<?= e((string)$file['file_name']) ?>">Preview</a>
           </div>
         <?php endforeach; ?>
         <?php if (!$files): ?><p class="iw-client-small-muted">No files have been uploaded for this service.</p><?php endif; ?>
@@ -122,8 +122,8 @@ $clientCanRevise = can_client_request_job_revision($job);
     <?php endif; ?>
 
     <?php if ($state==='closed'): ?>
-      <section class="iw-client-detail-panel">
-        <h2>Your feedback</h2>
+      <section class="iw-client-detail-panel" id="iwOrderReview">
+        <h2>How satisfied were you?</h2>
         <?php if (!empty($clientOrderReview)): ?>
           <p>You rated this service <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
           <p><?= nl2br(e((string) ($clientOrderReview['feedback'] ?? ''))) ?></p>
@@ -143,10 +143,13 @@ $clientCanRevise = can_client_request_job_revision($job);
                 <?php endforeach; ?>
               </div>
             </fieldset>
-            <label class="iw-client-field-label" for="clientFeedback">Comments (optional)</label>
-            <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400"></textarea>
+            <div id="iwReviewDetails">
+            <label class="iw-client-field-label" for="clientFeedback">Tell us about your experience (optional)</label>
+            <p class="iw-client-small-muted">Think about the communication, turnaround, document access, or what we could improve with <?= e((string)$job['service_name']) ?>.</p>
+            <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400" placeholder="What went well? What could be better?"></textarea>
             <label class="iw-client-consent"><input type="checkbox" name="publish_consent" value="1"> Allow iWorks to publish my feedback with an abbreviated name</label>
             <button class="iw-client-button" type="submit">Submit feedback</button>
+            </div>
           </form>
         <?php endif; ?>
       </section>
@@ -161,3 +164,21 @@ $clientCanRevise = can_client_request_job_revision($job);
     </section>
   </aside>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var review=document.getElementById('iwOrderReview'), details=document.getElementById('iwReviewDetails');
+  if(review&&details){
+    var choices=review.querySelectorAll('input[name="rating"]');
+    var reveal=function(){details.hidden=!review.querySelector('input[name="rating"]:checked');};
+    choices.forEach(function(choice){choice.addEventListener('change',reveal);});reveal();
+  }
+  var query=new URLSearchParams(window.location.search);
+  if(query.get('review')==='1'&&review)review.scrollIntoView({block:'start'});
+  var id=query.get('preview_file');
+  if(id&&/^\d+$/.test(id)){
+    var link=document.querySelector('[data-job-file-id="'+id+'"]');
+    if(link){link.scrollIntoView({block:'center'});link.click();}
+  }
+});
+</script>

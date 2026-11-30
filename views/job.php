@@ -89,6 +89,18 @@ if (!empty($job['managed_by_admin_name'])) {
 <?php elseif ($jobStatus === 'closed'): ?>
   <div class="alert alert-secondary">
     This job is closed<?= !empty($job['accepted_at']) ? ' on ' . e((string) $job['accepted_at']) : '' ?>.
+    <?php if (iw_job_review_can_request($user,$job)): ?>
+      <?php if (!empty($clientOrderReview)): ?>
+        <span class="badge text-bg-success">Customer review received</span>
+      <?php else: ?>
+        <form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>" class="mt-2">
+          <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+          <input type="hidden" name="form_action" value="request_order_review">
+          <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-envelope"></i> Send review request</button>
+          <small class="text-muted d-block">At most once every 48 hours; up to three reminders.</small>
+        </form>
+      <?php endif; ?>
+    <?php endif; ?>
   </div>
 <?php endif; ?>
 
@@ -164,7 +176,7 @@ if (!empty($job['managed_by_admin_name'])) {
         <?php endforeach; ?>
           <dt class="col-sm-4">Nice classes</dt><dd class="col-sm-8"><?= e(implode(', ',trademark_normalize_classes($submittedData['classes']??[]))) ?></dd>
         </dl>
-        <?php if(!empty($trademarkSubmitted['logo_filename'])): ?><a href="<?= e(url('trademark_file',['id'=>(int)$trademarkSubmitted['id']])) ?>" target="_blank" rel="noopener">View submitted trademark artwork <i class="bi bi-arrow-up-right"></i></a><?php endif; ?>
+        <?php if(!empty($trademarkSubmitted['logo_filename'])): ?><a href="<?= e(url('trademark_file',['id'=>(int)$trademarkSubmitted['id']])) ?>" data-file-preview data-file-name="Trademark artwork.<?= e((string)pathinfo($trademarkSubmitted['logo_filename'],PATHINFO_EXTENSION)) ?>">View submitted trademark artwork <i class="bi bi-arrow-up-right"></i></a><?php endif; ?>
       <?php else: ?><p class="mb-0"><?= nl2br(e($job['description'] ?: 'No additional details.')) ?></p><?php endif; ?>
     </div></details>
 
@@ -253,7 +265,7 @@ if (!empty($job['managed_by_admin_name'])) {
                 <td data-label="Date"><?= e($file['created_at']) ?></td>
                 <td data-label="Action" class="text-end cell-actions">
                   <div class="d-inline-flex gap-1 align-items-center flex-wrap justify-content-end">
-                    <a class="btn btn-sm btn-outline-secondary" href="download.php?id=<?= (int) $file['id'] ?>">Download</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="preview.php?id=<?= (int) $file['id'] ?>" data-file-preview data-file-name="<?= e($file['file_name']) ?>">Preview</a>
                     <?php if ($canManageJobFiles): ?>
                       <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>" class="d-inline" onsubmit="return confirm('Remove this file?');">
                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">

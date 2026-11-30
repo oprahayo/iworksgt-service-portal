@@ -276,7 +276,7 @@ $socialIcons = [
     }
 
     return {
-      downloadUrl: linkUrl.toString(),
+      downloadUrl: isPreview ? linkUrl.toString().replace(/\/preview\.php(?=\?|$)/i, '/download.php') : linkUrl.toString(),
       previewUrl: previewUrl.toString(),
       metaUrl: metaUrl ? metaUrl.toString() : null,
       fallbackName: (anchor.getAttribute('data-file-name') || anchor.textContent || '').trim() || safeNameFromHref(linkUrl),
@@ -553,13 +553,8 @@ $socialIcons = [
     }
     if (kind === 'office') {
       loaderTitle.textContent = 'Opening office preview...';
-      var officeUrl = buildOfficeEmbedUrl(target);
-      if (officeUrl) {
-        loadFrame(officeUrl, activeToken, fileName, mime, sizeText);
-      } else {
-        loaderSub.textContent = 'Trying browser office preview';
-        loadFrame(target.previewUrl, activeToken, fileName, mime, sizeText);
-      }
+      // Private authenticated documents must never be passed to a third party.
+      showFallback(fileName, mime, sizeText, 'Office document preview is not available securely. Use Download if needed.');
       return;
     }
 

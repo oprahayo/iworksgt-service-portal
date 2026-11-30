@@ -36,7 +36,7 @@ $existingFiles=array_column($files??[],'file_name','id');
  <span class="iw-cac-event-icon"><i class="bi <?= $event['tone']==='complete'?'bi-check-lg':($event['tone']==='attention'?'bi-exclamation-lg':'bi-clock') ?>" aria-hidden="true"></i></span>
  <div><small><?= e((string)$event['at']) ?><?= $i===0?' · Latest update':'' ?></small><h3><?= e((string)$event['title']) ?></h3><p><?= e((string)$event['message']) ?></p>
  <?php if(!empty($event['note'])): ?><p class="iw-cac-event-note"><?= e((string)$event['note']) ?></p><?php endif; ?>
- <?php if(!empty($event['proof_id'])&&isset($existingFiles[$event['proof_id']])): ?><a href="<?= e('download.php?id='.(int)$event['proof_id']) ?>"><i class="bi bi-file-earmark-arrow-down"></i> <?= e((string)$existingFiles[$event['proof_id']]) ?></a><?php endif; ?>
+ <?php if(!empty($event['proof_id'])&&isset($existingFiles[$event['proof_id']])): ?><a href="<?= e('preview.php?id='.(int)$event['proof_id']) ?>"><i class="bi bi-eye"></i> <?= e((string)$existingFiles[$event['proof_id']]) ?></a><?php endif; ?>
  </div></article>
  <?php endforeach; ?>
  <?php if($paid&&$assigned): ?><article class="iw-cac-event" data-tone="complete"><span class="iw-cac-event-icon"><i class="bi bi-person-check"></i></span><div><h3>Processing team assigned</h3><p>Your request is assigned to the <?= !empty($job['agent_id'])?'assigned staff member':'administrator' ?>.</p></div></article><?php endif; ?>

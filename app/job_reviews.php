@@ -133,6 +133,63 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     );
 }
 
+/** The initial review invitation and subsequent reminders share one durable job log.
+ * A row lock prevents concurrent duplicate reminders. No reminders after a review.
+ */
+function iw_job_review_can_request(array $actor,array $job):bool {
+    return ($job['status']??'')==='closed'
+        && ($job['payment_status_effective']??$job['payment_status']??'')==='paid'
+        && (($actor['role']??'')==='admin'
+            || (($actor['role']??'')==='agent' && (int)($job['agent_id']??0)===(int)($actor['id']??0)));
+}
+function iw_job_review_reminder_allowed(int $count,?string $last,int $now):bool {
+    return $count<4 && ($count===0 || ($last!==null && strtotime($last)!==false && $now-strtotime($last)>=172800));
+}
+function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null):bool {
+    $pdo=db();$own=!$pdo->inTransaction();if($own)$pdo->beginTransaction();
+    try {
+        db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$jobId]);
+        $job=get_job($jobId);
+        if (!$job || ($job['status']??'')!=='closed' || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid'
+            || ($manualActor!==null && !iw_job_review_can_request($manualActor,$job))) {
+            if($manualActor!==null)throw new RuntimeException('Only authorised staff may request feedback for a paid completed order.');
+            if($own)$pdo->commit();return false;
+        }
+        if (!schema_table_exists('job_reviews') || job_review_for_order($jobId)) {
+            if($manualActor!==null)throw new RuntimeException('Review already submitted or review storage is unavailable.');
+            if($own)$pdo->commit();return false;
+        }
+        $marker='Review invitation sent.';
+        $history=db_one("SELECT COUNT(*) AS total,MAX(created_at) AS last_sent FROM job_comments WHERE job_id=:id AND comment_type='system' AND comment=:marker",['id'=>$jobId,'marker'=>$marker]);
+        $count=(int)($history['total']??0);
+        if (($manualActor===null && $count>0) || !iw_job_review_reminder_allowed($count,$history['last_sent']??null,time())) {
+            if($manualActor!==null)throw new RuntimeException('Review request already sent recently or reminder limit reached (48 hours, up to three reminders).');
+            if($own)$pdo->commit();return false;
+        }
+        $service=(string)($job['service_name']??'your service');
+        create_notification((int)$job['client_id'],'How was your iWorks experience?',
+            'Thank you for choosing iWorks for '.$service.'. How satisfied were you? Tap an emoji and optionally share feedback.',
+            url('job',['id'=>$jobId,'review'=>1]));
+        add_system_job_comment($jobId,$actorId,$marker,false);
+        if($own)$pdo->commit();return true;
+    } catch(Throwable $e){if($own&&$pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function iw_job_delivery_notification(array $job):void {
+    $id=(int)$job['id'];$client=(int)$job['client_id'];
+    $service=(string)($job['service_name']??'Your service');
+    $page=url('job',['id'=>$id]);
+    $links=[];
+    foreach(list_job_files($id) as $file){
+        if(!in_array($file['uploader_role']??'',['admin','agent','finance'],true))continue;
+        $fileId=(int)($file['id']??0);if($fileId<=0)continue;
+        $links[]=str_replace(["\r","\n"],' ',(string)$file['file_name']).': '.portal_absolute_url(url('job',['id'=>$id,'preview_file'=>$fileId]));
+    }
+    $message=$service.' has been delivered. Your completed work is available in your secure iWorks portal.';
+    $plain=$message."\n\nOpen your service: ".portal_absolute_url($page);
+    if($links)$plain.="\n\nDelivered documents (sign in to preview or download):\n".implode("\n",$links);
+    create_notification($client,'Your iWorks service has been delivered',$message,$page,['plain'=>$plain]);
+}
+
 function list_public_job_reviews(int $limit = 4): array
 {
     if (!is_configured() || !schema_table_exists('job_reviews')) {

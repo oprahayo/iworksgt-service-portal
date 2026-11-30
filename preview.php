@@ -100,10 +100,14 @@ function send_inline_preview_file(string $path, string $fileName = '', string $m
 
     $contentLength = ($end - $start) + 1;
 
+    if (preg_match('~^(?:text/|application/(?:json|xml|javascript|xhtml\\+xml)|image/svg\\+xml)~i',$type)) {
+        $type = 'text/plain; charset=UTF-8';
+    }
+    header('Content-Security-Policy: default-src \'none\'; frame-ancestors \'self\'');
     header('Content-Type: ' . $type);
     header('Content-Disposition: inline; filename="' . basename($name) . '"');
     header('Content-Length: ' . $contentLength);
-    header('Cache-Control: private, max-age=900, must-revalidate');
+    header('Cache-Control: private, no-store');
     header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
     header('ETag: ' . $etag);
     header('X-Content-Type-Options: nosniff');
@@ -166,7 +170,7 @@ try {
         $etag = etag_for_file($path);
 
         header('Content-Type: application/json; charset=UTF-8');
-        header('Cache-Control: private, max-age=180, must-revalidate');
+        header('Cache-Control: private, no-store');
         echo json_encode([
             'success' => true,
             'name' => $name,

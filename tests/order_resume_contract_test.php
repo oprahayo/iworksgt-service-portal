@@ -19,6 +19,9 @@ function check_order(bool $test, string $reason): void
 }
 require dirname(__DIR__) . '/app/order_intent.php';
 $_SESSION = [];
+$_SESSION['iw_job_resume']=['id'=>4,'preview_file'=>8,'review'=>0,'at'=>time()];
+check_order(iworks_post_login_destination(['role'=>'client']) === 'index.php?page=job&id=4&preview_file=8','Delivery link resumes after sign-in.');
+check_order(!isset($_SESSION['iw_job_resume']),'Deep link consumed once.');
 $slug = 'business-name-registration-cac-nigeria';
 check_order(iworks_order_slug($slug) === $slug, 'Published service slug valid.');
 check_order(iworks_order_slug('../dashboard') === '', 'No traversal or free-form redirect.');
