@@ -96,8 +96,12 @@ if (!empty($job['managed_by_admin_name'])) {
 <?php endif; ?>
 
 
+<?php if (!empty($staffReviewState)): ?>
+  <?php require __DIR__ . '/partials/staff-customer-feedback.php'; ?>
+<?php endif; ?>
+
 <?php if ($isClientOwner && $jobStatus === 'closed'): ?>
-  <section class="iw-job-feedback mb-3" aria-labelledby="iw-job-feedback-title">
+  <section class="iw-job-feedback mb-3" id="customer-feedback" aria-labelledby="iw-job-feedback-title">
     <?php if (!empty($clientOrderReview)): ?>
       <h2 class="h5" id="iw-job-feedback-title">Your review</h2>
       <p class="mb-2 fw-semibold">You rated this completed order <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>

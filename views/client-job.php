@@ -164,7 +164,7 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
     <?php endif; ?>
 
     <?php if ($state==='closed'): ?>
-      <section class="iw-client-detail-panel">
+      <section class="iw-client-detail-panel" id="customer-feedback">
         <h2>Your feedback</h2>
         <?php if (!empty($clientOrderReview)): ?>
           <p>You rated this service <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
