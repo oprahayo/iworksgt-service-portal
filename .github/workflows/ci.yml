@@ -152,6 +152,7 @@ jobs:
           bash -n scripts/deploy_workflow_tracking_payments.sh
           bash -n scripts/deploy_service_admin_ui.sh
           bash -n scripts/deploy_services_media_ui.sh
+          bash -n scripts/deploy_tracking_insights_ui.sh
           bash -n scripts/deploy_cac_customer_journey.sh
           php tests/cac_unified_product_contract_test.php
           php tests/editorial_launch_contract_test.php

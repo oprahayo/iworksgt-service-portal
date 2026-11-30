@@ -29,11 +29,11 @@ $intro = 'Enter your job ID to see its latest status. Older job IDs also need th
   <section class="iw-track-content">
     <div class="container public-container">
       <div class="iw-track-panel">
-        <form method="post" action="<?= e(public_url('track')) ?>">
+        <form class="iw-track-order-form" method="post" action="<?= e(public_url('track')) ?>">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <div class="iw-track-fields">
-            <div><label for="iwTrackCode">Job ID</label><input id="iwTrackCode" name="job_code" placeholder="Your job ID" required maxlength="80" autocomplete="off"></div>
-            <div data-iw-legacy-contact><label for="iwTrackIdentifier">Email or phone (older job IDs)</label><input id="iwTrackIdentifier" name="identifier" placeholder="Used for this order" maxlength="254" autocomplete="off"></div>
+            <div class="iw-track-field"><label for="iwTrackCode">Job ID</label><input id="iwTrackCode" name="job_code" placeholder="Enter your job ID" required maxlength="80" autocomplete="off"></div>
+            <div class="iw-track-field" data-iw-legacy-contact><label for="iwTrackIdentifier">Email or phone</label><input id="iwTrackIdentifier" name="identifier" placeholder="Used for this order" maxlength="254" autocomplete="off"><small>Required for older job IDs only.</small></div>
           </div>
           <button type="submit">Track status <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
         </form>
@@ -61,6 +61,6 @@ $intro = 'Enter your job ID to see its latest status. Older job IDs also need th
 </main>
 <script>
 (function(){const code=document.getElementById('iwTrackCode'),contact=document.querySelector('[data-iw-legacy-contact]');if(!code||!contact)return;
-const input=contact.querySelector('input');function sync(){const strong=/^JOB-[A-F0-9]{24}$/i.test(code.value.trim());contact.hidden=strong;input.required=!strong;}
+const input=contact.querySelector('input');function sync(){const legacy=code.value.trim()!==''&&!/^JOB-[A-F0-9]{24}$/i.test(code.value.trim());contact.hidden=!legacy;input.required=legacy;input.disabled=!legacy;}
 code.addEventListener('input',sync);sync();})();
 </script>

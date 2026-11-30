@@ -1,0 +1,10 @@
+/* Form fields are grouped; no orphan labels in the old grid. */
+.iw-home-track,.iw-track-order-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;align-items:start!important;max-width:510px}
+.iw-track-order-form .iw-track-fields{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+.iw-home-track .iw-track-field,.iw-track-order-form .iw-track-field{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0}
+.iw-home-track .iw-track-field[hidden],.iw-track-order-form .iw-track-field[hidden]{display:none!important}
+.iw-home-track .iw-track-field label,.iw-track-order-form .iw-track-field label{display:block;font-size:.85rem;font-weight:600;margin:0;line-height:1.4}
+.iw-home-track .iw-track-field input,.iw-track-order-form .iw-track-field input{display:block;box-sizing:border-box;width:100%;min-width:0;height:48px;margin:0;padding:12px 14px;border:1px solid #d6dde4;border-radius:8px;font-size:1rem}
+.iw-track-field small{font-size:.75rem;color:#697583}
+.iw-home-track button,.iw-track-order-form button{justify-self:start;margin:0!important;min-height:44px}
+@media(max-width:480px){.iw-home-track button,.iw-track-order-form button{width:100%;justify-content:center}.iw-track-order-form{max-width:none}}

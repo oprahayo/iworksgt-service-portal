@@ -427,12 +427,10 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
         <form class="iw-home-track" method="post" action="<?= e(public_url('track')) ?>">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="form_action" value="public_track">
-          <label for="iwHomeJobId">Job ID</label>
-          <input id="iwHomeJobId" name="job_code" required maxlength="80" placeholder="Your job ID" autocomplete="off">
-          <div id="iwHomeLegacyContact"><label for="iwHomeIdentifier">Email or phone (older job IDs)</label>
-          <input id="iwHomeIdentifier" name="identifier" maxlength="254" placeholder="Email or phone" autocomplete="off"></div>
-          <script>(function(){const c=document.getElementById('iwHomeJobId'),w=document.getElementById('iwHomeLegacyContact'),i=document.getElementById('iwHomeIdentifier');function sync(){const strong=/^JOB-[A-F0-9]{24}$/i.test(c.value.trim());w.hidden=strong;i.required=!strong;}c.addEventListener('input',sync);sync();})();</script>
-          <button class="iw-clean-btn iw-clean-btn-primary" type="submit">Track an existing order <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          <div class="iw-track-field"><label for="iwHomeJobId">Job ID</label><input id="iwHomeJobId" name="job_code" required maxlength="80" placeholder="Enter your job ID" autocomplete="off"></div>
+          <div class="iw-track-field" id="iwHomeLegacyContact"><label for="iwHomeIdentifier">Email or phone</label><input id="iwHomeIdentifier" name="identifier" maxlength="254" placeholder="Used for this order" autocomplete="off"><small>Required for older job IDs only.</small></div>
+          <button class="iw-clean-btn iw-clean-btn-primary" type="submit">Track order <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          <script>(function(){const c=document.getElementById('iwHomeJobId'),w=document.getElementById('iwHomeLegacyContact'),i=document.getElementById('iwHomeIdentifier');function sync(){const legacy=c.value.trim()!==''&&!/^JOB-[A-F0-9]{24}$/i.test(c.value.trim());w.hidden=!legacy;i.required=legacy;i.disabled=!legacy;}c.addEventListener('input',sync);sync();})();</script>
         </form>
         <a class="iw-home-track-alt" href="<?= e(public_url('track')) ?>">Open the full tracking page <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
         <?php if (!empty($publicTrackResult)): ?>

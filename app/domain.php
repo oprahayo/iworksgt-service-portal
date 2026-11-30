@@ -2443,6 +2443,10 @@ function save_blog_post(array $input, int $userId, bool $isAdmin, ?array $upload
     }
 
     $featuredImageId = (int) ($input['featured_image_id'] ?? 0);
+    if ($featuredImageId > 0 && !$isAdmin && $featuredImageId !== (int)($existing['featured_image_id']??0)) {
+        $asset = get_media_asset($featuredImageId);
+        if (!$asset || (int)($asset['user_id']??0) !== $userId) throw new RuntimeException('Choose an image from your own media library.');
+    }
     if (is_array($uploadFile) && (($uploadFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)) {
         $featuredImageId = store_media_asset($userId, $uploadFile);
     }
@@ -2698,15 +2702,13 @@ function rollback_page_revision(string $slug, int $revisionId, int $userId): voi
     invalidate_page_cache($slug);
 }
 
-function list_media_assets(int $limit = 200): array
+function list_media_assets(int $limit = 200, ?int $ownerId = null): array
 {
     $limit = max(1, min(500, $limit));
-    if (schema_table_exists('media_library')) {
-        $rows = db_all('SELECT * FROM media_library ORDER BY created_at DESC, id DESC LIMIT ' . $limit);
-        return array_map('normalize_media_asset_record', $rows);
-    }
-    $rows = db_all('SELECT * FROM media_assets ORDER BY created_at DESC, id DESC LIMIT ' . $limit);
-    return array_map('normalize_media_asset_record', $rows);
+    $table = schema_table_exists('media_library') ? 'media_library' : 'media_assets';
+    $where = $ownerId === null ? '' : ' WHERE user_id = :owner';
+    $params = $ownerId === null ? [] : ['owner'=>$ownerId];
+    return array_map('normalize_media_asset_record', db_all('SELECT * FROM '.$table.$where.' ORDER BY created_at DESC, id DESC LIMIT '.$limit,$params));
 }
 
 function normalize_media_asset_record(?array $asset): ?array

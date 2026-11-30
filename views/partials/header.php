@@ -240,6 +240,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <?php if ($currentPage === 'live_inbox'): ?><link rel="stylesheet" href="assets/css/live-inbox.css?v=20261114-visit1"><?php endif; ?>
   <?php if ($currentPage === 'dashboard' && $user && in_array((string)($user['role'] ?? ''),['admin','finance'],true)): ?><link rel="stylesheet" href="assets/css/dashboard-transactions.css?v=20261116-transactions1"><?php endif; ?>
   <?php if ($user && in_array((string)($user['role'] ?? ''),['admin','agent','finance','author'],true)): ?><link rel="stylesheet" href="assets/css/media-admin.css?v=20261130-media1"><?php endif; ?>
+  <?php if ($currentPage === 'blog'): ?><link rel="stylesheet" href="assets/css/insights-admin.css?v=20261130a"><?php endif; ?>
   <?php if ($currentPage === 'services' && $user && in_array((string)($user['role'] ?? ''),['admin','finance'],true)): ?><link rel="stylesheet" href="assets/css/service-admin.css?v=20261130-catalogue1"><?php endif; ?>
   <?php if ($currentPage === 'payments' && $user && in_array((string)($user['role'] ?? ''),['admin','finance'],true)): ?><link rel="stylesheet" href="assets/css/payment-review-mobile.css?v=20261116-payment2"><?php endif; ?>
   <link rel="stylesheet" href="assets/css/admin-editorial.css?v=20261112a">

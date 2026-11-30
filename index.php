@@ -919,6 +919,7 @@ try {
             $blogSchemaReady = schema_table_exists('blog_posts');
             $blogAction = strtolower(trim((string) ($_GET['action'] ?? '')));
             $editBlogPost = null;
+            $blogMediaAjax=method_is('POST') && (string)($_POST['media_ajax']??'')==='1' && (string)($_POST['form_action']??'')==='upload_media';
 
             if (method_is('POST')) {
                 require_csrf();
@@ -926,6 +927,14 @@ try {
                 try {
                     $action = (string) ($_POST['form_action'] ?? '');
 
+                    if ($blogMediaAjax) {
+                        $files=normalize_uploaded_files($_FILES['media_files']??null);
+                        if(count($files)!==1)throw new RuntimeException('Select one image.');
+                        $assetId=store_media_asset((int)$user['id'],$files[0]);
+                        require_once __DIR__.'/views/partials/admin-media-picker.php';
+                        header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
+                        echo json_encode(['ok'=>true,'assets'=>admin_media_picker_assets(array_filter([get_media_asset($assetId)]))],JSON_INVALID_UTF8_SUBSTITUTE);exit;
+                    }
                     if ($action === 'save_blog_post') {
                         $savedId = save_blog_post(
                             $_POST,
@@ -944,7 +953,8 @@ try {
                     }
                 } catch (Throwable $e) {
                     flash('error', $e->getMessage());
-                    $redirectParams = [];
+                    if($blogMediaAjax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo json_encode(['ok'=>false,'message'=>'Image could not be uploaded. Check format and size.']);exit;}
+                    $redirectParams = ['action'=>'new'];
                     if (!empty($_POST['post_id'])) {
                         $redirectParams = [
                             'action' => 'edit',
@@ -964,7 +974,10 @@ try {
             }
 
             $blogPosts = list_blog_posts_manage((int) $user['id'], $isAdminBlog);
-            $mediaAssets = $isAdminBlog ? list_media_assets(200) : [];
+            $mediaAssets = $blogSchemaReady && in_array($blogAction,['new','edit'],true) ? list_media_assets(200,$isAdminBlog?null:(int)$user['id']) : [];
+            if(!empty($editBlogPost['featured_image_id']) && !in_array((int)$editBlogPost['featured_image_id'],array_map('intval',array_column($mediaAssets,'id')),true)){
+                $selectedAsset=get_media_asset((int)$editBlogPost['featured_image_id']);if($selectedAsset)$mediaAssets[]=$selectedAsset;
+            }
             $title = 'Insights - ' . app_name();
             require __DIR__ . '/views/partials/header.php';
             require __DIR__ . '/views/blog.php';

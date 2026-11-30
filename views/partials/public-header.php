@@ -157,6 +157,7 @@ $isLaunchHome = $currentPublicSlug === 'home';
   <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/public-layout-fixes.css')) ?>?v=20261114-refine1">
   <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/auth-compact.css')) ?>?v=20261112c">
   <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/public-inner-clean.css')) ?>">
+  <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/tracking-form.css')) ?>?v=20261130a">
   <?php if (in_array($seoPageType, ['privacy','terms','cookies','register-company-nigeria-from-abroad','us-llc-formation-from-nigeria'], true)):
     $iwLegalStyle = __DIR__ . '/../../assets/css/public-legal-international.css';
     if (is_file($iwLegalStyle) && is_readable($iwLegalStyle)): ?>

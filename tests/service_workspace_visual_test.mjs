@@ -7,10 +7,25 @@ try {
   const page=await browser.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   for(const width of [320,390,1280]) {
-    for(const view of ['dashboard','job','media','services','service-edit','registration-edit','trademark-edit','trademark']) {
+    for(const view of ['dashboard','job','media','insights','insight-editor','author-editor','tracking','services','service-edit','registration-edit','trademark-edit','trademark']) {
       await page.setViewportSize({width,height:900});
       await page.goto('file://'+resolve('test-results/services/'+view+'.html'));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,view+' must fit at '+width);
+      if(view==='tracking'){
+        assert.equal(await page.locator('[data-iw-legacy-contact]').isVisible(),false);
+        await page.locator('#iwTrackCode').fill('JOB-OLD-123');assert.equal(await page.locator('[data-iw-legacy-contact]').isVisible(),true);assert.equal(await page.locator('#iwTrackIdentifier').evaluate(e=>e.required),true);
+        await page.locator('#iwTrackCode').fill('JOB-0123456789ABCDEF01234567');assert.equal(await page.locator('[data-iw-legacy-contact]').isVisible(),false);
+      }
+      if(view==='insights'){
+        await page.locator('[data-post-filter=published]').click();assert.equal(await page.locator('[data-post-row]:visible').count(),1);
+        await page.locator('#iwInsightSearch').fill('missing');assert.equal(await page.locator('#iwInsightEmpty').isVisible(),true);
+      }
+      if(view==='insight-editor'||view==='author-editor'){
+        await page.locator('#iwInsightTitle').fill('Article title');await page.locator('#iwInsightVisual').fill('Article body');
+        assert.equal(await page.locator('#iwBlogEditor').inputValue(),'Article body');
+        await page.locator('[data-iw-blog-preview-toggle]').click();assert.equal(await page.locator('#iwInsightPreview').isVisible(),true);await page.keyboard.press('Escape');
+        await page.locator('[data-media-open]').click();await page.locator('[data-iw-picker-search]').fill('banner');await page.locator('[data-library-item]:visible').click();await page.locator('[data-media-modal-apply]').click();assert.equal(await page.locator('[name=featured_image_id]').inputValue(),'12');
+      }
       if(view==='media'){
         assert.equal(await page.locator('.iw-media-tile').count(),2);
         await page.locator('#iwMediaSearch').fill('logo');assert.equal(await page.locator('.iw-media-tile').count(),1);
@@ -72,5 +87,5 @@ try {
     }
   }
   assert.deepEqual(errors,[],'Rendered pages must not throw JavaScript errors');
-  console.log('PASS 24 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
+  console.log('PASS 36 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
 } finally {await browser.close();}

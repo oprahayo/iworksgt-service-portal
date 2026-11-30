@@ -33,6 +33,14 @@ $trademarkJobHtml=$render('job.php',get_defined_vars());
 $trademarkSubmitted=null;
 $mediaAssets=[['id'=>11,'url'=>'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','label'=>'Sample logo','mime'=>'image/gif','size_bytes'=>40,'width'=>1,'height'=>1,'created_at'=>'2026-11-30'],['id'=>12,'url'=>'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','label'=>'Sample banner','mime'=>'image/gif','size_bytes'=>40,'width'=>1,'height'=>1,'created_at'=>'2026-11-30']];
 $html['media']=$render('media-library.php',get_defined_vars());
+$blogSchemaReady=true;$isAdminBlog=true;$blogAction='';$editBlogPost=null;
+$blogPosts=[['id'=>21,'title'=>'Sample insight','status'=>'draft','tag'=>'Business','author_name'=>'Demo Administrator','updated_at'=>'2026-11-30'],['id'=>22,'title'=>'Published insight','status'=>'published','url'=>'/insights/example','updated_at'=>'2026-11-30']];
+$html['insights']=$render('blog.php',get_defined_vars());
+$blogAction='new';$html['insight-editor']=$render('blog.php',get_defined_vars());
+$isAdminBlog=false;$GLOBALS['__current_user_cache']=['id'=>4,'role'=>'author','full_name'=>'Demo Author','email'=>'author@example.invalid'];
+$html['author-editor']=$render('blog.php',get_defined_vars());
+$GLOBALS['__current_user_cache']=['id'=>1,'role'=>'admin','full_name'=>'Demo Administrator','email'=>'admin@example.invalid'];$isAdminBlog=true;
+$layout=[];$publicTrackResult=null;$html['tracking']=$render('public-track-clean.php',get_defined_vars());
 $html['services']=$render('services.php',get_defined_vars());
 $serviceFormMode=true;$editService=$service;
 $html['service-edit']=$render('services.php',get_defined_vars());
@@ -45,6 +53,7 @@ $trademarkQuote=trademark_market_quote([9,35],'NGN',1600);$trademarkUnit=$tradem
 $html['trademark']=$render('client-trademark.php',get_defined_vars());
 function workspace_assert(bool $condition,string $message):void{if(!$condition)throw new RuntimeException($message);}
 workspace_assert(str_contains($html['media'],'id="iwMediaDetails"')&&str_contains($html['media'],'name="media_files[]"')&&str_contains($html['media'],'value="delete_media"'),'Media library retains authorized upload and detail actions.');
+workspace_assert(!str_contains($html['insights'],'name="body_html"')&&str_contains($html['insight-editor'],'name="body_html"')&&str_contains($html['author-editor'],'data-media-open'),'List and editor are separate and author has a media picker.');
 workspace_assert(role_label('agent')==='Staff','Stored role must be presented as Staff.');
 workspace_assert(str_contains($html['dashboard'],'Recent paid orders')&&!str_contains($html['dashboard'],'Manage iWorks'),'Dashboard must prioritise service work.');
 workspace_assert(str_contains($html['services'],'id="iwServiceSearch"')&&str_contains($html['services'],'data-iw-service'),'Catalogue has searchable compact service rows.');
@@ -60,7 +69,7 @@ if(($argv[1]??'')==='--visual'){
     $out=__DIR__.'/../test-results/services';if(!is_dir($out))mkdir($out,0700,true);
     foreach($html as $name=>$body){
         $head='<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="bootstrap.css">';
-        foreach(['app','admin-workspace-refresh','job-workspace','cac-registration','client-portal','client-checkout','dashboard-transactions','service-admin','media-admin'] as $sheet){
+        foreach(['app','admin-workspace-refresh','job-workspace','cac-registration','client-portal','client-checkout','dashboard-transactions','service-admin','media-admin','insights-admin','public-inner-clean','tracking-form'] as $sheet){
             $css=__DIR__.'/../assets/css/'.$sheet.'.css';if(is_file($css))$head.='<style>'.file_get_contents($css).'</style>';
         }
         file_put_contents($out.'/'.$name.'.html','<!doctype html><html><head>'.$head.'</head><body class="page-'.$name.'"><main style="max-width:1120px;margin:24px auto;padding:0 16px">'.$body.'</main></body></html>');
