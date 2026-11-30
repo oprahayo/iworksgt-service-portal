@@ -16,7 +16,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
     <div class="btn-group" role="group" aria-label="Role filter">
       <a class="btn btn-sm <?= $roleFilter === 'all' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'all'])) ?>">All</a>
       <a class="btn btn-sm <?= $roleFilter === 'client' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'client'])) ?>">Clients</a>
-      <a class="btn btn-sm <?= $roleFilter === 'agent' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'agent'])) ?>">Agents</a>
+      <a class="btn btn-sm <?= $roleFilter === 'agent' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'agent'])) ?>">Staff</a>
       <a class="btn btn-sm <?= $roleFilter === 'author' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'author'])) ?>">Authors</a>
     </div>
   </div>
@@ -39,7 +39,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
               <label class="form-label">Role to add</label>
               <select class="form-select" name="role" id="createUserRole" required>
                 <option value="client">Client</option>
-                <option value="agent">Agent</option>
+                <option value="agent">Staff</option>
                 <option value="author">Author — Insights only</option>
               </select>
             </div>
@@ -87,7 +87,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
 
             <div class="col-12 d-none" id="newUserAgentBankWrap">
               <div class="border rounded p-2">
-                <div class="fw-semibold mb-2">Agent bank details</div>
+                <div class="fw-semibold mb-2">Staff bank details</div>
                 <div class="row g-2">
                   <div class="col-md-6"><label class="form-label">Bank name</label><input class="form-control" name="bank_name"></div>
                   <div class="col-md-6"><label class="form-label">Account name</label><input class="form-control" name="bank_account_name"></div>

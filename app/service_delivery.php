@@ -4,7 +4,9 @@ function iw_service_checkout_requirements(int $id):array {
  $fields=[];$manual=false;
  foreach(list_intake_forms_for_service($id,true) as $form){
   if((int)($form['is_required']??1)!==1)continue;
-  $schema=normalize_intake_schema(intake_decode_json_array((string)$form['schema_json']));
+  $raw=intake_decode_json_array((string)$form['schema_json']);
+  if(!isset($raw['steps'])||!is_array($raw['steps'])){$manual=true;continue;}
+  $schema=normalize_intake_schema($raw);
   foreach($schema['steps']??[] as $step)foreach($step['fields']??[] as $field){
    if(!in_array($field['type'],['text','textarea','email','phone','select','radio','date'],true)||!empty($field['conditions'])||!empty($field['validation'])){$manual=true;continue;}
    $key='f'.(int)$form['intake_form_id'].'_'.hash('sha256',(string)$field['key']);

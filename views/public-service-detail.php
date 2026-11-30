@@ -284,7 +284,8 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
         <div>
           <h3>Special business sectors</h3>
           <p>Required documents depend on what your business actually does, not simply whether it is a Business Name or Ltd.</p>
-          <p><strong>Power / energy work:</strong> Enhanced review can be quoted at <strong>₦80,000</strong> (2× the standard iWORKS service fee) if the additional scope is confirmed. Contact iWORKS before ordering. This is not an EFCC fee or an official SCUML price category.</p>
+          <?php $scumlEnhancedPrice=!empty($pricing['is_enquiry'])?'a reviewed quotation':money((float)$pricing['amount']*2,(string)$pricing['currency']); ?>
+          <p><strong>Power / energy work:</strong> Enhanced review may be priced at <strong><?= e($scumlEnhancedPrice) ?></strong> (2× the standard iWORKS service fee when configured) if the additional scope is confirmed. Contact iWORKS before ordering. This is not an EFCC fee or an official SCUML price category.</p>
           <a class="iw-scuml-sector-button" href="<?= e(public_url('contact')) ?>">Discuss your requirements</a>
         </div>
       </div>

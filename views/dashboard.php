@@ -8,7 +8,7 @@ $heroKicker = 'Workspace';
 $heroMessage = 'Book services, track progress, and keep delivery fully remote.';
 
 if (($user['role'] ?? '') === 'agent') {
-    $heroKicker = 'Agent Workspace';
+    $heroKicker = 'Staff workspace';
     $heroMessage = 'Claim paid jobs from the pool, deliver updates, and grow your earnings.';
 }
 
@@ -115,7 +115,7 @@ if (($user['role'] ?? '') === 'super_admin') {
 <?php if ($user['role'] === 'agent' && $agentSummary): ?>
 <div class="card mb-4">
   <div class="card-body">
-    <h2 class="h5 mb-2">Agent earnings</h2>
+    <h2 class="h5 mb-2">Staff earnings</h2>
     <div class="row g-3">
       <div class="col-md-3"><small class="kicker">Total earned</small><div class="fw-semibold"><?= e(money((float) $agentSummary['total_earned'])) ?></div></div>
       <div class="col-md-3"><small class="kicker">Available</small><div class="fw-semibold"><?= e(money((float) $agentSummary['available_balance'])) ?></div></div>

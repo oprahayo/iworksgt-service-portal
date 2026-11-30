@@ -50,10 +50,10 @@ $ok(str_contains($publisher,"'is_active'=>1") &&
     str_contains($publisher,"'category'=>'compliance'") &&
     str_contains($publisher,"'tax_percent'=>7.50"),
     'Canonical service must be published in compliance category and use normal tax policy.');
-$ok(str_contains($policy,"if ($"."slug === 'scuml-document-support')")
+$ok(str_contains($policy,"iworks_international_standard_rate($". "slug)")
     && str_contains($policy,"'scuml-business-name-document-support'")
     && str_contains($policy,"'scuml-company-document-support'"),
-    'Flat NGN listing should remain standard; duplicate old services must be suppressed.');
+    'Canonical product must resolve separate market tariffs; duplicate old services must be suppressed.');
 $ok(str_contains($router, "['slug'=>'scuml-document-support']")
     && str_contains($router, "301"),
     'Existing direct old URLs must redirect to one canonical page.');
@@ -62,7 +62,7 @@ $ok(str_contains($detail,"$"."isScumlSupport = $"."serviceSlug === 'scuml-docume
     str_contains($detail,'iw-scuml-price-block') &&
     str_contains($detail,'scuml-document-example.svg') &&
     str_contains($detail,'data:image/svg+xml;base64,') &&
-    str_contains($detail,'₦80,000') &&
+    str_contains($detail,'$scumlEnhancedPrice') &&
     str_contains($detail,'2× the standard iWORKS service fee') &&
     !str_contains($detail,'$scumlChoices') &&
     !str_contains($detail,'iw-scuml-structure-list'),

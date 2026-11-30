@@ -173,8 +173,8 @@ if (!empty($job['managed_by_admin_name'])) {
     <div class="card mb-3">
       <div class="card-body">
         <h2 class="h5" id="iwJobDiscussion"><i class="bi bi-chat-left-text" aria-hidden="true"></i> Discussion</h2>
-        <?php foreach ($comments as $comment): ?>
-          <div class="comment-item">
+        <?php foreach (array_reverse($comments) as $comment): $display=iw_service_comment_display($comment); ?>
+          <div class="comment-item iw-service-event" data-tone="<?= e($display['tone']) ?>">
             <div class="d-flex justify-content-between">
               <strong><?= e((string) ($comment['full_name'] ?? 'System')) ?></strong>
               <small class="text-muted"><?= e((string) ($comment['created_at'] ?? '')) ?></small>
@@ -182,10 +182,10 @@ if (!empty($job['managed_by_admin_name'])) {
             <?php if ((string) ($comment['comment_type'] ?? 'user') === 'system'): ?>
               <div class="small text-muted mb-1">System update</div>
             <?php else: ?>
-              <div class="small text-muted mb-1"><?= e(role_label((string) ($comment['role'] ?? 'client'))) ?></div>
+              <div class="small text-muted mb-1"><?= e(($comment['role']??'')==='agent'?'Staff':role_label((string) ($comment['role'] ?? 'client'))) ?></div>
             <?php endif; ?>
             <?php
-            $commentText = nl2br(e((string) ($comment['comment'] ?? '')));
+            $commentText = nl2br(e($display['body']));
             $commentText = (string) preg_replace(
                 '/(https?:\/\/[^\s<]+)/i',
                 '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>',
