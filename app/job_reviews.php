@@ -107,6 +107,11 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     if ($clientId <= 0 || (string) ($client['role'] ?? '') !== 'client') {
         throw new RuntimeException('Only the customer who placed the order can rate it.');
     }
+    $pdo = db();
+    $own = !$pdo->inTransaction();
+    if ($own) $pdo->beginTransaction();
+    try {
+    db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$jobId]);
     $job = get_job($jobId);
     if (!$job || (int) ($job['client_id'] ?? 0) !== $clientId) {
         throw new RuntimeException('This order does not belong to your account.');
@@ -131,19 +136,54 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
             'created_at' => now(),
         ]
     );
+    if ($own) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($own && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 /** The initial review invitation and subsequent reminders share one durable job log.
  * A row lock prevents concurrent duplicate reminders. No reminders after a review.
  */
 function iw_job_review_can_request(array $actor,array $job):bool {
-    return in_array(($job['status']??''),['delivered','closed'],true)
+    return (int)($actor['id']??0)>0 && in_array(($job['status']??''),['delivered','closed'],true)
         && ($job['payment_status_effective']??$job['payment_status']??'')==='paid'
         && (($actor['role']??'')==='admin'
             || (($actor['role']??'')==='agent' && (int)($job['agent_id']??0)===(int)($actor['id']??0)));
 }
 function iw_job_review_reminder_allowed(int $count,?string $last,int $now):bool {
-    return $count<4 && ($count===0 || ($last!==null && strtotime($last)!==false && $now-strtotime($last)>=172800));
+    return $count<3 && ($count===0 || ($last!==null && strtotime($last)!==false && $now-strtotime($last)>=259200));
+}
+
+/** Read the original delivery-workflow marker, newer markers, and surviving
+ * legacy inbox evidence. Keep historical uncertainty explicit.
+ */
+function iw_job_review_request_state(array $job, ?int $clock=null):array {
+    $clock=$clock??time();
+    $jobId=(int)$job['id'];
+    $entries=db_all(
+        "SELECT c.comment,c.created_at,u.full_name AS actor_name
+         FROM job_comments c LEFT JOIN users u ON u.id=c.user_id
+         WHERE c.job_id=:id AND c.comment_type='system'
+           AND c.comment IN ('Review invitation sent.','Automatic customer review invitation sent.','Customer review invitation sent by the service team.')
+         ORDER BY c.created_at DESC,c.id DESC",['id'=>$jobId]);
+    $legacy=db_one(
+        "SELECT created_at FROM notifications WHERE user_id=:client AND title=:title AND target_url=:target ORDER BY created_at DESC,id DESC LIMIT 1",
+        ['client'=>(int)$job['client_id'],'title'=>'Your order is complete — leave a review','target'=>url('job',['id'=>$jobId])]);
+    if ($legacy) $entries[]=['comment'=>'Legacy automatic invitation','created_at'=>$legacy['created_at'],'actor_name'=>null];
+    usort($entries,static fn(array $a,array $b):int=>strcmp((string)$b['created_at'],(string)$a['created_at']));
+    $last=$entries[0]??null;
+    $assumed=!$entries && ($job['status']??'')==='closed' && !empty($job['accepted_at']);
+    $lastAt=$last['created_at']??($assumed?$job['accepted_at']:null);
+    $count=count($entries)+($assumed?1:0);
+    $allowed=iw_job_review_reminder_allowed($count,$lastAt,$clock);
+    $reason=$count>=3?'Invitation limit reached.':(!$allowed?'Next reminder available 72 hours after the last invitation.':'');
+    return ['history'=>$entries,'last'=>$last,'legacy_assumed'=>$assumed,'count'=>$count,'allowed'=>$allowed,'reason'=>$reason];
+}
+
+function iw_job_review_link(int $jobId):string {
+    return portal_absolute_url(url('job',['id'=>$jobId,'review'=>1])) . '#iwOrderReview';
 }
 function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null):bool {
     $pdo=db();$own=!$pdo->inTransaction();if($own)$pdo->beginTransaction();
@@ -160,16 +200,17 @@ function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null)
             if($own)$pdo->commit();return false;
         }
         $marker='Review invitation sent.';
-        $history=db_one("SELECT COUNT(*) AS total,MAX(created_at) AS last_sent FROM job_comments WHERE job_id=:id AND comment_type='system' AND comment=:marker",['id'=>$jobId,'marker'=>$marker]);
-        $count=(int)($history['total']??0);
-        if (($manualActor===null && $count>0) || !iw_job_review_reminder_allowed($count,$history['last_sent']??null,time())) {
-            if($manualActor!==null)throw new RuntimeException('Review request already sent recently or reminder limit reached (48 hours, up to three reminders).');
+        $state=iw_job_review_request_state($job);
+        // Initial automatic delivery/closure invitation is sent once. A
+        // newly closed job timestamp is not evidence that an invite was sent.
+        if (($manualActor===null && $state['history']) || ($manualActor!==null && !$state['allowed'])) {
+            if($manualActor!==null)throw new RuntimeException($state['reason']);
             if($own)$pdo->commit();return false;
         }
         $service=(string)($job['service_name']??'your service');
         $message='Thank you for choosing iWorks for '.$service.'. How satisfied were you? Tap an emoji and optionally share feedback.';
         $target=url('job',['id'=>$jobId,'review'=>1]);
-        $link=portal_absolute_url($target);
+        $link=iw_job_review_link($jobId);
         create_notification((int)$job['client_id'],'How was your iWorks experience?',$message,$target,
             ['plain'=>$message."\n\nRate your service: ".$link,'html'=>'<p>'.e($message).'</p><p><a href="'.e($link).'">Rate your service</a></p>']);
         add_system_job_comment($jobId,$actorId,$marker,false);

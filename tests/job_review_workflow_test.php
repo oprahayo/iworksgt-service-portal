@@ -5,12 +5,33 @@ declare(strict_types=1);
 $storedReview = null;
 $fakeJob = ['id' => 4, 'client_id' => 15, 'status' => 'closed', 'payment_status'=>'paid', 'job_code' => 'JOB-4'];
 $lastQuery = '';
+$reviewHistory=[];
+$legacyNotification=null;
+class ReviewTestTransaction {
+    private bool $active=false;
+    public function inTransaction():bool {return $this->active;}
+    public function beginTransaction():bool {$this->active=true;return true;}
+    public function commit():bool {$this->active=false;return true;}
+    public function rollBack():bool {$this->active=false;return true;}
+}
+function db():ReviewTestTransaction {static $pdo;return $pdo??=new ReviewTestTransaction();}
+function url(string $page,array $params=[]):string {return 'index.php?'.http_build_query(['page'=>$page]+$params);}
+function portal_absolute_url(string $path):string {return 'https://example.invalid/'.$path;}
+function e(string $value):string {return htmlspecialchars($value,ENT_QUOTES);}
+$sentNotifications=[];
+function create_notification(int $userId,string $title,string $message,string $target,array $email=[]):void {$GLOBALS['sentNotifications'][]=compact('userId','title','message','target','email');}
+function add_system_job_comment(int $jobId,int $actorId,string $comment,bool $notify):void {
+    if($notify)throw new RuntimeException('Review invitation must not duplicate generic notification.');
+    $GLOBALS['reviewHistory'][]=['comment'=>$comment,'created_at'=>date('Y-m-d H:i:s'),'actor_name'=>'Staff'];
+}
 function is_configured(): bool { return true; }
 function schema_table_exists(string $table): bool { return true; }
 function now(): string { return '2026-11-12 11:00:00'; }
 function get_job(int $jobId): ?array { global $fakeJob; return $jobId === 4 ? $fakeJob : null; }
 function db_one(string $sql, array $params = []): ?array {
-    global $storedReview;
+    global $storedReview,$legacyNotification,$fakeJob;
+    if(str_contains($sql,'FROM notifications'))return $legacyNotification;
+    if(str_contains($sql,'FROM jobs WHERE id'))return ['id'=>$fakeJob['id']];
     return str_contains($sql, 'FROM job_reviews') ? $storedReview : null;
 }
 function db_execute(string $sql, array $params = []): int {
@@ -21,7 +42,7 @@ function db_execute(string $sql, array $params = []): int {
     }
     return 1;
 }
-function db_all(string $sql, array $params = []): array { global $lastQuery; $lastQuery = $sql; return []; }
+function db_all(string $sql, array $params = []): array { global $lastQuery,$reviewHistory; $lastQuery = $sql; return str_contains($sql,'FROM job_comments')?$reviewHistory:[]; }
 function expect_review(bool $valid, string $message): void { if (!$valid) { throw new RuntimeException($message); } }
 function expect_rejected(callable $fn, string $message): void {
     try { $fn(); } catch (RuntimeException $e) { return; }
@@ -62,6 +83,33 @@ expect_review(!iw_job_review_can_request(['role'=>'agent','id'=>3],['status'=>'c
 expect_review(!iw_job_review_can_request(['role'=>'admin','id'=>1],['status'=>'closed','payment_status'=>'unpaid']), 'Unpaid orders cannot be reviewed.');
 expect_review(iw_job_review_reminder_allowed(0,null,time()), 'First invitation is allowed.');
 expect_review(!iw_job_review_reminder_allowed(1,date('Y-m-d H:i:s',time()-60),time()), 'Recent duplicate is blocked.');
-expect_review(!iw_job_review_reminder_allowed(4,date('Y-m-d H:i:s',time()-300000),time()), 'Reminder cap.');
-expect_review(iw_job_review_reminder_allowed(2,date('Y-m-d H:i:s',time()-180000),time()), 'Later reminder allowed.');
+expect_review(!iw_job_review_reminder_allowed(3,date('Y-m-d H:i:s',time()-300000),time()), 'Reminder cap.');
+expect_review(!iw_job_review_reminder_allowed(2,date('Y-m-d H:i:s',time()-180000),time()), '48 hours is insufficient.');
+expect_review(iw_job_review_reminder_allowed(2,date('Y-m-d H:i:s',time()-260000),time()), 'Later reminder allowed.');
+$fakeJob['status']='closed';
+$fakeJob['agent_id']=21;
+$fakeJob['accepted_at']=date('Y-m-d H:i:s',time()-300000);
+$storedReview=null;
+$staff=['id'=>21,'role'=>'agent'];
+$admin=['id'=>1,'role'=>'admin'];
+$legacyNotification=['created_at'=>date('Y-m-d H:i:s',time()-300000)];
+expect_review(iw_job_review_request_state($fakeJob)['count']===1,'Existing inbox invitation must count.');
+$legacyNotification=null;
+expect_review(iw_job_review_request_state($fakeJob)['legacy_assumed'],'Unknown historical closure must be explicit.');
+expect_rejected(static fn()=>iw_job_review_request(4,22,['id'=>22,'role'=>'agent']),'Unassigned staff cannot send.');
+expect_review(iw_job_review_request(4,1),'Automatic initial invitation on closure.');
+expect_review(!iw_job_review_request(4,1),'Automatic duplicate blocked.');
+expect_rejected(static fn()=>iw_job_review_request(4,21,$staff),'Immediate reminder blocked.');
+$reviewHistory[0]['created_at']=date('Y-m-d H:i:s',time()-300000);
+expect_review(iw_job_review_request(4,21,$staff),'Assigned staff can send reminder.');
+$reviewHistory[1]['created_at']=date('Y-m-d H:i:s',time()-300000);
+expect_review(iw_job_review_request(4,1,$admin),'Admin can send final reminder.');
+$reviewHistory[2]['created_at']=date('Y-m-d H:i:s',time()-300000);
+expect_rejected(static fn()=>iw_job_review_request(4,1,$admin),'Reminder cap enforced server-side.');
+expect_review(count($sentNotifications)===3 && count($reviewHistory)===3,'Notification and durable log counts.');
+expect_review(str_contains(iw_job_review_link(4),'review=1#iwOrderReview'),'Direct customer review link.');
+submit_job_review(4,$client,4,'Good work.',false);
+expect_rejected(static fn()=>iw_job_review_request(4,1,$admin),'No request after feedback.');
+expect_review(!db()->inTransaction(),'Transaction released after review request and submission.');
+expect_review(str_contains($jobView,'Copy review link')&&str_contains($jobView,'request_order_review'),'Compatible existing request action and copy link.');
 echo "job_review_workflow_test passed\n";

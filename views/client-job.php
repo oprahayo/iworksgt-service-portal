@@ -121,7 +121,7 @@ $clientCanRevise = can_client_request_job_revision($job);
       </section>
     <?php endif; ?>
 
-    <?php if ($state==='closed'): ?>
+    <?php if (in_array($state,['delivered','closed'],true) && $payment==='paid'): ?>
       <section class="iw-client-detail-panel" id="iwOrderReview">
         <h2>How satisfied were you?</h2>
         <?php if (!empty($clientOrderReview)): ?>

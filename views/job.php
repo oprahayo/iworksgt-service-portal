@@ -97,17 +97,59 @@ if (!empty($job['managed_by_admin_name'])) {
 <?php endif; ?>
 
 
-<?php if(iw_job_review_can_request($user,$job)): 
-$reviewInvites=array_values(array_filter($comments??[],static fn($c)=>($c['comment_type']??'')==='system'&&($c['comment']??'')==='Review invitation sent.'));
-$inviteDates=array_column($reviewInvites,'created_at');rsort($inviteDates);
-$canSendReview=iw_job_review_reminder_allowed(count($reviewInvites),$inviteDates[0]??null,time());
+<?php if(iw_job_review_can_request($user,$job)):
+$reviewState=iw_job_review_request_state($job);
+$lastInvite=$reviewState['last'];
+$reviewLink=iw_job_review_link((int)$job['id']);
 ?>
-<section class="card mb-3"><div class="card-body d-flex align-items-center justify-content-between gap-2 flex-wrap"><div><h2 class="h6 mb-1">Customer review</h2>
-<?php if(!empty($clientOrderReview)): ?><p class="small mb-0 text-success">Review received</p>
-<?php elseif($reviewInvites): ?><p class="small mb-0 text-muted">Invitation sent <?= e((string)($inviteDates[0]??'')) ?> · <?= count($reviewInvites) ?> of 4</p>
-<?php else: ?><p class="small mb-0 text-muted">Request feedback now. No need to close the order first.</p><?php endif; ?></div>
-<?php if(empty($clientOrderReview)): ?><form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="request_order_review"><button class="btn btn-sm btn-outline-primary" type="submit" <?= $canSendReview?'':'disabled' ?>><i class="bi bi-envelope"></i> <?= $reviewInvites?'Send reminder':'Send review request' ?></button><?php if(!$canSendReview): ?><small class="text-muted d-block">48-hour interval · maximum 3 reminders</small><?php endif; ?></form><?php endif; ?>
-</div></section><?php endif; ?>
+<section class="card mb-3" id="iwStaffReview" aria-labelledby="iwStaffReviewTitle">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2">
+      <h2 class="h6 mb-0" id="iwStaffReviewTitle"><i class="bi bi-star" aria-hidden="true"></i> Customer feedback</h2>
+      <span class="badge <?= !empty($clientOrderReview)?'bg-success':'bg-secondary' ?>"><?= !empty($clientOrderReview)?'Review received':($lastInvite?'Awaiting review':'No review yet') ?></span>
+    </div>
+    <?php if(!empty($clientOrderReview)): ?>
+      <p class="fw-semibold mb-1"><?= e(job_review_label((int)$clientOrderReview['rating'])) ?> · <?= job_review_five_point_score((int)$clientOrderReview['rating']) ?>/5</p>
+      <?php if(trim((string)($clientOrderReview['feedback']??''))!==''): ?><p class="text-break mb-1"><?= nl2br(e((string)$clientOrderReview['feedback'])) ?></p><?php endif; ?>
+      <small class="text-muted"><?= !empty($clientOrderReview['is_public'])?'Customer consented to public feedback.':'Private customer feedback.' ?> · <?= e((string)($clientOrderReview['created_at']??'')) ?></small>
+    <?php else: ?>
+      <div class="small text-muted mb-2">
+        <?php if($lastInvite): ?>Last recorded request: <?= e((string)$lastInvite['created_at']) ?><?= !empty($lastInvite['actor_name'])?' · '.e((string)$lastInvite['actor_name']):'' ?>.
+        <?php elseif($reviewState['legacy_assumed']): ?>No verified historical request; one slot reserved for the earlier closure.
+        <?php else: ?>No review request recorded.
+        <?php endif; ?>
+        <div><?= (int)$reviewState['count'] ?> of 3 invitation slots used.</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <form method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>">
+          <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+          <input type="hidden" name="form_action" value="request_order_review">
+          <button type="submit" class="btn btn-sm btn-primary" <?= $reviewState['allowed']?'':'disabled' ?>><i class="bi bi-send" aria-hidden="true"></i> <?= $lastInvite?'Send review reminder':'Request customer review' ?></button>
+        </form>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="iwCopyReviewLink" data-review-link="<?= e($reviewLink) ?>"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copy review link</button>
+      </div>
+      <?php if(!$reviewState['allowed']): ?><p class="small text-muted mt-2 mb-0"><?= e($reviewState['reason']) ?></p><?php endif; ?>
+      <small class="d-block text-muted mt-2">Share the link with the customer only. They must sign in to their own account. Copying a link does not send or record a portal invitation.</small>
+      <div class="small mt-1" id="iwCopyReviewStatus" role="status" aria-live="polite"></div>
+      <script>
+      (function(){
+        var button=document.getElementById('iwCopyReviewLink'), status=document.getElementById('iwCopyReviewStatus');
+        if(!button||!status)return;
+        button.addEventListener('click',async function(){
+          var link=button.getAttribute('data-review-link');
+          try { await navigator.clipboard.writeText(link); status.textContent='Review link copied.'; }
+          catch(error) {
+            var field=document.createElement('input'); field.type='text'; field.readOnly=true;
+            field.className='form-control form-control-sm mt-2'; field.value=link;
+            status.textContent='Select and copy this link:'; status.appendChild(field); field.focus(); field.select();
+          }
+        });
+      })();
+      </script>
+    <?php endif; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php if ($isClientOwner && in_array($jobStatus,['delivered','closed'],true) && $jobPaymentStatus==='paid'): ?>
   <section class="iw-job-feedback mb-3" aria-labelledby="iw-job-feedback-title">
