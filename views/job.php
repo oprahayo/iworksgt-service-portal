@@ -24,7 +24,7 @@ if (!empty($job['managed_by_admin_name'])) {
       <h1><?= e($job['service_name']) ?></h1>
       <div class="iw-job-metadata"><span class="iw-job-code"><?= e($job['job_code']) ?></span><span>Client: <?= e($job['client_name']) ?></span><span>Assigned to: <?= e($jobAssigneeLabel) ?></span></div>
     </div>
-    <a class="btn btn-outline-secondary iw-job-back" href="<?= e(url('jobs')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> All jobs</a>
+    <a class="btn btn-outline-secondary iw-job-back" href="<?= e(url('jobs')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> All services</a>
   </header>
   <?php if (($user['role'] ?? '') !== 'client'): ?>
     <nav class="iw-job-jump-nav" aria-label="Job sections">
@@ -41,7 +41,7 @@ if (!empty($job['managed_by_admin_name'])) {
     <a class="btn btn-sm btn-outline-primary" href="<?= e(url('cac_review',['id'=>(int)$cacLinked['id']])) ?>">Review CAC filing</a>
   </div>
   <?php require __DIR__.'/partials/cac-progress.php'; ?>
-<?php endif; ?>
+<?php else: require __DIR__.'/partials/service-progress.php'; endif; ?>
 
 <?php if ($user['role'] === 'client' && $jobPaymentStatus !== 'paid' && !empty($invoice)): ?>
   <div class="alert alert-warning">
@@ -169,55 +169,7 @@ if (!empty($job['managed_by_admin_name'])) {
       </div>
     </div>
 
-    <?php if (!empty($cacLinked) && !empty($intakeSubmissions) && has_role(['admin'])): ?>
-      <details class="mb-3"><summary>Historical duplicate intake records (not required)</summary>
-      <p class="small text-muted">These records are retained for review. The guided CAC submission is the source of registration data.</p>
-      <?php foreach($intakeSubmissions as $legacy): ?><p><a href="<?= e(url('intake_submission',['id'=>(int)$legacy['id']])) ?>"><?= e((string)$legacy['form_title']) ?></a></p><?php endforeach; ?>
-      </details>
-    <?php endif; ?>
-    <?php if ($jobStatus !== 'closed' && is_array($intakeSubmissions ?? null) && $intakeSubmissions && empty($cacLinked)): ?>
-      <div class="card mb-3">
-        <div class="card-body">
-          <h2 class="h5">Intake Forms</h2>
-          <div class="table-responsive">
-            <table class="table table-mobile-cards table-sm align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>Form</th>
-                  <th>Status</th>
-                  <th>Last updated</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <?php foreach ($intakeSubmissions as $submission): ?>
-                  <tr>
-                    <td data-label="Form">
-                      <div class="fw-semibold"><?= e((string) ($submission['form_title'] ?? 'Intake form')) ?></div>
-                      <?php if (!empty($submission['update_request_note'])): ?>
-                        <div class="small text-muted"><?= e((string) $submission['update_request_note']) ?></div>
-                      <?php endif; ?>
-                    </td>
-                    <td data-label="Status"><?= status_badge((string) ($submission['status'] ?? 'draft')) ?></td>
-                    <td data-label="Last updated"><?= e((string) ($submission['updated_at'] ?? '')) ?></td>
-                    <td data-label="Action" class="text-end cell-actions">
-                      <a class="btn btn-sm btn-outline-primary" href="<?= e(url('intake_submission', ['id' => (int) $submission['id']])) ?>">
-                        <?php if ($user['role'] === 'client'): ?>
-                          <?= intake_client_can_edit($submission) ? 'Fill form' : 'View status' ?>
-                        <?php else: ?>
-                          Open
-                        <?php endif; ?>
-                      </a>
-                    </td>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    <?php endif; ?>
-
+    <?php if (!empty($intakeSubmissions) && has_role(['admin'])): ?><details class="mb-3"><summary>Historical application records</summary><p class="small text-muted">Retained for audit; not required again.</p><?php foreach($intakeSubmissions as $legacy): ?><p><a href="<?= e(url('intake_submission',['id'=>(int)$legacy['id']])) ?>"><?= e((string)$legacy['form_title']) ?></a></p><?php endforeach; ?></details><?php endif; ?>
     <div class="card mb-3">
       <div class="card-body">
         <h2 class="h5" id="iwJobDiscussion"><i class="bi bi-chat-left-text" aria-hidden="true"></i> Discussion</h2>
@@ -326,15 +278,15 @@ if (!empty($job['managed_by_admin_name'])) {
   </div>
 
   <div class="col-lg-4 iw-job-actions" id="iwJobActions">
-    <div class="iw-job-actions-header"><span class="iw-job-eyebrow">OPERATIONS</span><h2>Manage this job</h2><p>Assignment, progress, payments and activity.</p></div>
+    <div class="iw-job-actions-header"><span class="iw-job-eyebrow">OPERATIONS</span><h2>Manage service</h2><p>Assignment, progress, payments and activity.</p></div>
     <?php if (has_role(['agent']) && $job['agent_id'] === null && empty($job['managed_by_admin_id']) && $jobPaymentStatus === 'paid'): ?>
       <div class="card mb-3">
         <div class="card-body">
-          <h2 class="h6">Claim from job pool</h2>
+          <h2 class="h6">Claim from service pool</h2>
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="form_action" value="claim_job">
-            <button class="btn btn-warning w-100" type="submit">Claim this job</button>
+            <button class="btn btn-warning w-100" type="submit">Claim this service</button>
           </form>
         </div>
       </div>
@@ -347,7 +299,7 @@ if (!empty($job['managed_by_admin_name'])) {
           <?php if (!empty($job['managed_by_admin_name'])): ?>
             <div class="small text-muted mb-2">Currently handled by <?= e((string) $job['managed_by_admin_name']) ?>.</div>
           <?php else: ?>
-            <div class="small text-muted mb-2">Move this job out of the agent pool and handle it directly from admin.</div>
+            <div class="small text-muted mb-2">Move this job out of the staff pool and handle it directly from admin.</div>
           <?php endif; ?>
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -359,12 +311,12 @@ if (!empty($job['managed_by_admin_name'])) {
 
       <div class="card mb-3">
         <div class="card-body">
-          <h2 class="h6"><i class="bi bi-person-plus" aria-hidden="true"></i> Assign an agent</h2>
+          <h2 class="h6"><i class="bi bi-person-plus" aria-hidden="true"></i> Assign staff</h2>
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="form_action" value="assign_agent">
             <select class="form-select mb-2" name="agent_id" required>
-              <option value="">Select agent</option>
+              <option value="">Select staff</option>
               <?php foreach ($agentOptions as $agent): ?>
                 <option value="<?= (int) $agent['id'] ?>" <?= selected_if((string) $agent['id'], $job['agent_id'] ? (string) $job['agent_id'] : null) ?>><?= e($agent['full_name']) ?></option>
               <?php endforeach; ?>
@@ -410,9 +362,7 @@ if (!empty($job['managed_by_admin_name'])) {
     <?php endif; ?>
 
     <?php if (has_role(['admin', 'finance'])): ?>
-      <div class="card mb-3">
-        <div class="card-body">
-          <h2 class="h6"><i class="bi bi-receipt" aria-hidden="true"></i> Billing and commission</h2>
+      <details class="card mb-3 iw-service-collapsible"><summary>Billing and commission (advanced)</summary><div class="card-body">
           <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="form_action" value="update_finance">
@@ -451,7 +401,7 @@ if (!empty($job['managed_by_admin_name'])) {
             <button class="btn btn-outline-primary w-100" type="submit">Save finance details</button>
           </form>
         </div>
-      </div>
+      </details>
     <?php endif; ?>
 
     <div class="card">

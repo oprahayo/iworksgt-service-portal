@@ -3727,7 +3727,7 @@ function save_service(array $input, ?int $id = null): int
         $payload + ['id' => $id]
     );
 
-    sync_service_intake_forms(
+    if (array_key_exists('intake_form_ids',$input)) sync_service_intake_forms(
         $id,
         is_array($input['intake_form_ids'] ?? null) ? $input['intake_form_ids'] : [],
         is_array($input['intake_required'] ?? null) ? $input['intake_required'] : [],
@@ -5291,7 +5291,7 @@ function assign_job_agent(int $jobId, int $agentId, int $changedBy): void
     }
 
     if ($job['payment_status'] !== 'paid') {
-        throw new RuntimeException('Agent cannot be assigned before payment is confirmed.');
+        throw new RuntimeException('Staff cannot be assigned before payment is confirmed.');
     }
 
     db_execute(
@@ -5304,10 +5304,10 @@ function assign_job_agent(int $jobId, int $agentId, int $changedBy): void
     );
     sync_intake_submission_agent_from_job($jobId);
 
-    add_system_job_comment($jobId, $changedBy, 'Agent assignment updated.');
+    add_system_job_comment($jobId, $changedBy, 'Staff assignment updated.');
 
     create_notification($agentId, 'New assigned job', 'A new paid job has been assigned to you.', url('job', ['id' => $jobId]));
-    create_notification((int) $job['client_id'], 'Agent assigned', 'An agent has been assigned to your order.', url('job', ['id' => $jobId]));
+    create_notification((int) $job['client_id'], 'Staff assigned', 'A staff member has been assigned to your order.', url('job', ['id' => $jobId]));
 
     maybe_accrue_commission($jobId);
 }
@@ -5319,6 +5319,7 @@ function assign_job_to_admin(int $jobId, int $adminId): void
         throw new RuntimeException('Job not found.');
     }
 
+    if (($job['payment_status_effective']??$job['payment_status'])!=='paid') throw new RuntimeException('Payment must be confirmed before assigning processing.');
     $admin = find_user_by_id($adminId);
     if (!$admin || (string) ($admin['role'] ?? '') !== 'admin') {
         throw new RuntimeException('Admin account not found.');
@@ -5678,6 +5679,7 @@ function add_job_comment_internal(int $jobId, int $userId, string $comment, stri
     $targets = array_unique(array_filter([
         (int) $job['client_id'],
         $job['agent_id'] ? (int) $job['agent_id'] : null,
+        !empty($job['managed_by_admin_id']) ? (int)$job['managed_by_admin_id'] : null,
     ]));
 
     foreach ($targets as $targetId) {
@@ -5895,45 +5897,8 @@ function iworks_cac_owns_job_intake(int $jobId): bool
 
 function intake_job_completion_summary(int $jobId): array
 {
-    if (iworks_cac_owns_job_intake($jobId)) return ['required_total'=>0,'submitted_total'=>0,'pending_total'=>0,'all_submitted'=>true];
-    $rows = list_job_intake_submissions($jobId);
-    if (!$rows) {
-        return [
-            'required_total' => 0,
-            'submitted_total' => 0,
-            'pending_total' => 0,
-            'all_submitted' => true,
-        ];
-    }
-
-    $requiredTotal = 0;
-    $submittedTotal = 0;
-
-    foreach ($rows as $row) {
-        $required = true;
-        $pivot = db_one(
-            'SELECT is_required FROM service_intake_forms WHERE service_id = :service_id AND intake_form_id = :intake_form_id LIMIT 1',
-            ['service_id' => (int) $row['service_id'], 'intake_form_id' => (int) $row['intake_form_id']]
-        );
-        if ($pivot && (int) ($pivot['is_required'] ?? 1) !== 1) {
-            $required = false;
-        }
-        if (!$required) {
-            continue;
-        }
-
-        $requiredTotal++;
-        if ((string) ($row['status'] ?? 'draft') === 'submitted') {
-            $submittedTotal++;
-        }
-    }
-
-    return [
-        'required_total' => $requiredTotal,
-        'submitted_total' => $submittedTotal,
-        'pending_total' => max(0, $requiredTotal - $submittedTotal),
-        'all_submitted' => $requiredTotal === 0 ? true : $submittedTotal >= $requiredTotal,
-    ];
+    // Retired forms are historical records, not processing gates.
+    return ['required_total'=>0,'submitted_total'=>0,'pending_total'=>0,'all_submitted'=>true];
 }
 
 function create_intake_submission_draft(array $job, array $serviceForm, int $actorUserId): int
@@ -6000,90 +5965,7 @@ function sync_intake_submission_agent_from_job(int $jobId): void
 
 function maybe_prepare_job_intake_requirements(int $jobId, int $actorUserId, string $trigger = 'job_created'): void
 {
-    if (iworks_cac_owns_job_intake($jobId)) return;
-    $job = get_job($jobId);
-    if (!$job) {
-        return;
-    }
-
-    $serviceForms = list_intake_forms_for_service((int) $job['service_id'], true);
-    if (!$serviceForms) {
-        return;
-    }
-
-    $requiredForms = [];
-    foreach ($serviceForms as $serviceForm) {
-        if ((int) ($serviceForm['is_required'] ?? 1) === 1) {
-            $requiredForms[] = $serviceForm;
-        }
-    }
-    if (!$requiredForms) {
-        return;
-    }
-
-    $createdCount = 0;
-    foreach ($requiredForms as $serviceForm) {
-        $existing = db_one(
-            'SELECT id FROM intake_submissions WHERE job_id = :job_id AND intake_form_id = :intake_form_id LIMIT 1',
-            [
-                'job_id' => $jobId,
-                'intake_form_id' => (int) $serviceForm['intake_form_id'],
-            ]
-        );
-
-        if ($existing) {
-            continue;
-        }
-
-        create_intake_submission_draft($job, $serviceForm, $actorUserId);
-        $createdCount++;
-    }
-
-    if ($createdCount <= 0) {
-        sync_intake_submission_agent_from_job($jobId);
-        return;
-    }
-
-    sync_intake_submission_agent_from_job($jobId);
-
-    $submissionRows = list_job_intake_submissions($jobId);
-    $submissionLinks = [];
-    foreach ($submissionRows as $submissionRow) {
-        $pivot = db_one(
-            'SELECT is_required FROM service_intake_forms WHERE service_id = :service_id AND intake_form_id = :intake_form_id LIMIT 1',
-            [
-                'service_id' => (int) ($submissionRow['service_id'] ?? 0),
-                'intake_form_id' => (int) ($submissionRow['intake_form_id'] ?? 0),
-            ]
-        );
-        if ($pivot && (int) ($pivot['is_required'] ?? 1) !== 1) {
-            continue;
-        }
-
-        $submissionLinks[] = '- ' . (string) ($submissionRow['form_title'] ?? 'Intake form')
-            . ': ' . portal_absolute_url(url('intake_submission', ['id' => (int) $submissionRow['id']]));
-    }
-
-    $message = 'Action required: Please complete the intake form(s) to enable processing.';
-    if ($submissionLinks !== []) {
-        $message .= "\n" . implode("\n", $submissionLinks);
-    }
-
-    add_system_job_comment($jobId, $actorUserId, $message, true);
-
-    create_notification(
-        (int) $job['client_id'],
-        'Intake form required',
-        'Please complete the required intake form(s) for job ' . (string) $job['job_code'] . '.',
-        url('job', ['id' => $jobId])
-    );
-
-    notify_roles(
-        ['admin', 'finance'],
-        'Intake forms ready',
-        'Required intake forms are now available for job ' . (string) $job['job_code'] . '.',
-        url('job', ['id' => $jobId])
-    );
+    // Legacy hook retained for callers. Requirements are now collected before payment.
 }
 
 function sanitize_intake_answer_value(mixed $value): mixed

@@ -166,3 +166,12 @@
 .iw-client-notification{position:relative;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;text-decoration:none}.iw-client-notification .badge{position:absolute;top:0;right:0;font-size:10px}.iw-client-notification i{font-size:18px}.iw-client-topbar-right{min-width:0}@media(max-width:420px){.iw-client-notification{width:34px}.iw-client-topbar-right .iw-client-account-name{display:none}}
 
 .iw-cac-status-pill[data-tone=failed]{background:#fee2e2;color:#991b1b}.iw-cac-status-pill[data-tone=pending]{background:#eef2f6;color:#475569}
+
+.iw-service-collapsible>summary{cursor:pointer;padding:12px;font-size:14px;font-weight:650;color:#334155;overflow-wrap:anywhere}
+.iw-service-collapsible[open]>summary{border-bottom:1px solid #dce3eb;margin-bottom:8px}
+.iw-service-event{border-left:3px solid #94a3b8;padding:10px;background:#f8fafc;border-radius:7px}
+.iw-service-event[data-tone=active]{border-color:#3577c5;background:#edf4ff}
+.iw-service-event[data-tone=attention]{border-color:#c97b10;background:#fff4df}
+.iw-service-event[data-tone=complete]{border-color:#268752;background:#edf8f0}
+.iw-service-progress .iw-cac-event p{white-space:pre-wrap}
+.iw-focused-checkout input:not([type=hidden]){width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #dce3eb;border-radius:7px}

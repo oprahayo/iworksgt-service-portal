@@ -1903,6 +1903,15 @@ try {
                 try {
                     $serviceAction = (string) ($_POST['form_action'] ?? '');
 
+                    if ($serviceAction === 'save_service_market_price') {
+                        $service=get_service((int)($_POST['service_id']??0));$slug=(string)($service['slug']??'');
+                        if(!$service||!preg_match('/^[a-z0-9-]{1,100}$/D',$slug)||in_array($slug,['company-registration','trademark','cac-business-name'],true))throw new RuntimeException('Use the dedicated pricing policy.');
+                        $raw=trim((string)($_POST['usd_price']??''));$value=filter_var($raw,FILTER_VALIDATE_FLOAT);
+                        if($raw!==''&&($value===false||!is_finite((float)$value)||$value<=0||$value>1000000))throw new RuntimeException('Enter a positive fixed USD price or leave blank for a quote.');
+                        set_setting('service_usd_'.$slug,$raw===''?'0':number_format((float)$value,2,'.',''));
+                        flash('success','International service price saved for future orders.');
+                        redirect(url('services',['action'=>'edit','id'=>(int)$service['id']]));
+                    }
                     if ($serviceAction === 'save_cac_diaspora_pricing') {
                         $rates=[];
                         foreach (['business','partner','company','growth','director'] as $key) {
@@ -2035,6 +2044,7 @@ try {
 
         case 'forms':
             require_roles(['admin']);
+            if (method_is('POST')) { http_response_code(410); exit('Post-payment form authoring is retired.'); }
             $formAction = strtolower(trim((string) ($_GET['action'] ?? '')));
             $formStatusFilter = strtolower(trim((string) ($_GET['status'] ?? 'all')));
             $formSearch = trim((string) ($_GET['q'] ?? ''));
@@ -2149,7 +2159,7 @@ try {
             }
             $jobFilters = [
                 'status' => strtolower(trim((string) ($_GET['status'] ?? ''))),
-                'payment_status' => strtolower(trim((string) ($_GET['payment_status'] ?? ''))),
+                'payment_status' => strtolower(trim((string) ($_GET['payment_status'] ?? 'paid'))),
                 'sort' => strtolower(trim((string) ($_GET['sort'] ?? 'newest'))),
                 'page' => $jobPage,
                 'per_page' => $jobPerPage,
@@ -2241,6 +2251,7 @@ try {
                                     throw new RuntimeException('Custom service orders require an administrator-approved quote before payment.');
                                 }
                             }
+                            $payload['description']=iw_service_checkout_description($requestedIds[0],$_POST);
                             $payload['client_id'] = (int) current_user()['id'];
                             $payload['service_id'] = $requestedIds[0];
                             $payload['title'] = (string)$requestedService['name'];
@@ -2390,6 +2401,10 @@ try {
                 $ajaxResponse = null;
 
                 try {
+                    if ($action === 'service_progress') {
+                        iw_service_progress_publish($user,$jobId,(string)($_POST['event_code']??''),(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0));
+                        flash('success','Service update published.');
+                    }
                     if ($action === 'cac_progress') {
                         require_once __DIR__.'/app/cac_progress.php';
                         iw_cac_progress_append($user,$jobId,(string)($_POST['event_code']??''),(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0),(string)($_POST['expected_event']??''));
@@ -2447,7 +2462,7 @@ try {
                         $agentId = (int) ($_POST['agent_id'] ?? 0);
                         if ($agentId > 0) {
                             assign_job_agent($jobId, $agentId, (int) $user['id']);
-                            flash('success', 'Agent assignment updated.');
+                            flash('success', 'Staff assignment updated.');
                         }
                     }
 
@@ -2525,7 +2540,7 @@ try {
             $clientOrderReview = ((string) ($user['role'] ?? '') === 'client' && (int) ($job['client_id'] ?? 0) === (int) $user['id'])
                 ? job_review_for_order($jobId)
                 : null;
-            $comments = list_comments($jobId);
+            $comments = array_values(array_filter(list_comments($jobId),static fn(array $c):bool=>!iw_service_old_form_prompt($c)));
             $files = list_job_files($jobId);
             $logs = list_status_logs($jobId);
             $agentOptions = has_role(['admin']) ? list_users_by_role('agent') : [];
@@ -2570,8 +2585,8 @@ try {
                 http_response_code(403);
                 exit('You do not have access to this intake submission.');
             }
-            if (($user['role']??'')==='client' && iworks_cac_owns_job_intake((int)$intakeSubmission['job_id'])) {
-                if (method_is('POST')) { http_response_code(409); header('Content-Type: application/json'); echo json_encode(['success'=>false,'message'=>'Your CAC submission already contains the required information.']); break; }
+            if (($user['role']??'')==='client') {
+                if (method_is('POST')) { http_response_code(409); header('Content-Type: application/json'); echo json_encode(['success'=>false,'message'=>'Post-payment forms are retired. Open your service for updates.']); break; }
                 redirect(url('job',['id'=>(int)$intakeSubmission['job_id']]));
             }
 

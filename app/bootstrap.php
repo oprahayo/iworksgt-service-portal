@@ -77,6 +77,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/gateway_verification.php';
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/customer_service_policy.php';
+require_once __DIR__ . '/service_delivery.php';
 require_once __DIR__ . '/live_chat.php';
 require_once __DIR__ . '/editorial.php';
 require_once __DIR__ . '/job_reviews.php';

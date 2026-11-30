@@ -185,78 +185,19 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
             </div>
           </div>
         </div>
-        <div class="col-12">
-          <label class="form-label">Intake forms</label>
-          <?php if ($intakeForms): ?>
-            <div class="border rounded p-2">
-              <div class="small text-muted mb-2">Attach one or more dynamic intake forms required for this service.</div>
-              <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                  <thead>
-                  <tr>
-                    <th>Attach</th>
-                    <th>Form</th>
-                    <th>Required</th>
-                    <th>Order</th>
-                  </tr>
-                  </thead>
-                  <tbody>
-                  <?php foreach ($intakeForms as $form): ?>
-                    <?php $attached = $attachedByFormId[(int) $form['id']] ?? null; ?>
-                    <tr>
-                      <td>
-                        <input
-                          class="form-check-input intake-attach-toggle"
-                          type="checkbox"
-                          name="intake_form_ids[]"
-                          value="<?= (int) $form['id'] ?>"
-                          id="intakeAttach<?= (int) $form['id'] ?>"
-                          <?= checked_if($attached !== null) ?>
-                          data-row-target="#intakeRow<?= (int) $form['id'] ?>"
-                        >
-                      </td>
-                      <td>
-                        <label class="form-check-label fw-semibold" for="intakeAttach<?= (int) $form['id'] ?>"><?= e((string) $form['title']) ?></label>
-                        <div class="small text-muted"><?= e((string) ($form['description'] ?? '')) ?></div>
-                      </td>
-                      <td>
-                        <input
-                          class="form-check-input intake-required-check"
-                          type="checkbox"
-                          name="intake_required[<?= (int) $form['id'] ?>]"
-                          value="1"
-                          <?= checked_if($attached ? (int) ($attached['is_required'] ?? 1) === 1 : true) ?>
-                        >
-                      </td>
-                      <td>
-                        <input
-                          class="form-control form-control-sm"
-                          style="max-width:92px;"
-                          type="number"
-                          name="intake_sort[<?= (int) $form['id'] ?>]"
-                          value="<?= e((string) ($attached['sort_order'] ?? 1)) ?>"
-                          min="1"
-                        >
-                      </td>
-                    </tr>
-                  <?php endforeach; ?>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          <?php else: ?>
-            <div class="alert alert-warning mb-0">
-              No intake forms yet.
-              <a href="<?= e(url('forms', ['action' => 'new'])) ?>" class="alert-link">Create an intake form first</a>.
-            </div>
-          <?php endif; ?>
-        </div>
+
       </div>
       <div class="d-flex gap-2 mt-3">
         <button class="btn btn-primary" type="submit">Save service</button>
         <a class="btn btn-outline-secondary" href="<?= e(url('services')) ?>">Cancel</a>
       </div>
     </form>
+    <?php if($editService&&!in_array($editService['slug'],['company-registration','trademark'],true)): require_once __DIR__.'/../app/launch_packages.php'; ?>
+    <hr><form method="post" action="<?= e(url('services')) ?>" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="save_service_market_price"><input type="hidden" name="service_id" value="<?= (int)$editService['id'] ?>">
+      <div class="col-md-7"><label class="form-label" for="serviceUsdPrice">International price (USD)</label><input class="form-control" name="usd_price" id="serviceUsdPrice" type="number" min="0.01" max="1000000" step="0.01" value="<?= e((string)(iworks_international_standard_rate($editService['slug'])??'')) ?>" placeholder="<?= $editService['slug']==='scuml-document-support'?'Suggested: 99.00':'Quote required' ?>"><small class="text-muted">Independent USD tariff; blank requires a quote. Existing invoices are unchanged.</small></div>
+      <div class="col-md-5"><button class="btn btn-primary">Save USD price</button></div>
+    </form><?php endif; ?>
   </div>
 </div>
 
@@ -296,7 +237,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
         <tr>
           <th>Service</th>
           <th>Category</th>
-          <th>Price</th>
+          <th>Domestic / base price</th><th>International (USD)</th>
           <th>Tax</th>
           <th>Commission</th>
           <th>Status</th>
@@ -334,6 +275,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
           <td data-label="Price"><?= ($service['slug']??'')==='company-registration'
                 ? 'From NGN ' . e(number_format(cac_money_setting('cac_business_base_ngn',26000),0)) . ' (select pathway)'
                 : e(money((float) $service['price'], $service['currency'] ?? default_currency())) ?></td>
+          <td data-label="International (USD)"><?php require_once __DIR__.'/../app/launch_packages.php'; $rate=iworks_international_standard_rate((string)$service['slug']); ?><?= $service['slug']==='company-registration'?'Guided pricing':($service['slug']==='trademark'?'Per class':($rate===null?'Quote required':e(money($rate,'USD')))) ?></td>
           <td data-label="Tax"><?= e(number_format((float) ($service['tax_percent'] ?? 0), 2)) ?>%</td>
           <td data-label="Commission"><?= e(number_format((float) $service['commission_percent'], 2)) ?>%</td>
           <td data-label="Status"><?= status_badge((int) $service['is_active'] === 1 ? 'active' : 'inactive') ?></td>
@@ -364,7 +306,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
         </tr>
       <?php endforeach; ?>
       <?php if (!$services): ?>
-        <tr class="table-empty-row"><td colspan="8" class="text-center text-muted py-4">No services yet.</td></tr>
+        <tr class="table-empty-row"><td colspan="9" class="text-center text-muted py-4">No services yet.</td></tr>
       <?php endif; ?>
       </tbody>
     </table>

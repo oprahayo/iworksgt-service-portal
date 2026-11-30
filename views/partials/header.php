@@ -71,7 +71,7 @@ if ($user && (string)($user['role'] ?? '') === 'student') {
     ];
     $sidebarItems[] = [
         'page' => 'jobs',
-        'label' => 'Jobs',
+        'label' => 'Service orders',
         'icon' => 'bi-briefcase',
         'url' => url('jobs'),
     ];
@@ -156,12 +156,6 @@ if ($user && (string)($user['role'] ?? '') === 'student') {
     if (has_role(['admin'])) {
         $sidebarItems[] = ['page'=>'academy','label'=>'Academy','icon'=>'bi-mortarboard','url'=>'/academy.php?action=admin'];
         $sidebarItems[] = [
-            'page' => 'forms',
-            'label' => 'Forms',
-            'icon' => 'bi-ui-checks-grid',
-            'url' => url('forms'),
-        ];
-        $sidebarItems[] = [
             'page' => 'users',
             'label' => 'Users',
             'icon' => 'bi-person-lines-fill',
@@ -239,7 +233,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <link rel="stylesheet" href="assets/css/app.css">
   <link rel="stylesheet" href="assets/css/reviews.css">
   <link rel="stylesheet" href="assets/css/emoji-rating.css?v=20261113-live1">
-  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261128-journey1">
+  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261130-service1">
   <link rel="stylesheet" href="assets/css/brand-color-pass.css?v=20261113-live1">
   <link rel="stylesheet" href="assets/css/site-launch-polish.css?v=20261113-launch2">
   <?php if ($currentPage === 'jobs'): ?><link rel="stylesheet" href="assets/css/customer-focused-checkout.css?v=20261113-catalog1"><?php endif; ?>
@@ -284,7 +278,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
           <img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>?v=20261113-logo1" alt="" class="sidebar-favicon-logo iw-sidebar-mini-icon" width="30" height="20" decoding="async">
         </span>
       </a>
-      <span class="iw-ops-sidebar-role"><?= e(ucfirst((string)($user['role'] ?? 'team'))) ?> workspace</span>
+      <span class="iw-ops-sidebar-role"><?= e((($user['role']??'')==='agent'?'Staff':ucfirst((string)($user['role'] ?? 'team')))) ?> workspace</span>
       <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" id="sidebarCloseBtn" aria-label="Close menu">
         <i class="bi bi-x-lg"></i>
       </button>

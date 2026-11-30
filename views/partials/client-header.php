@@ -21,7 +21,7 @@ $clientLogo = logo_path();
   <link rel="stylesheet" href="assets/css/app.css">
   <link rel="stylesheet" href="assets/css/client-portal.css?v=20261112d">
   <link rel="stylesheet" href="assets/css/emoji-rating.css?v=20261113-live1">
-  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261128-journey1">
+  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261130-service1">
   <link rel="stylesheet" href="assets/css/brand-color-pass.css?v=20261113-live1">
   <?php if ($clientRoute === 'jobs'): ?>
     <link rel="stylesheet" href="assets/css/customer-focused-checkout.css?v=20261113-catalog2">

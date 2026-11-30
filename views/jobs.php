@@ -46,7 +46,7 @@ $hasJobFilters = (string) ($jobFilters['status'] ?? '') !== ''
     || $jobPerPageCurrent !== 10;
 ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h4 mb-0"><?= $user['role'] === 'client' ? 'My Orders' : 'Jobs' ?></h1>
+  <h1 class="h4 mb-0"><?= $user['role'] === 'client' ? 'My Orders' : 'Service orders' ?></h1>
   <div class="d-flex align-items-center gap-2">
     <button class="btn btn-sm btn-outline-secondary mobile-filter-toggle" type="button" id="jobFilterToggle" aria-label="Open job filters">
       <i class="bi bi-list"></i>
@@ -57,6 +57,7 @@ $hasJobFilters = (string) ($jobFilters['status'] ?? '') !== ''
   </div>
 </div>
 
+<?php if(has_role(['admin','finance'])): ?><div class="d-flex flex-wrap gap-2 mb-3" aria-label="Order payment filters"><?php foreach(['paid'=>'Paid orders','unpaid'=>'Awaiting payment','partial'=>'Part paid','refunded'=>'Refunded','all'=>'All orders'] as $key=>$label): ?><a class="btn btn-sm <?= (string)($jobFilters['payment_status']??'paid')===$key?'btn-primary':'btn-outline-secondary' ?>" href="<?= e(url('jobs',['payment_status'=>$key])) ?>"><?= e($label) ?></a><?php endforeach; ?></div><?php endif; ?>
 <div class="card mb-3 mobile-filter-panel <?= $hasJobFilters ? 'open' : '' ?>" id="jobFilterPanel">
   <div class="card-body py-3">
     <form class="row g-2 align-items-end" method="get" action="index.php">
@@ -398,7 +399,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
             </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label">Assign agent (optional)</label>
+            <label class="form-label">Assign staff (optional)</label>
             <select class="form-select" name="agent_id">
               <option value="">Later / job pool</option>
               <?php foreach ($agentOptions as $agent): ?>
@@ -473,7 +474,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
 
 <?php if ($compactClientList): ?>
 <div class="d-flex align-items-center justify-content-between mb-2 mt-3">
-  <h2 class="h6 mb-0">Recent jobs</h2>
+  <h2 class="h6 mb-0">Service orders</h2>
   <a class="btn btn-sm btn-outline-primary" href="<?= e(url('jobs')) ?>">View all Jobs List<?= $jobsTableTotal > 0 ? ' (' . (int) $jobsTableTotal . ')' : '' ?></a>
 </div>
 <?php endif; ?>
@@ -526,7 +527,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
         <?php endif; ?>
         <th>Job</th>
         <th>Client</th>
-        <th>Agent</th>
+        <th>Assigned staff</th>
         <th>Status</th>
         <th>Payment</th>
         <th>Amount</th>
@@ -543,7 +544,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
           $canAdminDeleteJob = (($user['role'] ?? '') === 'admin');
           $jobAssigneeLabel = !empty($job['managed_by_admin_name'])
             ? ('Admin: ' . (string) $job['managed_by_admin_name'])
-            : ((string) ($job['agent_name'] ?: 'Job pool'));
+            : ((string) ($job['agent_name'] ?: 'Service pool'));
         ?>
         <tr class="<?= ($job['agent_id'] === null && empty($job['managed_by_admin_id'])) ? 'job-pool-row' : '' ?>">
           <?php if ($isAdminJobsPage): ?>
@@ -562,7 +563,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
             <div class="small text-muted"><?= e($job['service_name']) ?></div>
           </td>
           <td data-label="Client"><?= e($job['client_name']) ?></td>
-          <td data-label="Agent"><?= e($jobAssigneeLabel) ?></td>
+          <td data-label="Assigned staff"><?= e($jobAssigneeLabel) ?></td>
           <td data-label="Status"><?= status_badge($job['status']) ?></td>
           <td data-label="Payment"><?= status_badge($jobPaymentStatus) ?></td>
           <td data-label="Amount"><?= e(money((float) $job['amount'], $job['currency'] ?? default_currency())) ?></td>

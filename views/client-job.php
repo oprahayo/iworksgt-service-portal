@@ -8,17 +8,6 @@ $canUpload = can_user_upload_files_to_job($user, $job);
 $canManageFiles = can_user_manage_job_files($user, $job);
 $clientThreadLocked = in_array($state, ['delivered','closed','cancelled'], true);
 $clientCanRevise = can_client_request_job_revision($job);
-$visibleIntake = [];
-$legacyTrademarkIntake = [];
-foreach (is_array($intakeSubmissions ?? null) ? $intakeSubmissions : [] as $submission) {
-    $duplicate = !empty($wizardTrademark)
-        && strtolower(trim((string) ($submission['form_title'] ?? ''))) === 'trademark intake form';
-    if ($duplicate) { $legacyTrademarkIntake[] = $submission; }
-    else { $visibleIntake[] = $submission; }
-}
-$missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool =>
-    (int) ($s['is_required'] ?? 1) === 1 && !in_array((string) ($s['status'] ?? 'draft'), ['submitted','approved'], true)
-)) > 0;
 ?>
 <div class="iw-client-heading iw-client-heading-row">
   <div>
@@ -50,17 +39,12 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
     <i class="bi bi-check-circle"></i>
     <div><strong>Service delivered</strong><p>Review the completed work and let us know if a revision is needed.</p></div>
   </div>
-<?php elseif ($missingRequired): ?>
-  <div class="iw-client-next-step">
-    <i class="bi bi-file-earmark-text"></i>
-    <div><strong>Additional information needed</strong><p>Complete the requested form below so we can continue processing.</p></div>
-  </div>
 <?php endif; ?>
 
-<?php if (!empty($cacLinked)): require __DIR__.'/partials/cac-progress.php'; endif; ?>
+<?php if (!empty($cacLinked)): require __DIR__.'/partials/cac-progress.php'; else: require __DIR__.'/partials/service-progress.php'; endif; ?>
 <div class="iw-client-detail-grid">
   <div class="iw-client-detail-main">
-    <section class="iw-client-detail-panel">
+    <details class="iw-client-detail-panel iw-service-collapsible"><summary>Submitted service information</summary>
       <div class="iw-client-detail-panel-title"><h2>Service information</h2>
         <?php if (!empty($wizardTrademark)): ?>
           <a href="<?= e(url('trademark',['id'=>(int) $wizardTrademark['id'],'step'=>'payment'])) ?>">View trademark application <i class="bi bi-arrow-up-right"></i></a>
@@ -70,43 +54,16 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
       <?php if (!empty($cacLinked)): ?>
         <a class="iw-client-button iw-client-button-soft mt-3" href="<?= e(url('cac_filing',['id'=>(int)$cacLinked['id']])) ?>"><i class="bi bi-file-earmark-check"></i> View CAC registration submission</a>
       <?php endif; ?>
-    </section>
-
-    <?php if (!empty($visibleIntake) && !$isClosed): ?>
-    <section class="iw-client-detail-panel">
-      <div class="iw-client-detail-panel-title"><h2>Requested information</h2><span class="iw-client-small-muted"><?= count($visibleIntake) ?> form(s)</span></div>
-      <div class="iw-client-form-list">
-        <?php foreach ($visibleIntake as $form): ?>
-          <div class="iw-client-form-row">
-            <div><strong><?= e((string) ($form['form_title'] ?? 'Information form')) ?></strong>
-              <small><?= e(ucfirst((string) ($form['status'] ?? 'draft'))) ?><?= !empty($form['update_request_note']) ? ' · Update requested' : '' ?></small>
-              <?php if (!empty($form['update_request_note'])): ?><p><?= e((string) $form['update_request_note']) ?></p><?php endif; ?>
-            </div>
-            <a class="iw-client-button iw-client-button-soft" href="<?= e(url('intake_submission',['id'=>(int) $form['id']])) ?>"><?= intake_client_can_edit($form)?'Complete form':'View form' ?></a>
-          </div>
-        <?php endforeach; ?>
-      </div>
-    </section>
-    <?php endif; ?>
-
-    <?php if ($legacyTrademarkIntake): ?>
-      <details class="iw-client-detail-panel iw-client-legacy-intake">
-        <summary>Older trademark intake record <i class="bi bi-chevron-down"></i></summary>
-        <p>Your original trademark wizard already captured the information needed to create this request. An older, separate intake form is also attached to this order. It has been retained for staff review, not deleted.</p>
-        <?php foreach ($legacyTrademarkIntake as $form): ?>
-          <a href="<?= e(url('intake_submission',['id'=>(int) $form['id']])) ?>">View legacy form · <?= e((string) ($form['status'] ?? 'draft')) ?></a>
-        <?php endforeach; ?>
-      </details>
-    <?php endif; ?>
+    </details>
 
     <section class="iw-client-detail-panel">
       <div class="iw-client-detail-panel-title"><h2>Messages</h2><span class="iw-client-small-muted">Updates about this service</span></div>
       <?php if (!$comments): ?><p class="iw-client-small-muted">No messages yet. You can ask a question below.</p><?php endif; ?>
       <div class="iw-client-comment-feed">
-        <?php foreach ($comments as $comment): ?>
-          <article class="iw-client-comment">
+        <?php foreach (array_reverse($comments) as $comment): $display=iw_service_comment_display($comment); ?>
+          <article class="iw-client-comment iw-service-event" data-tone="<?= e($display['tone']) ?>">
             <div><strong><?= e((string) ($comment['full_name'] ?? 'iWorks team')) ?></strong><small><?= e((string) ($comment['created_at'] ?? '')) ?></small></div>
-            <p><?= nl2br(e((string) ($comment['comment'] ?? ''))) ?></p>
+            <p><?= nl2br(e($display['body'])) ?></p>
           </article>
         <?php endforeach; ?>
       </div>
@@ -197,16 +154,6 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
   </div>
 
   <aside class="iw-client-detail-aside">
-    <?php if (empty($cacLinked)): ?><section class="iw-client-detail-panel">
-      <h2>Service progress</h2>
-      <ol class="iw-client-timeline">
-        <?php if (!$logs): ?><li><span>Order created</span><small><?= e((string) ($job['created_at'] ?? '')) ?></small></li><?php endif; ?>
-        <?php foreach ($logs as $log): ?>
-          <li><strong><?= e(ucwords(str_replace('_',' ',(string) ($log['new_status'] ?? 'pending')))) ?></strong>
-            <small><?= e((string) ($log['created_at'] ?? '')) ?></small></li>
-        <?php endforeach; ?>
-      </ol>
-    </section><?php endif; ?>
     <section class="iw-client-detail-panel iw-client-support-panel">
       <i class="bi bi-headset"></i>
       <h2>Need assistance?</h2>
