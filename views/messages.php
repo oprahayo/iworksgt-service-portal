@@ -12,9 +12,9 @@
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="form_action" value="start_chat">
       <div class="col-md-8">
-        <label class="form-label mb-1">Start chat with agent</label>
+        <label class="form-label mb-1">Start chat with staff</label>
         <select class="form-select" name="agent_id" required>
-          <option value="">Select agent</option>
+          <option value="">Select staff member</option>
           <?php foreach ($adminAgentOptions as $agent): ?>
             <option value="<?= (int) $agent['id'] ?>"><?= e($agent['full_name']) ?> (<?= e($agent['email']) ?>)</option>
           <?php endforeach; ?>

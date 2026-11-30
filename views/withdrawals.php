@@ -42,7 +42,7 @@
     <table class="table table-mobile-rows table-hover align-middle mb-0">
       <thead>
       <tr>
-        <th>Agent</th>
+        <th>Staff</th>
         <th>Amount</th>
         <th>Status</th>
         <th>Requested</th>

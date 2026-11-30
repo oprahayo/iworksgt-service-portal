@@ -4,7 +4,7 @@
 
 <div class="card">
   <div class="card-body">
-    <p class="text-muted">Download CSV files for operations, finance, and agent account records.</p>
+    <p class="text-muted">Download CSV files for operations, finance, and staff account records.</p>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-outline-primary" href="export.php?type=agents" target="_blank">Export agents</a>
       <a class="btn btn-outline-primary" href="export.php?type=jobs" target="_blank">Export jobs</a>

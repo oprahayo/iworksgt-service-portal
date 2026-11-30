@@ -2,7 +2,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h4 mb-0">Staff</h1>
   <?php if (has_role(['admin'])): ?>
-    <a class="btn btn-primary" href="<?= e(url('agents', ['action' => 'new'])) ?>">Add agent</a>
+    <a class="btn btn-primary" href="<?= e(url('agents', ['action' => 'new'])) ?>">Add staff</a>
   <?php endif; ?>
 </div>
 

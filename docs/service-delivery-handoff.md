@@ -1,4 +1,10 @@
 # Service delivery refactor
+
+## Cumulative deployment continuation
+
+The branch now also includes the later delivery, service editor, media, insights, tracking and Business Launch work through d0a99e4. Both CI runs for that commit passed. Do not point the original narrow manifest at this newer tree: it omits dependencies. The service installer now pins all current source dependencies and recognises published file versions since 8004081, including mixed installations. Unknown live edits require an exact-context forward merge or a verified already-applied reverse dry run; overlapping edits stop before live writes. Target hashes prevent using this manifest against a different source tree. Backup and rollback remain mandatory. No customer records, credentials, fee settings or schemas are mutated.
+
+The shell fixture verifies the manifest, preserved custom edits, repeat installation, conflict rejection and rollback. Check exact-commit CI before issuing the new pinned command. The cPanel paste contained `]SHA=...`; that failed assignment left the old failing SHA in place. Use a literal pinned script URL and SHA argument to avoid reliance on an existing shell variable. Actual host deployment remains unverified.
 Operator requests Staff terminology, paid operational queue, no post-payment intake, structured updates for all services, simpler order view, independent domestic and USD tariffs in each service. Retain internal agent role IDs and existing commission records; a payroll model has not been specified. Historical submissions remain available to authorised administrators; no deletion. Standard checkout validates simple attached required fields before payment; complex schemas (files, repeating groups, conditions or custom validation) require review before payment until dedicated wizards exist. Existing CAC and trademark wizards remain.
 
 ## 30 November 2026 continuation

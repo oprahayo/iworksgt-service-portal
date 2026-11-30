@@ -149,6 +149,7 @@ jobs:
           php tests/business_launch_test.php
           php tests/service_workspace_render_test.php
           bash -n scripts/deploy_service_delivery.sh
+          bash tests/service_release_fixture_test.sh
           bash -n scripts/deploy_delivery_reviews.sh
           bash -n scripts/deploy_workflow_tracking_payments.sh
           bash -n scripts/deploy_service_admin_ui.sh
