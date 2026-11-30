@@ -240,7 +240,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
         <?php if($canEditServices): ?><a class="btn btn-sm btn-outline-primary" href="<?= e($editUrl) ?>"><i class="bi bi-pencil"></i> Edit</a><?php endif; ?>
         <?php if(($active&&$public&&$slug!=='')||($canEditServices&&$slug!=='company-registration')): ?>
           <details class="iw-svc-more"><summary aria-label="More actions for <?= e($service['name']) ?>"><i class="bi bi-three-dots"></i></summary><div class="iw-svc-more-body">
-            <?php if($active&&$public&&$slug!==''): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e(public_url('service',['slug'=>$slug])) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> View public page</a><?php endif; ?>
+            <?php if($active&&$public&&$slug!==''): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e(public_url('service', ['slug'=>(string)$service['slug']])) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> View public page</a><?php endif; ?>
             <?php if($canEditServices&&$slug!=='company-registration'): ?>
             <form method="post" action="<?= e(url('services')) ?>" onsubmit="return confirm('Delete this service? Existing orders are protected.');">
               <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="delete_service"><input type="hidden" name="service_id" value="<?= (int)$service['id'] ?>">
