@@ -85,6 +85,9 @@ for page in blog services media cac_filing job notifications intake_submission; 
 done
 status="$(curl -sS -L --max-time 35 -o "$WORK/home.html" -w '%{http_code}' 'https://iworksgt.com/')"
 [[ "$status" == 200 ]] || { echo "BLOCK public website HTTP $status"; exit 3; }
+grep -Fq 'iw-tracking-form-css' "$WORK/home.html" || { echo 'BLOCK homepage did not load new tracking styles'; exit 3; }
+status="$(curl -sS -L --max-time 35 -o "$WORK/track.html" -w '%{http_code}' 'https://iworksgt.com/track')"
+[[ "$status" == 200 ]] && grep -Fq 'iw-track-order-form' "$WORK/track.html" || { echo 'BLOCK tracking page did not render updated form'; exit 3; }
 STARTED=0
 echo "PASS Tracking and Insights workspace installed. Private backup: $BACKUP"
 echo 'Historical records preserved; existing invoices unchanged.'

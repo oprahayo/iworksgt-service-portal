@@ -157,7 +157,6 @@ $isLaunchHome = $currentPublicSlug === 'home';
   <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/public-layout-fixes.css')) ?>?v=20261114-refine1">
   <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/auth-compact.css')) ?>?v=20261112c">
   <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/public-inner-clean.css')) ?>">
-  <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/tracking-form.css')) ?>?v=20261130a">
   <?php if (in_array($seoPageType, ['privacy','terms','cookies','register-company-nigeria-from-abroad','us-llc-formation-from-nigeria'], true)):
     $iwLegalStyle = __DIR__ . '/../../assets/css/public-legal-international.css';
     if (is_file($iwLegalStyle) && is_readable($iwLegalStyle)): ?>
@@ -263,6 +262,12 @@ $isLaunchHome = $currentPublicSlug === 'home';
     <?php else: ?>
       <link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/solutions.css')) ?>?v=20261115-gansell-brand3">
     <?php endif;
+  endif; ?>
+  <?php if(in_array($currentPublicSlug,['home','track'],true)):
+    $iwTrackCss=__DIR__.'/../../assets/css/tracking-form.css';
+    if(is_file($iwTrackCss)&&is_readable($iwTrackCss)): ?>
+    <style id="iw-tracking-form-css"><?= (string)file_get_contents($iwTrackCss) ?></style>
+    <?php else: ?><link rel="stylesheet" href="<?= e(public_absolute_url('assets/css/tracking-form.css')) ?>?v=20261130a"><?php endif;
   endif; ?>
   <style>
     :root {
