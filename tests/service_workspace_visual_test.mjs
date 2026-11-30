@@ -10,7 +10,8 @@ try {
     for(const view of ['dashboard','job','job-delivered','media','insights','insight-editor','author-editor','tracking','business-launch','services','service-edit','registration-edit','trademark-edit','trademark']) {
       await page.setViewportSize({width,height:900});
       await page.goto('file://'+resolve('test-results/services/'+view+'.html'));
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,view+' must fit at '+width);
+      const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:String(e.className),right:e.getBoundingClientRect().right}))}));
+      assert.equal(overflow.scroll>overflow.width+1,false,view+' must fit at '+width+' '+JSON.stringify(overflow));
       if(view==='business-launch'){
         await page.locator('[data-launch-choose=starter]').click();
         await page.locator('[name=launch_residence]').selectOption('abroad');
@@ -25,6 +26,11 @@ try {
         await page.locator('[name=launch_activity]').fill('Consulting');await page.locator('[data-launch-next]').click();
         assert.equal(await page.locator('[data-launch-step="2"]').isVisible(),true);assert.match(await page.locator('[data-launch-confirm-total]').innerText(),/Custom quotation/);await page.locator('[data-launch-back]').click();
         assert.equal(await page.locator('[data-launch-step="1"]').isVisible(),true);
+        await page.locator('[name=launch_ownership]').selectOption('nigerian');
+        await page.locator('[name=launch_plan]').selectOption('global');
+        await page.locator('[name=launch_residence]').selectOption('abroad');
+        assert.match(await page.locator('[data-launch-total]').innerText(),/899/);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       }
       if(view==='tracking'){
         assert.equal(await page.locator('[data-iw-legacy-contact]').isVisible(),false);
