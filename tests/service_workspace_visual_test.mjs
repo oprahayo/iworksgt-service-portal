@@ -91,6 +91,10 @@ try {
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       }
       if(view==='job') {
+        const docs=page.locator('.iw-job-documents');
+        assert.equal(await docs.locator('.iw-job-document').count(),1);
+        assert.equal(await docs.evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'Long file name must wrap');
+        assert.equal(await docs.locator('[data-file-preview]').isVisible(),true);
         const assignment=page.locator('details').filter({has:page.locator('summary',{hasText:'Assign staff'})});
         assert.equal(await assignment.locator('form select[name="agent_id"]').count(),1,'Assignment form remains inside its disclosure');
         await page.locator('summary').filter({hasText:'Update customer'}).click();

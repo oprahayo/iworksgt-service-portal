@@ -258,36 +258,29 @@ $canSendReview=iw_job_review_reminder_allowed(count($reviewInvites),$inviteDates
         <?php elseif ($isClientOwner && $jobStatus === 'closed'): ?>
           <div class="alert alert-secondary">This job is closed. Client file uploads are no longer available.</div>
         <?php endif; ?>
-        <div class="table-responsive">
-          <table class="table table-mobile-cards table-sm align-middle mb-0">
-            <thead><tr><th>File</th><th>Uploaded by</th><th>Date</th><th></th></tr></thead>
-            <tbody>
-            <?php foreach ($files as $file): ?>
-              <tr>
-                <td data-label="File"><?= e($file['file_name']) ?></td>
-                <td data-label="Uploaded by"><?= e($file['full_name']) ?></td>
-                <td data-label="Date"><?= e($file['created_at']) ?></td>
-                <td data-label="Action" class="text-end cell-actions">
-                  <div class="d-inline-flex gap-1 align-items-center flex-wrap justify-content-end">
-                    <a class="btn btn-sm btn-outline-secondary" href="preview.php?id=<?= (int) $file['id'] ?>" data-file-preview data-file-name="<?= e($file['file_name']) ?>">Preview</a>
-                    <?php if ($canManageJobFiles): ?>
-                      <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>" class="d-inline" onsubmit="return confirm('Remove this file?');">
-                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                        <input type="hidden" name="form_action" value="delete_job_file">
-                        <input type="hidden" name="file_id" value="<?= (int) $file['id'] ?>">
-                        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                      </form>
-                    <?php endif; ?>
-                  </div>
-                </td>
-              </tr>
-            <?php endforeach; ?>
-            <?php if (!$files): ?>
-              <tr class="table-empty-row"><td colspan="4" class="text-muted text-center py-3">No uploaded files yet.</td></tr>
-            <?php endif; ?>
-            </tbody>
-          </table>
-        </div>
+        <ul class="iw-job-documents" aria-label="Uploaded documents">
+          <?php foreach ($files as $file): ?>
+            <li class="iw-job-document">
+              <div class="iw-job-document-identity">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <div class="iw-job-document-copy"><strong><?= e($file['file_name']) ?></strong><small><?= e($file['full_name']) ?> · <?= e($file['created_at']) ?></small></div>
+              </div>
+              <div class="iw-job-document-actions">
+                <a class="btn btn-sm btn-outline-secondary" href="preview.php?id=<?= (int) $file['id'] ?>" data-file-preview data-file-name="<?= e($file['file_name']) ?>"><i class="bi bi-eye" aria-hidden="true"></i> Preview</a>
+                <?php if ($canManageJobFiles): ?>
+                  <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>" onsubmit="return confirm('Remove this file?');">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="form_action" value="delete_job_file">
+                    <input type="hidden" name="file_id" value="<?= (int) $file['id'] ?>">
+                    <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete file"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                  </form>
+                <?php endif; ?>
+              </div>
+            </li>
+          <?php endforeach; ?>
+          <?php if (!$files): ?><li class="iw-job-document-empty text-muted">No uploaded files yet.</li><?php endif; ?>
+        </ul>
+
       </div>
     </div>
   </div>

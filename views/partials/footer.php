@@ -73,15 +73,19 @@ $socialIcons = [
 <?php endif; ?>
 <?php endif; ?>
 
-<div class="modal fade file-preview-modal" id="globalFilePreviewModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
+<div class="modal fade file-preview-modal" id="globalFilePreviewModal" tabindex="-1" aria-hidden="true" aria-labelledby="iwFilePreviewTitle">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-lg-down">
     <div class="modal-content">
       <div class="modal-header">
-        <div class="d-flex flex-column">
-          <h5 class="modal-title mb-0">File preview</h5>
+        <div class="iw-preview-heading d-flex flex-column">
+          <h5 class="modal-title mb-0" id="iwFilePreviewTitle">File preview</h5>
           <small class="text-muted" id="filePreviewMetaLabel">Preparing preview...</small>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close preview"></button>
+        <div class="iw-preview-actions">
+          <a class="btn btn-sm btn-outline-secondary d-none" id="filePreviewOpenBtn" href="#" data-no-preview target="_blank" rel="noopener noreferrer" aria-label="Open original file" title="Open original"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          <a class="btn btn-sm btn-outline-primary" id="filePreviewDownloadBtn" href="#" download aria-label="Download file" title="Download"><i class="bi bi-download" aria-hidden="true"></i><span>Download</span></a>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close preview"></button>
+        </div>
       </div>
       <div class="modal-body">
         <div class="file-preview-loader" id="filePreviewLoader">
@@ -95,7 +99,7 @@ $socialIcons = [
 
         <div class="file-preview-stage d-none" id="filePreviewStage">
           <img class="file-preview-image d-none" id="filePreviewImage" alt="File preview image">
-          <iframe class="file-preview-pdf d-none" id="filePreviewPdf" title="PDF preview" loading="lazy"></iframe>
+          <iframe class="file-preview-pdf d-none" id="filePreviewPdf" title="PDF preview"></iframe>
           <video class="file-preview-video d-none" id="filePreviewVideo" controls preload="metadata" playsinline></video>
           <audio class="file-preview-audio d-none" id="filePreviewAudio" controls preload="metadata"></audio>
           <iframe class="file-preview-frame d-none" id="filePreviewFrame" title="File preview" loading="lazy"></iframe>
@@ -107,10 +111,7 @@ $socialIcons = [
           </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <a class="btn btn-outline-primary" id="filePreviewDownloadBtn" href="#" download>Download</a>
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-      </div>
+ 
     </div>
   </div>
 </div>
@@ -161,6 +162,8 @@ $socialIcons = [
   var nameEl = document.getElementById('filePreviewName');
   var infoEl = document.getElementById('filePreviewInfo');
   var downloadBtn = document.getElementById('filePreviewDownloadBtn');
+  var openOriginalBtn = document.getElementById('filePreviewOpenBtn');
+  var previewTrigger = null;
   var activeToken = 0;
   var metaAbort = null;
   var previewLoadTimer = null;
@@ -294,6 +297,8 @@ $socialIcons = [
       previewLoadTimer = null;
     }
     stage.classList.add('d-none');
+    openOriginalBtn.classList.add('d-none');
+    openOriginalBtn.removeAttribute('href');
     loader.classList.remove('d-none');
     imageEl.classList.add('d-none');
     imageEl.removeAttribute('src');
@@ -396,7 +401,10 @@ $socialIcons = [
 
     var pdfUrl = target.previewUrl;
     pdfUrl += (pdfUrl.indexOf('#') === -1 ? '#' : '&') + 'toolbar=1&navpanes=0&scrollbar=1&view=FitH';
+    // Give native mobile PDF viewers a visible, full-height iframe. The
+    // original-file action remains available if a browser cannot embed PDFs.
     pdfEl.src = pdfUrl;
+    revealPdfStage();
   }
 
   function loadVideo(target, token, fileName, mime, sizeText) {
@@ -503,6 +511,12 @@ $socialIcons = [
     var large = Number(meta && meta.size ? meta.size : 0) > (8 * 1024 * 1024);
 
     metaLabel.textContent = fileName + ' • ' + sizeText;
+    metaLabel.title = fileName;
+    if (kind === 'pdf' || (kind === 'image' && mime !== 'image/svg+xml' && !/\.svg$/i.test(fileName))) {
+      // Only link directly to the same-origin authorised original, never a third-party viewer.
+      openOriginalBtn.href = target.previewUrl;
+      openOriginalBtn.classList.remove('d-none');
+    }
     loaderSub.textContent = large ? ('Large file • ' + sizeText) : sizeText;
 
     if (kind === 'image') {
@@ -591,6 +605,8 @@ $socialIcons = [
   modalEl.addEventListener('hidden.bs.modal', function () {
     activeToken += 1;
     resetStage();
+    if (previewTrigger && previewTrigger.isConnected) previewTrigger.focus({preventScroll:true});
+    previewTrigger = null;
   });
 
   document.addEventListener('click', function (event) {
@@ -607,6 +623,7 @@ $socialIcons = [
     if (!target) return;
 
     event.preventDefault();
+    previewTrigger = anchor;
     openPreview(target);
   }, true);
 })();
@@ -641,30 +658,51 @@ $socialIcons = [
     });
   }
 
-  function closeSidebar() {
+  var sidebar = document.getElementById('portalSidebar');
+  var portalMain = document.querySelector('.portal-main');
+  var mobileSidebar = window.matchMedia('(max-width: 991.98px)');
+  function syncSidebar() {
+    if (!sidebar) return;
+    var opened = mobileSidebar.matches && body.classList.contains('sidebar-open');
+    sidebar.inert = mobileSidebar.matches && !opened;
+    if (portalMain) portalMain.inert = opened;
+    if (openBtn) openBtn.setAttribute('aria-expanded', String(opened));
+    if (opened) { sidebar.setAttribute('role','dialog'); sidebar.setAttribute('aria-modal','true'); }
+    else { sidebar.removeAttribute('role'); sidebar.removeAttribute('aria-modal'); }
+  }
+  function closeSidebar(restoreFocus) {
     body.classList.remove('sidebar-open');
+    if (sidebar) sidebar.classList.remove('open');
+    if (overlay) overlay.classList.remove('open');
+    syncSidebar();
+    if (restoreFocus && openBtn && mobileSidebar.matches) openBtn.focus({preventScroll:true});
   }
-
-  if (openBtn) {
-    openBtn.addEventListener('click', function () {
-      body.classList.add('sidebar-open');
-    });
-  }
-
-  if (closeBtn) {
-    closeBtn.addEventListener('click', closeSidebar);
-  }
-
-  if (overlay) {
-    overlay.addEventListener('click', closeSidebar);
-  }
-
-  document.querySelectorAll('.sidebar-link').forEach(function (el) {
-    el.addEventListener('click', function () {
-      if (window.innerWidth < 992) {
-        closeSidebar();
-      }
-    });
+  if (openBtn) openBtn.addEventListener('click', function () {
+    body.classList.add('sidebar-open');
+    syncSidebar();
+    if (closeBtn) closeBtn.focus({preventScroll:true});
+  });
+  if (closeBtn) closeBtn.addEventListener('click', function () { closeSidebar(true); });
+  if (overlay) overlay.addEventListener('click', function () { closeSidebar(true); });
+  if (sidebar) sidebar.querySelectorAll('a[href]').forEach(function (el) {
+    el.addEventListener('click', function () { if (mobileSidebar.matches) closeSidebar(false); });
+  });
+  mobileSidebar.addEventListener('change', function () { closeSidebar(false); });
+  syncSidebar();
+  document.addEventListener('click', function(event){
+    document.querySelectorAll('[data-iw-account-menu][open]').forEach(function(menu){if(!menu.contains(event.target))menu.open=false;});
+  });
+  document.addEventListener('keydown', function(event){
+    if(event.key==='Escape'){
+      if(body.classList.contains('sidebar-open')){closeSidebar(true);return;}
+      document.querySelectorAll('[data-iw-account-menu][open]').forEach(function(menu){menu.open=false;menu.querySelector('summary').focus();});
+    }
+    if(event.key==='Tab'&&sidebar&&body.classList.contains('sidebar-open')){
+      var links=[...sidebar.querySelectorAll('a[href],button:not([disabled])')].filter(el=>el.getClientRects().length);
+      if(!links.length)return;
+      if(event.shiftKey&&document.activeElement===links[0]){event.preventDefault();links[links.length-1].focus();}
+      else if(!event.shiftKey&&document.activeElement===links[links.length-1]){event.preventDefault();links[0].focus();}
+    }
   });
 
   var unreadBadge = document.getElementById('topbarUnreadBadge');

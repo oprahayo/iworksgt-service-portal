@@ -19,7 +19,7 @@ $job=['id'=>7,'job_code'=>'JOB-DEMO-007','title'=>'SCUML registration','service_
     'created_at'=>'2026-11-30 09:00:00','updated_at'=>'2026-11-30 10:00:00'];
 $comments=[['id'=>1,'comment_type'=>'system','comment'=>'[Service update: review] Application under review',
     'full_name'=>'Demo Staff','role'=>'agent','created_at'=>'2026-11-30 10:00:00']];
-$files=[['id'=>4,'file_name'=>'Reviewed-documents.pdf','user_id'=>2,'uploader_role'=>'agent','full_name'=>'Demo Staff','created_at'=>'2026-11-30 10:00:00']];
+$files=[['id'=>4,'file_name'=>'Reviewed-documents-with-a-very-long-original-filename-which-must-wrap-on-mobile-without-horizontal-scrolling.pdf','user_id'=>2,'uploader_role'=>'agent','full_name'=>'Demo Staff','created_at'=>'2026-11-30 10:00:00']];
 $agentOptions=[['id'=>2,'full_name'=>'Demo Staff']];
 $logs=[];$invoice=null;$cacLinked=null;$intakeSubmissions=[];$clientOrderReview=null;
 $stats=['clients'=>12,'agents'=>2,'jobs_open'=>4];$dashboardOrders=[$job];$transactionOverview=['activity'=>[['day'=>'2026-11-30','total'=>2]]];$agentSummary=null;$blockingAnnouncement=null;
@@ -57,6 +57,7 @@ function workspace_assert(bool $condition,string $message):void{if(!$condition)t
 workspace_assert(str_contains($html['media'],'id="iwMediaDetails"')&&str_contains($html['media'],'name="media_files[]"')&&str_contains($html['media'],'value="delete_media"'),'Media library retains authorized upload and detail actions.');
 workspace_assert(!str_contains($html['insights'],'name="body_html"')&&str_contains($html['insight-editor'],'name="body_html"')&&str_contains($html['author-editor'],'data-media-open'),'List and editor are separate and author has a media picker.');
 workspace_assert(str_contains($html['job-delivered'],'Mark completed and close')&&str_contains($html['job-delivered'],'Send review request')&&str_contains($html['job-delivered'],'Work completed'),'Already delivered paid jobs expose completion and feedback actions.');
+workspace_assert(str_contains($html['job'],'class="iw-job-documents"')&&str_contains($html['job'],'data-file-preview'),'Job files render as a responsive list with the existing preview links.');
 workspace_assert(role_label('agent')==='Staff','Stored role must be presented as Staff.');
 workspace_assert(str_contains($html['dashboard'],'Recent paid orders')&&!str_contains($html['dashboard'],'Manage iWorks'),'Dashboard must prioritise service work.');
 workspace_assert(str_contains($html['services'],'id="iwServiceSearch"')&&str_contains($html['services'],'data-iw-service'),'Catalogue has searchable compact service rows.');
@@ -72,7 +73,7 @@ if(($argv[1]??'')==='--visual'){
     $out=__DIR__.'/../test-results/services';if(!is_dir($out))mkdir($out,0700,true);
     foreach($html as $name=>$body){
         $head='<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="bootstrap.css">';
-        foreach(['app','admin-workspace-refresh','job-workspace','cac-registration','client-portal','client-checkout','dashboard-transactions','service-admin','media-admin','insights-admin','public-inner-clean','tracking-form'] as $sheet){
+        foreach(['app','admin-workspace-refresh','job-workspace','cac-registration','client-portal','client-checkout','dashboard-transactions','service-admin','media-admin','insights-admin','public-inner-clean','tracking-form','portal-mobile-workspace'] as $sheet){
             $css=__DIR__.'/../assets/css/'.$sheet.'.css';if(is_file($css))$head.='<style>'.file_get_contents($css).'</style>';
         }
         file_put_contents($out.'/'.$name.'.html','<!doctype html><html><head>'.$head.'</head><body class="page-'.$name.'"><main style="max-width:1120px;margin:24px auto;padding:0 16px">'.$body.'</main></body></html>');

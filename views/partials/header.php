@@ -247,7 +247,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <?php if (in_array($currentPage,['website_inbox','live_inbox','messages','support','frontend'],true)): ?><link rel="stylesheet" href="assets/css/communications-workspace.css?v=20261127-1"><?php endif; ?>
   <?php if ($user && (string)($user['role'] ?? '') !== 'client'): ?><link rel="stylesheet" href="assets/css/admin-workspace-refresh.css?v=20261113a"><?php endif; ?>
   <?php if ($user && $currentPage === 'job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261113b"><?php endif; ?>
-  <?php if (!$user && in_array($currentPage, ['login', 'register', 'forgot_password'], true)): ?>
+  <?php if (!$user && in_array($currentPage, ['login', 'register', 'forgot_password', 'otp'], true)): ?>
     <link rel="stylesheet" href="/assets/css/auth-clean.css?v=20261128-auth2">
     <link rel="stylesheet" href="/assets/css/auth-compact.css?v=20261128-auth2">
   <?php endif; ?>
@@ -265,12 +265,13 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <?php if ($iwGuestAccountPage): ?>
   <style id="iwGuestAccountLayout"><?php readfile(__DIR__.'/../../assets/css/auth-standalone.css'); ?></style>
   <?php endif; ?>
+  <?php if ($user): ?><style id="iwPortalMobileLayout"><?php if(is_readable(__DIR__.'/../../assets/css/portal-mobile-workspace.css')) readfile(__DIR__.'/../../assets/css/portal-mobile-workspace.css'); ?></style><?php endif; ?>
 </head>
 <body class="<?= e($bodyClass) ?>">
 <?php require __DIR__ . '/portal-transition-overlay.php'; ?>
 <?php if ($user): ?>
 <div class="portal-layout">
-  <aside class="portal-sidebar" id="portalSidebar">
+  <aside class="portal-sidebar" id="portalSidebar" aria-label="Portal navigation">
     <div class="sidebar-head">
       <a class="sidebar-brand fw-bold" href="<?= e(url('dashboard')) ?>" aria-label="<?= e(brand_name()) ?> dashboard">
         <span class="sidebar-brand-full iw-brand-sidebar-lockup">
@@ -334,8 +335,8 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
   <div class="portal-main">
     <?php if (($user['role']??'')==='student'): require __DIR__.'/academy-student-topbar.php'; else: ?>
     <header class="portal-topbar">
-      <div class="d-flex align-items-center gap-2">
-        <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" id="sidebarOpenBtn" aria-label="Open menu">
+      <div class="iw-portal-topbar-leading d-flex align-items-center gap-2">
+        <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" id="sidebarOpenBtn" aria-label="Open menu" aria-controls="portalSidebar" aria-expanded="false">
           <i class="bi bi-list"></i>
         </button>
         <button class="btn btn-sm btn-outline-secondary d-none d-lg-inline-flex" type="button" id="sidebarCollapseBtn" aria-label="Toggle sidebar">
@@ -344,11 +345,11 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
         <div class="topbar-title"><?= e($pageHeading) ?></div>
       </div>
 
-      <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+      <div class="iw-portal-topbar-actions">
         <?php if (($user['role']??'') !== 'student'): ?>
-        <a class="btn btn-sm btn-outline-secondary iw-ops-preview-link" href="<?= e(public_url($publicPreviewPage)) ?>" title="Open corresponding public website page in this tab"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="d-none d-md-inline">View website</span></a>
+        <a class="btn btn-sm btn-outline-secondary iw-ops-preview-link" href="<?= e(public_url($publicPreviewPage)) ?>" title="Open corresponding public website page in this tab" aria-label="View website"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="d-none d-md-inline">View website</span></a>
         <?php endif; ?>
-        <a class="btn btn-sm btn-outline-secondary position-relative" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" title="Notifications">
+        <a class="btn btn-sm btn-outline-secondary position-relative" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" title="Notifications" aria-label="Notifications">
           <i class="bi bi-bell"></i>
           <span
             id="topbarUnreadBadge"
@@ -359,8 +360,7 @@ $publicPreviewPage = $publicPreviewRoutes[$currentPage] ?? 'home';
             <?= (int) $unreadCount ?>
           </span>
         </a>
-        <a class="btn btn-sm btn-outline-secondary" href="<?= e(($user['role']??'')==='student'?'/academy.php?action=profile':url('profile')) ?>"><?= e($user['full_name']) ?></a>
-        <a class="btn btn-sm btn-primary" href="logout.php">Logout</a>
+        <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
     <?php endif; ?>
