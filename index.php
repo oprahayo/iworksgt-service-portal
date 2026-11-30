@@ -818,6 +818,7 @@ try {
                 require_csrf();
 
                 $redirectTo = safe_internal_return_url((string) ($_POST['return_to'] ?? ''), url('media'));
+                $mediaAjax=(string)($_POST['media_ajax']??'')==='1' && (string)($_POST['form_action']??'')==='upload_media';
 
                 try {
                     $action = (string) ($_POST['form_action'] ?? '');
@@ -832,10 +833,17 @@ try {
                         if (!$files) {
                             throw new RuntimeException('Select a media file.');
                         }
-                        $uploaded = 0;
+                        $uploaded = 0;$uploadedAssets=[];
+                        if($mediaAjax&&count($files)!==1)throw new RuntimeException('Upload one image per request.');
                         foreach ($files as $file) {
-                            store_media_asset((int) current_user()['id'], $file);
+                            $assetId=store_media_asset((int) current_user()['id'], $file);
+                            if($mediaAjax)$uploadedAssets[]=get_media_asset($assetId);
                             $uploaded++;
+                        }
+                        if($mediaAjax){
+                            require_once __DIR__.'/views/partials/admin-media-picker.php';
+                            header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
+                            echo json_encode(['ok'=>true,'assets'=>admin_media_picker_assets(array_filter($uploadedAssets))],JSON_INVALID_UTF8_SUBSTITUTE);exit;
                         }
                         flash('success', $uploaded > 1 ? 'Media files uploaded.' : 'Media uploaded.');
                     }
@@ -856,6 +864,7 @@ try {
                         flash('success', 'Media name updated.');
                     }
                 } catch (Throwable $e) {
+                    if($mediaAjax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo json_encode(['ok'=>false,'message'=>'Image could not be uploaded. Check the format and 5 MB size limit.']);exit;}
                     flash('error', $e->getMessage());
                 }
 

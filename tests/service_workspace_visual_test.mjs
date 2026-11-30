@@ -7,10 +7,20 @@ try {
   const page=await browser.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   for(const width of [320,390,1280]) {
-    for(const view of ['dashboard','job','services','service-edit','registration-edit','trademark-edit','trademark']) {
+    for(const view of ['dashboard','job','media','services','service-edit','registration-edit','trademark-edit','trademark']) {
       await page.setViewportSize({width,height:900});
       await page.goto('file://'+resolve('test-results/services/'+view+'.html'));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,view+' must fit at '+width);
+      if(view==='media'){
+        assert.equal(await page.locator('.iw-media-tile').count(),2);
+        await page.locator('#iwMediaSearch').fill('logo');assert.equal(await page.locator('.iw-media-tile').count(),1);
+        await page.locator('.iw-media-tile').click();assert.equal(await page.locator('#iwMediaDetails').isVisible(),true);
+        assert.equal(await page.locator('#iwMediaName').innerText(),'Sample logo');assert.equal(await page.locator('#iwMediaLabel').inputValue(),'Sample logo');
+        await page.keyboard.press('Escape');assert.equal(await page.locator('#iwMediaDetails').isVisible(),false);
+        await page.locator('#iwMediaSearch').fill('');await page.locator('#iwMediaBulk').click();
+        await page.locator('.iw-media-tile').first().click();assert.equal(await page.locator('[data-selected-count]').innerText(),'1 selected');
+        await page.locator('#iwMediaCancel').click();await page.locator('#iwMediaAdd').click();assert.equal(await page.locator('#iwMediaUpload').isVisible(),true);
+      }
       if(view==='services'){
         assert.equal(await page.locator('[data-iw-service]:visible').count(),2);
         await page.locator('#iwServiceSearch').fill('scuml');
@@ -32,6 +42,11 @@ try {
         await content.locator('summary').click();
         assert.equal(await content.locator('textarea[name=description]').isVisible(),true);
         assert.equal(await page.locator('input[name=usd_price]').inputValue(),'99');
+        await page.locator('[data-media-open]').click();
+        await page.locator('[data-iw-picker-search]').fill('banner');
+        await page.locator('[data-library-item]:visible').click();
+        await page.locator('[data-media-modal-apply]').click();
+        assert.equal(await page.locator('[name=featured_image_id]').inputValue(),'12');
       }
       if(view==='registration-edit'||view==='trademark-edit'){
         await page.locator('.iw-svc-header-actions a').click();
@@ -57,5 +72,5 @@ try {
     }
   }
   assert.deepEqual(errors,[],'Rendered pages must not throw JavaScript errors');
-  console.log('PASS 21 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
+  console.log('PASS 24 desktop/mobile views, catalogue search and editor sections, assignment and fixed-price class totals.');
 } finally {await browser.close();}

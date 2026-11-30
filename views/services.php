@@ -220,7 +220,7 @@ if ($serviceFormMode && $editService && !empty($editService['id'])) {
     $slug=(string)$service['slug']; $active=(int)$service['is_active']===1; $public=(int)($service['is_public']??1)===1;
     $category=ucwords(str_replace(['-','_'],' ',(string)($service['category']??'general')));
     $offer=iworks_customer_published_service($service);$mode=(string)($offer['_iworks_checkout_mode']??'');
-    $checkout=$offer===null?'Not offered':match($mode){'cac'=>'Guided registration','trademark'=>'Guided trademark','consultation'=>'Specialist enquiry',default=>'Standard checkout'};
+    $checkout=$offer===null?'Not offered to customers':match($mode){'cac'=>'Customer: Enterprise + Private Ltd (guided)','trademark'=>'Guided trademark','consultation'=>'Specialist enquiry',default=>'Standard checkout'};
     $editUrl=url('services',['action'=>'edit','id'=>(int)$service['id']]);
     if($slug==='company-registration')$domestic='From NGN '.number_format(cac_money_setting('cac_business_base_ngn',26000),0);
     elseif($slug==='trademark'){try{$domestic=money(trademark_market_unit_price('NGN'),'NGN').' / class';}catch(RuntimeException $error){$domestic='Quote required';}}
