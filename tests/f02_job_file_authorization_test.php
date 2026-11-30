@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 function db_one(string $sql, array $params = []): ?array
 {
+    if (str_contains($sql, 'FROM cac_filing_applications')) return $GLOBALS['fixture_cac']??null;
     if (str_contains($sql, 'FROM job_files f')) {
         if (!str_contains($sql, 'j.managed_by_admin_id')) {
             throw new RuntimeException('File query must include admin management state.');
@@ -18,6 +19,8 @@ function db_one(string $sql, array $params = []): ?array
     }
     return null;
 }
+function cac_filing_decode(array $row):array{return $row;}
+function upload_directory():string{return $GLOBALS['fixture_upload_root'];}
 require __DIR__ . '/../app/domain.php';
 require __DIR__ . '/../app/file_access.php';
 function f02_check(bool $pass, string $reason): void
@@ -77,4 +80,20 @@ $preview = file_get_contents(__DIR__ . '/../preview.php');
 f02_check(str_contains($download, 'resolve_portal_file_request($user, $_GET)')
     && str_contains($preview, 'resolve_portal_file_request($user, $_GET)'),
     'Preview and download must enforce the same centralized policy.');
+$tmp=sys_get_temp_dir().'/iw-preview-'.bin2hex(random_bytes(8));
+mkdir($tmp.'/cac',0700,true);
+$GLOBALS['fixture_upload_root']=$tmp;
+file_put_contents($tmp.'/cac/id.pdf','%PDF-synthetic');
+file_put_contents($tmp.'/outside.pdf','synthetic');
+try {
+    $GLOBALS['fixture_cac']=['client_id'=>30,'job_id'=>500,'docs'=>[['id'=>['path'=>$tmp.'/cac/id.pdf','mime'=>'pdf']]]];
+    $GLOBALS['fixture_job']=['id'=>500,'client_id'=>30,'agent_id'=>40,'managed_by_admin_id'=>null,'payment_status'=>'paid','payment_status_effective'=>'paid'];
+    $query=['cac_filing_id'=>99,'person'=>0,'type'=>'id'];
+    $allowed=static function(array $user)use($query):bool{try{return resolve_portal_file_request($user,$query)['mime']==='application/pdf';}catch(Throwable $e){return false;}};
+    f02_check($allowed($owner)&&$allowed($assigned)&&$allowed($admin)&&!$allowed($other)&&!$allowed($unassigned),'CAC preview and download require owner or authorised staff.');
+    $GLOBALS['fixture_job']['agent_id']=null;
+    f02_check(!$allowed($assigned),'Unclaimed jobs do not expose sensitive CAC documents.');
+    $GLOBALS['fixture_cac']['docs'][0]['id']['path']=$tmp.'/outside.pdf';
+    f02_check(!$allowed($owner),'CAC preview must reject paths outside its upload directory.');
+}finally{unlink($tmp.'/cac/id.pdf');unlink($tmp.'/outside.pdf');rmdir($tmp.'/cac');rmdir($tmp);}
 echo "f02_job_file_authorization_test passed\n";

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // No network, database, or personal information is used by these tests.
 $storedReview = null;
-$fakeJob = ['id' => 4, 'client_id' => 15, 'status' => 'closed', 'job_code' => 'JOB-4'];
+$fakeJob = ['id' => 4, 'client_id' => 15, 'status' => 'closed', 'payment_status'=>'paid', 'job_code' => 'JOB-4'];
 $lastQuery = '';
 function is_configured(): bool { return true; }
 function schema_table_exists(string $table): bool { return true; }

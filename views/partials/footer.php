@@ -495,23 +495,6 @@ $socialIcons = [
     });
   }
 
-  function buildOfficeEmbedUrl(target) {
-    if (window.location.protocol !== 'https:') {
-      return '';
-    }
-    var host = String(window.location.hostname || '').toLowerCase();
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return '';
-    }
-    var publicUrl = '';
-    try {
-      publicUrl = new URL(target.previewUrl, window.location.href).toString();
-    } catch (err) {
-      return '';
-    }
-    return 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(publicUrl);
-  }
-
   function applyMeta(meta, target) {
     var fileName = (meta && meta.name) ? String(meta.name) : target.fallbackName;
     var mime = (meta && meta.mime) ? String(meta.mime) : '';

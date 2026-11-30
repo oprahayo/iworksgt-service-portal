@@ -111,7 +111,7 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     if (!$job || (int) ($job['client_id'] ?? 0) !== $clientId) {
         throw new RuntimeException('This order does not belong to your account.');
     }
-    if ((string) ($job['status'] ?? '') !== 'closed') {
+    if ((string) ($job['status'] ?? '') !== 'closed' || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid') {
         throw new RuntimeException('Reviews are available after an order is completed and closed.');
     }
     if (job_review_for_order($jobId)) {
@@ -167,9 +167,11 @@ function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null)
             if($own)$pdo->commit();return false;
         }
         $service=(string)($job['service_name']??'your service');
-        create_notification((int)$job['client_id'],'How was your iWorks experience?',
-            'Thank you for choosing iWorks for '.$service.'. How satisfied were you? Tap an emoji and optionally share feedback.',
-            url('job',['id'=>$jobId,'review'=>1]));
+        $message='Thank you for choosing iWorks for '.$service.'. How satisfied were you? Tap an emoji and optionally share feedback.';
+        $target=url('job',['id'=>$jobId,'review'=>1]);
+        $link=portal_absolute_url($target);
+        create_notification((int)$job['client_id'],'How was your iWorks experience?',$message,$target,
+            ['plain'=>$message."\n\nRate your service: ".$link,'html'=>'<p>'.e($message).'</p><p><a href="'.e($link).'">Rate your service</a></p>']);
         add_system_job_comment($jobId,$actorId,$marker,false);
         if($own)$pdo->commit();return true;
     } catch(Throwable $e){if($own&&$pdo->inTransaction())$pdo->rollBack();throw $e;}
@@ -178,16 +180,21 @@ function iw_job_delivery_notification(array $job):void {
     $id=(int)$job['id'];$client=(int)$job['client_id'];
     $service=(string)($job['service_name']??'Your service');
     $page=url('job',['id'=>$id]);
-    $links=[];
+    $links=[];$htmlLinks=[];
     foreach(list_job_files($id) as $file){
         if(!in_array($file['uploader_role']??'',['admin','agent','finance'],true))continue;
         $fileId=(int)($file['id']??0);if($fileId<=0)continue;
-        $links[]=str_replace(["\r","\n"],' ',(string)$file['file_name']).': '.portal_absolute_url(url('job',['id'=>$id,'preview_file'=>$fileId]));
+        $name=str_replace(["\r","\n"],' ',(string)$file['file_name']);
+        $link=portal_absolute_url(url('job',['id'=>$id,'preview_file'=>$fileId]));
+        $links[]=$name.': '.$link;
+        $htmlLinks[]='<li><a href="'.e($link).'">'.e($name).'</a></li>';
     }
     $message=$service.' has been delivered. Your completed work is available in your secure iWorks portal.';
     $plain=$message."\n\nOpen your service: ".portal_absolute_url($page);
     if($links)$plain.="\n\nDelivered documents (sign in to preview or download):\n".implode("\n",$links);
-    create_notification($client,'Your iWorks service has been delivered',$message,$page,['plain'=>$plain]);
+    $html='<p>'.e($message).'</p><p><a href="'.e(portal_absolute_url($page)).'">Open your service</a></p>';
+    if($htmlLinks)$html.='<p>Delivered documents (sign in to preview or download):</p><ul>'.implode('',$htmlLinks).'</ul>';
+    create_notification($client,'Your iWorks service has been delivered',$message,$page,['plain'=>$plain,'html'=>$html]);
 }
 
 function list_public_job_reviews(int $limit = 4): array
@@ -201,7 +208,7 @@ function list_public_job_reviews(int $limit = 4): array
          FROM job_reviews r
          INNER JOIN jobs j ON j.id = r.job_id AND j.client_id = r.client_id
          INNER JOIN services s ON s.id = j.service_id
-         WHERE r.is_public = 1 AND j.status = 'closed'
+         WHERE r.is_public = 1 AND j.status = 'closed' AND j.payment_status = 'paid'
            AND LENGTH(TRIM(COALESCE(r.feedback, ''))) >= 15
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT " . $limit
