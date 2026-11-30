@@ -21,8 +21,16 @@ function iworks_catalogue_market_currency(): string
         && function_exists('iworks_client_country_currency')) {
         return iworks_client_country_currency($user) ?: 'NGN';
     }
-    $hint = strtoupper(trim((string)($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
-    return $hint !== '' && !in_array($hint, ['NG','XX','T1'], true) ? 'USD' : 'NGN';
+    $hint = function_exists('iw_chat_country_code') ? (string)iw_chat_country_code() : '';
+    if ($hint === '') {
+        foreach (['GEOIP_COUNTRY_CODE','MM_COUNTRY_CODE','HTTP_CF_IPCOUNTRY'] as $key) {
+            $candidate = strtoupper(trim((string)($_SERVER[$key] ?? '')));
+            if (preg_match('/^[A-Z]{2}$/D', $candidate) && !in_array($candidate,['XX','ZZ'],true)) {
+                $hint=$candidate;break;
+            }
+        }
+    }
+    return $hint !== '' && !in_array($hint, ['NG','XX','ZZ','T1'], true) ? 'USD' : 'NGN';
 }
 
 function iworks_customer_published_service(array $service): ?array
@@ -83,10 +91,7 @@ function iworks_customer_published_service(array $service): ?array
     }
     // A single Nigerian SCUML guidance service; no fabricated jurisdiction FX
     // product variant or Business Name/Ltd price split in the public catalogue.
-    if ($slug === 'scuml-document-support') {
-        $service['_iworks_checkout_mode'] = 'standard';
-        return $service;
-    }
+    // SCUML uses the standard independent market price resolver.
     if ($slug === 'trademark') {
         $service['_iworks_checkout_mode'] = 'trademark';
         return $service;
@@ -121,6 +126,11 @@ function iworks_customer_published_service(array $service): ?array
             // converted at FX where no international offer exists.
             $service['_iworks_checkout_mode'] = 'consultation';
         }
+    } elseif (!$specialist && strtoupper((string)($service['currency']??'NGN')) !== 'NGN') {
+        // A legacy USD base is not a configured domestic tariff.
+        $service['price']=0;
+        $service['currency']='NGN';
+        $service['_iworks_checkout_mode']='consultation';
     }
     return $service;
 }
@@ -230,21 +240,25 @@ function iworks_customer_product_price(array $service): array
         $currency = default_currency();
     }
     $amount = max(0.0, (float) ($service['price'] ?? 0));
-    if (in_array($slug, ['company-registration','cac-business-name'], true)
+    if ($amount>0 && in_array($slug, ['company-registration','cac-business-name'], true)
         && iworks_catalogue_market_currency() === 'USD') {
         // This display matches the default one-director / sole-proprietor
         // iWORKS-only guided quote; official filing fees remain separate.
         $marketPremium = max(1.0, min(4.0,(float)(function_exists('setting')
             ? setting('diaspora_cac_service_multiplier','1.6') : '1.6')));
         $rate = function_exists('fx_ngn_per_usd') ? max(1.0,fx_ngn_per_usd()) : 1600.0;
-        $amount = round($amount * $marketPremium / $rate,2);
+        try {
+            $amount = function_exists('cac_market_start_price')
+                ? cac_market_start_price($amount,($slug==='cac-business-name'||($service['name']??'')==='Business Registration')?'business':'company','USD')
+                : round($amount * $marketPremium / $rate,2);
+        } catch (Throwable $error) { $amount=0; }
         $currency = 'USD';
     }
 
     if ($slug === 'trademark' && function_exists('trademark_price_usd')) {
         try {
-            $amount = max(0.0, (float) trademark_price_usd());
-            $currency = 'USD';
+            $currency = iworks_catalogue_market_currency();
+            $amount = trademark_market_unit_price($currency);
         } catch (Throwable $error) {
             // Do not invent a filing fee if current configuration fails.
             $amount = 0.0;
@@ -259,7 +273,7 @@ function iworks_customer_product_price(array $service): array
         : ($isEnquiry
             ? 'Request a quote'
             : ($slug === 'trademark'
-                ? 'USD ' . number_format($amount, 2) . ' per class'
+                ? $currency . ' ' . number_format($amount, 2) . ' per class'
                 : money($amount, $currency)));
 
     $tax = max(0.0, (float) ($service['tax_percent'] ?? 0));

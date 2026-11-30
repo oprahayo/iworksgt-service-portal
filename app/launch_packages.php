@@ -56,5 +56,9 @@ function iworks_international_standard_rate(string $slug): ?float
         'seo-smm-digital-marketing' => 450.00,
         'domain-web-hosting' => 180.00,
     ];
+    if(function_exists('setting')&&preg_match('/^[a-z0-9-]{1,100}$/D',$slug)){
+        $saved=setting('service_usd_'.$slug,'');
+        if($saved!=='')return is_numeric($saved)&&is_finite((float)$saved)&&(float)$saved>0?round((float)$saved,2):null;
+    }
     return $rates[$slug] ?? null;
 }

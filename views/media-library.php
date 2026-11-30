@@ -1,236 +1,63 @@
 <?php
-$mediaAssets = is_array($mediaAssets ?? null) ? $mediaAssets : [];
-
-if (!function_exists('media_format_bytes')) {
-    function media_format_bytes(int $bytes): string
-    {
-        if ($bytes <= 0) {
-            return '0 KB';
-        }
-        $units = ['B', 'KB', 'MB', 'GB'];
-        $pow = min((int) floor(log($bytes, 1024)), count($units) - 1);
-        $value = $bytes / (1024 ** $pow);
-        return number_format($value, $pow === 0 ? 0 : 1) . ' ' . $units[$pow];
-    }
-}
+require_once __DIR__.'/partials/admin-media-picker.php';
+$mediaAssets=is_array($mediaAssets??null)?$mediaAssets:[];
+$assets=admin_media_picker_assets($mediaAssets);
+$admin=has_role(['admin']);
 ?>
-
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div>
-    <h1 class="h4 mb-0">Media Library</h1>
-    <small class="text-muted">Browse, upload, copy, select, and delete media files.</small>
-  </div>
-  <div class="d-flex align-items-center gap-2">
-    <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('media')) ?>">Refresh</a>
-  </div>
-</div>
-
-<div class="card mb-3">
-  <div class="card-body">
-    <form method="post" action="<?= e(url('media')) ?>" enctype="multipart/form-data" class="media-dropzone" data-media-dropzone>
-      <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-      <input type="hidden" name="form_action" value="upload_media">
-      <input type="hidden" name="return_to" value="<?= e(url('media')) ?>">
-      <label class="media-dropzone__label">
-        <div>
-          <div class="fw-semibold">Drag & drop images here</div>
-          <small class="text-muted">or click to choose multiple files (max 5MB each).</small>
-        </div>
-        <span class="media-dropzone__count" data-dropzone-count>No files selected</span>
-        <input class="media-dropzone__input" type="file" name="media_files[]" accept="image/*" multiple required>
-      </label>
-      <button class="btn btn-primary media-dropzone__btn" type="submit">Upload to library</button>
-    </form>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-body">
-    <div class="media-library-toolbar mb-3">
-      <div class="fw-semibold">All uploaded media</div>
-      <div class="media-library-toolbar-actions">
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-copy-selected-urls>Copy selected URLs</button>
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-copy-selected-ids>Copy selected IDs</button>
-        <span class="badge text-bg-light" data-selected-count>0 selected</span>
-        <input class="form-control form-control-sm media-library-search" type="search" id="mediaLibrarySearch" placeholder="Search files...">
-        <span class="badge text-bg-light"><?= count($mediaAssets) ?> files</span>
-      </div>
-    </div>
-
-    <div class="media-library-grid" id="mediaLibraryGrid">
-      <?php foreach ($mediaAssets as $asset): ?>
-        <?php
-          $assetId = (int) ($asset['id'] ?? 0);
-          $assetUrl = (string) ($asset['url'] ?? '');
-          $assetLabel = trim((string) ($asset['label'] ?? ''));
-          if ($assetLabel === '') {
-              $assetLabel = trim((string) ($asset['storage_key'] ?? ''));
-          }
-          if ($assetLabel === '') {
-              $assetLabel = 'Image #' . $assetId;
-          }
-        ?>
-        <article class="media-library-card" data-media-item data-media-url="<?= e($assetUrl) ?>" data-media-id="<?= $assetId ?>" data-media-keywords="<?= e(strtolower($assetLabel . ' ' . (string) ($asset['mime'] ?? ''))) ?>">
-          <div class="media-library-card-preview">
-            <?php if ($assetUrl !== ''): ?>
-              <img src="<?= e($assetUrl) ?>" alt="<?= e($assetLabel) ?>" loading="lazy">
-            <?php else: ?>
-              <div class="media-library-empty">No preview</div>
-            <?php endif; ?>
-            <label class="media-library-select">
-              <input type="checkbox" data-media-select>
-              <span>Select</span>
-            </label>
-          </div>
-          <div class="media-library-card-body">
-            <div class="media-library-card-title"><?= e($assetLabel) ?></div>
-            <div class="media-library-card-meta">
-              <span>ID <?= $assetId ?></span>
-              <span><?= e((string) ($asset['mime'] ?? '')) ?></span>
-              <span><?= e(media_format_bytes((int) ($asset['size_bytes'] ?? 0))) ?></span>
-              <span><?= e((string) ($asset['created_at'] ?? '')) ?></span>
-            </div>
-            <div class="media-library-card-actions">
-              <button class="btn btn-sm btn-outline-secondary" type="button" data-copy-media-url="<?= e($assetUrl) ?>">Copy URL</button>
-              <button class="btn btn-sm btn-outline-secondary" type="button" data-copy-media-id="<?= $assetId ?>">Copy ID</button>
-              <?php if ($assetUrl !== ''): ?>
-                <a class="btn btn-sm btn-outline-primary" href="<?= e($assetUrl) ?>" target="_blank" rel="noopener">Preview</a>
-              <?php endif; ?>
-              <?php if (has_role(['admin'])): ?>
-                <form method="post" action="<?= e(url('media')) ?>" onsubmit="return confirm('Delete this media file?');">
-                  <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                  <input type="hidden" name="form_action" value="delete_media">
-                  <input type="hidden" name="media_id" value="<?= $assetId ?>">
-                  <input type="hidden" name="return_to" value="<?= e(url('media')) ?>">
-                  <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                </form>
-              <?php endif; ?>
-            </div>
-            <?php if (has_role(['admin'])): ?>
-              <form method="post" action="<?= e(url('media')) ?>" class="media-library-rename">
-                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                <input type="hidden" name="form_action" value="rename_media">
-                <input type="hidden" name="media_id" value="<?= $assetId ?>">
-                <input type="hidden" name="return_to" value="<?= e(url('media')) ?>">
-                <div class="input-group input-group-sm">
-                  <input class="form-control" type="text" name="media_label" value="<?= e($assetLabel) ?>" placeholder="Rename file">
-                  <button class="btn btn-outline-secondary" type="submit">Save</button>
-                </div>
-              </form>
-            <?php endif; ?>
-          </div>
-        </article>
-      <?php endforeach; ?>
-    </div>
-
-    <?php if (!$mediaAssets): ?>
-      <div class="text-muted small">No media files yet. Upload your first image above.</div>
-    <?php endif; ?>
-  </div>
-</div>
-
+<section class="iw-media-library">
+ <header class="iw-media-heading"><div><h1>Media Library</h1><p>Upload and manage your website images.</p></div><button type="button" class="btn btn-primary" id="iwMediaAdd"><i class="bi bi-plus-lg"></i> Add new</button></header>
+ <form method="post" action="<?= e(url('media')) ?>" enctype="multipart/form-data" class="iw-media-upload" id="iwMediaUpload">
+   <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="upload_media"><input type="hidden" name="return_to" value="<?= e(url('media')) ?>">
+   <div class="iw-media-drop" data-iw-media-drop><i class="bi bi-cloud-arrow-up"></i><strong>Drop images here</strong><span>or select files from your device</span>
+   <label class="btn btn-outline-primary iw-media-choose">Select files<input class="visually-hidden" type="file" name="media_files[]" accept=".jpg,.jpeg,.png,.webp,.gif" multiple></label>
+   <small>JPG, PNG, WebP, GIF · Maximum 5 MB each</small></div>
+   <p data-iw-upload-status role="status" aria-live="polite" class="small mb-0"></p>
+   <noscript><button class="btn btn-primary" type="submit">Upload images</button></noscript>
+ </form>
+ <div class="iw-media-toolbar"><div class="iw-media-search"><i class="bi bi-search"></i><input type="search" id="iwMediaSearch" class="form-control" placeholder="Search media" aria-label="Search media"></div>
+ <button class="btn btn-outline-secondary" type="button" id="iwMediaBulk" aria-pressed="false">Bulk select</button><small id="iwMediaCount" aria-live="polite"></small></div>
+ <div id="iwMediaSelection" class="iw-media-selection" hidden><span data-selected-count>0 selected</span><button type="button" class="btn btn-sm btn-outline-secondary" data-copy-selected-urls>Copy URLs</button><button type="button" class="btn btn-sm btn-outline-secondary" data-copy-selected-ids>Copy IDs</button><button type="button" class="btn btn-sm btn-outline-secondary" id="iwMediaCancel">Cancel</button></div>
+ <div class="iw-media-grid" id="iwMediaGrid"></div>
+ <p class="iw-media-empty" id="iwMediaEmpty" hidden>No matching images.</p>
+ <p class="small text-muted mt-3" id="iwMediaFeedback" role="status" aria-live="polite"></p>
+ <noscript><p>Enable JavaScript to preview and select media.</p><?php foreach($assets as $asset): ?><p><a href="<?= e($asset['url']) ?>"><?= e($asset['label']) ?></a></p><?php endforeach; ?></noscript>
+ <dialog class="iw-media-dialog" id="iwMediaDetails" aria-labelledby="iwMediaDetailTitle">
+   <div class="iw-media-dialog-head"><h2 id="iwMediaDetailTitle">Attachment details</h2><div><button class="btn btn-sm btn-outline-secondary" type="button" id="iwMediaPrev" aria-label="Previous image"><i class="bi bi-chevron-left"></i></button><button class="btn btn-sm btn-outline-secondary" type="button" id="iwMediaNext" aria-label="Next image"><i class="bi bi-chevron-right"></i></button><button class="btn btn-sm btn-outline-secondary" type="button" id="iwMediaClose" aria-label="Close preview"><i class="bi bi-x-lg"></i></button></div></div>
+   <div class="iw-media-detail-body"><div class="iw-media-preview"><img id="iwMediaImage" alt=""></div><aside>
+    <h3 id="iwMediaName"></h3><p id="iwMediaMeta" class="small text-muted"></p>
+    <label for="iwMediaUrl">File URL</label><input id="iwMediaUrl" class="form-control" readonly>
+    <div class="iw-media-detail-actions"><button class="btn btn-sm btn-outline-secondary" type="button" id="iwMediaCopy">Copy URL</button><button class="btn btn-sm btn-outline-secondary" type="button" id="iwMediaCopyId">Copy ID</button><a class="btn btn-sm btn-outline-secondary" id="iwMediaOpen" target="_blank" rel="noopener">Open original</a></div>
+    <?php if($admin): ?>
+    <form method="post" action="<?= e(url('media')) ?>" class="iw-media-rename"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="rename_media"><input type="hidden" name="media_id"><input type="hidden" name="return_to" value="<?= e(url('media')) ?>"><label for="iwMediaLabel">Title</label><input id="iwMediaLabel" name="media_label" class="form-control" maxlength="255" required><button class="btn btn-primary btn-sm" type="submit">Save title</button></form>
+    <form method="post" action="<?= e(url('media')) ?>" onsubmit="return confirm('Delete this image permanently? Existing pages using it may lose the image.');"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="delete_media"><input type="hidden" name="media_id"><input type="hidden" name="return_to" value="<?= e(url('media')) ?>"><button class="btn btn-sm btn-outline-danger" type="submit">Delete permanently</button></form>
+    <?php endif; ?><p id="iwMediaDialogFeedback" role="status" class="small text-muted mt-2"></p>
+   </aside></div>
+ </dialog>
+</section>
+<?php render_iw_media_upload_script(); ?>
 <script>
-(function () {
-  var search = document.getElementById('mediaLibrarySearch');
-  var cards = Array.prototype.slice.call(document.querySelectorAll('[data-media-item]'));
-  var dropzone = document.querySelector('[data-media-dropzone]');
-  var dropzoneInput = dropzone ? dropzone.querySelector('.media-dropzone__input') : null;
-  var dropzoneCount = dropzone ? dropzone.querySelector('[data-dropzone-count]') : null;
-  var selectedCount = document.querySelector('[data-selected-count]');
-
-  search?.addEventListener('input', function () {
-    var query = String(search.value || '').trim().toLowerCase();
-    cards.forEach(function (card) {
-      var hay = card.getAttribute('data-media-keywords') || '';
-      card.classList.toggle('d-none', query !== '' && hay.indexOf(query) === -1);
-    });
-  });
-
-  function updateSelectedCount() {
-    if (!selectedCount) return;
-    var checked = document.querySelectorAll('[data-media-select]:checked').length;
-    selectedCount.textContent = checked + ' selected';
-  }
-
-  document.querySelectorAll('[data-media-select]').forEach(function (checkbox) {
-    checkbox.addEventListener('change', function () {
-      var card = checkbox.closest('[data-media-item]');
-      if (card) {
-        card.classList.toggle('is-selected', checkbox.checked);
-      }
-      updateSelectedCount();
-    });
-  });
-
-  updateSelectedCount();
-
-  var copySelected = function (type) {
-    var selected = Array.prototype.slice.call(document.querySelectorAll('[data-media-select]:checked'))
-      .map(function (checkbox) {
-        var card = checkbox.closest('[data-media-item]');
-        if (!card) return '';
-        return type === 'url' ? (card.getAttribute('data-media-url') || '') : (card.getAttribute('data-media-id') || '');
-      })
-      .filter(Boolean);
-    if (!selected.length || !navigator.clipboard) return;
-    navigator.clipboard.writeText(selected.join('\n'));
-  };
-
-  document.querySelector('[data-copy-selected-urls]')?.addEventListener('click', function () {
-    copySelected('url');
-  });
-
-  document.querySelector('[data-copy-selected-ids]')?.addEventListener('click', function () {
-    copySelected('id');
-  });
-
-  document.querySelectorAll('[data-copy-media-url]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var value = button.getAttribute('data-copy-media-url') || '';
-      if (!value || !navigator.clipboard) return;
-      navigator.clipboard.writeText(value);
-      button.textContent = 'Copied';
-      window.setTimeout(function () { button.textContent = 'Copy URL'; }, 1000);
-    });
-  });
-
-  document.querySelectorAll('[data-copy-media-id]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var value = button.getAttribute('data-copy-media-id') || '';
-      if (!value || !navigator.clipboard) return;
-      navigator.clipboard.writeText(value);
-      button.textContent = 'Copied';
-      window.setTimeout(function () { button.textContent = 'Copy ID'; }, 1000);
-    });
-  });
-
-  if (dropzone && dropzoneInput) {
-    var updateDropCount = function () {
-      if (!dropzoneCount) return;
-      var count = dropzoneInput.files ? dropzoneInput.files.length : 0;
-      dropzoneCount.textContent = count > 0 ? (count + ' file(s) ready') : 'No files selected';
-    };
-
-    dropzone.addEventListener('dragover', function (event) {
-      event.preventDefault();
-      dropzone.classList.add('is-dragover');
-    });
-
-    dropzone.addEventListener('dragleave', function () {
-      dropzone.classList.remove('is-dragover');
-    });
-
-    dropzone.addEventListener('drop', function (event) {
-      event.preventDefault();
-      dropzone.classList.remove('is-dragover');
-      if (event.dataTransfer && event.dataTransfer.files && dropzoneInput) {
-        dropzoneInput.files = event.dataTransfer.files;
-        updateDropCount();
-      }
-    });
-
-    dropzoneInput.addEventListener('change', updateDropCount);
-    updateDropCount();
-  }
+(function(){
+ const root=document.querySelector('.iw-media-library'),grid=document.getElementById('iwMediaGrid'),search=document.getElementById('iwMediaSearch'),dialog=document.getElementById('iwMediaDetails');
+ let assets=<?= json_encode($assets,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?>,selected=new Set(),bulk=false,current=null,visible=[];
+ const byId=id=>document.getElementById(id);
+ function render(){
+  const q=search.value.trim().toLowerCase();visible=assets.filter(a=>(a.label+' '+a.mime).toLowerCase().includes(q));
+  grid.replaceChildren();visible.forEach(a=>{const tile=document.createElement('button');tile.type='button';tile.className='iw-media-tile';tile.dataset.mediaId=a.id;tile.setAttribute('aria-label',a.label);if(bulk)tile.setAttribute('aria-pressed',String(selected.has(a.id)));
+  const img=document.createElement('img');img.src=a.url;img.alt=a.label;img.loading='lazy';tile.append(img);const check=document.createElement('span');check.className='iw-media-check';check.textContent=selected.has(a.id)?'✓':'';tile.append(check);
+  tile.classList.toggle('is-selected',selected.has(a.id));tile.addEventListener('click',()=>{if(bulk){selected.has(a.id)?selected.delete(a.id):selected.add(a.id);tile.classList.toggle('is-selected',selected.has(a.id));tile.setAttribute('aria-pressed',String(selected.has(a.id)));check.textContent=selected.has(a.id)?'✓':'';sync();}else open(a);});grid.append(tile);});
+  byId('iwMediaEmpty').hidden=visible.length!==0;byId('iwMediaCount').textContent=visible.length+' / '+assets.length+' images';sync();
+ }
+ function sync(){byId('iwMediaSelection').hidden=!bulk;byId('iwMediaBulk').setAttribute('aria-pressed',String(bulk));grid.classList.toggle('is-bulk',bulk);root.querySelector('[data-selected-count]').textContent=selected.size+' selected';root.querySelectorAll('[data-copy-selected-urls],[data-copy-selected-ids]').forEach(b=>b.disabled=!selected.size);}
+ function open(a){current=a;byId('iwMediaImage').src=a.url;byId('iwMediaImage').alt=a.label;byId('iwMediaName').textContent=a.label;byId('iwMediaMeta').textContent=[a.mime,a.size_bytes?Math.round(a.size_bytes/1024)+' KB':'',a.width&&a.height?a.width+' × '+a.height+' px':'',a.created_at].filter(Boolean).join(' · ');byId('iwMediaUrl').value=a.url;byId('iwMediaOpen').href=a.url;dialog.querySelectorAll('[name=media_id]').forEach(i=>i.value=a.id);if(byId('iwMediaLabel'))byId('iwMediaLabel').value=a.label;byId('iwMediaDialogFeedback').textContent='';const i=visible.findIndex(x=>x.id===a.id);byId('iwMediaPrev').disabled=i<=0;byId('iwMediaNext').disabled=i>=visible.length-1;if(!dialog.open)dialog.showModal();}
+ function move(step){const i=visible.findIndex(x=>x.id===current?.id);if(visible[i+step])open(visible[i+step]);}
+ async function copy(text,target){try{await navigator.clipboard.writeText(text);target.textContent='Copied to clipboard.';}catch(e){target.textContent='Copy unavailable. Select the file URL manually.';}}
+ byId('iwMediaCopy').onclick=()=>copy(current.url,byId('iwMediaDialogFeedback'));byId('iwMediaCopyId').onclick=()=>copy(String(current.id),byId('iwMediaDialogFeedback'));
+ root.querySelector('[data-copy-selected-urls]').onclick=()=>copy(assets.filter(a=>selected.has(a.id)).map(a=>a.url).join('\n'),byId('iwMediaFeedback'));
+ root.querySelector('[data-copy-selected-ids]').onclick=()=>copy([...selected].join('\n'),byId('iwMediaFeedback'));
+ byId('iwMediaBulk').onclick=()=>{bulk=!bulk;selected.clear();render();};byId('iwMediaCancel').onclick=()=>{bulk=false;selected.clear();render();};
+ byId('iwMediaPrev').onclick=()=>move(-1);byId('iwMediaNext').onclick=()=>move(1);byId('iwMediaClose').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+ search.addEventListener('input',render);
+ const upload=byId('iwMediaUpload');upload.hidden=true;byId('iwMediaAdd').onclick=()=>{upload.hidden=!upload.hidden;if(!upload.hidden)upload.querySelector('[type=file]').focus();};
+ window.IwMediaUpload.bind(upload,newAssets=>{assets=[...newAssets,...assets.filter(a=>!newAssets.some(n=>n.id===a.id))];search.value='';render();});render();
 })();
 </script>

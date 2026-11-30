@@ -251,6 +251,28 @@ try {
         && (!is_logged_in() || $requestedPrettyPublicPage
             || (should_enforce_split_domain() && request_host() === configured_host(public_base_url())))) {
         $publicSlug = $page === 'service' ? trim((string) ($_GET['slug'] ?? '')) : $page;
+        if ($page === 'service' && $publicSlug === 'business-launch') {
+            require_once __DIR__.'/app/business_launch.php';
+            if(method_is('POST')){
+                require_csrf();
+                try{
+                    if((string)($_POST['form_action']??'')!=='business_launch_request')throw new InvalidArgumentException('Invalid request.');
+                    $lead=iw_business_launch_request($_POST);
+                    save_website_lead($lead);
+                    flash('success','Your Business Launch request has been received. Our team will confirm the scope and send your quotation. No payment has been taken.');
+                }catch(InvalidArgumentException $e){flash('error',$e->getMessage());}
+                catch(Throwable $e){flash('error','We could not submit your request. Please try again or contact iWorks.');}
+                redirect(public_url('service',['slug'=>'business-launch']));
+            }
+            $service=['slug'=>'business-launch','name'=>'iWorks Business Launch','short_description'=>'Business launch packages for Nigerian entrepreneurs and diaspora founders, with foreign ownership assessment.','price'=>0,'currency'=>'NGN'];
+            $title='Business Launch - '.app_name();
+            $pageSeo=['metaTitle'=>'Start a business in Nigeria from anywhere | iWorks Business Launch','metaDescription'=>'Business launch packages for local founders, diaspora Nigerians and foreign investors. Compare registration, branding and website support packages.'];
+            $publicHeaderConfig=get_public_header_config();$publicServices=list_public_services_catalog();$publicServiceCategories=list_public_service_categories();$publicFooterData=get_public_footer_data('services');
+            require __DIR__.'/views/partials/public-header.php';
+            require __DIR__.'/views/public-business-launch.php';
+            require __DIR__.'/views/partials/public-footer.php';
+            return;
+        }
         if ($page === 'service') {
             if (in_array((string)$publicSlug,['business-name-registration','business-name-registration-cac-nigeria'],true)) {
                 header('Location: ' . public_url('service',['slug'=>'cac-business-name']), true, 301);
@@ -499,17 +521,16 @@ try {
             && method_is('POST')
             && ($publicSlug === 'track' || (string) ($_POST['form_action'] ?? '') === 'public_track')) {
             require_csrf();
-            $jobCode = trim((string) ($_POST['job_code'] ?? ''));
-            $identifier = trim((string) ($_POST['identifier'] ?? ''));
-            $publicTrackResult = null;
-            if ($jobCode !== '' && $identifier !== '') {
-                $publicTrackResult = find_public_job_track($jobCode, $identifier);
-                if (!$publicTrackResult) {
-                    flash('error', 'No job found with that ID and contact.');
-                }
-            } else {
-                flash('error', 'Enter your Job ID and email or phone.');
-            }
+            header('Cache-Control: private, no-store');
+            $jobCode=trim((string)($_POST['job_code']??''));
+            $identifier=trim((string)($_POST['identifier']??''));
+            $publicTrackResult=null;
+            try {
+                if(!iworks_auth_limit_allows('public_track_ip',iworks_auth_ip(),15,900))throw new RuntimeException('Tracking temporarily limited.');
+                iworks_auth_limit_record('public_track_ip',iworks_auth_ip(),900);
+                $publicTrackResult=find_public_job_track($jobCode,$identifier);
+                if(!$publicTrackResult)flash('error','No matching order. Check your job ID and, for older references, the email or phone used for your order.');
+            }catch(Throwable $e){flash('error','Tracking is temporarily unavailable. Please try again shortly or sign in.');}
         }
 
         require __DIR__ . '/views/partials/public-header.php';
@@ -530,6 +551,17 @@ try {
     // lifecycle, including redirecting through Google's separate origin.
     if (in_array($page, ['login', 'register', 'google_start'], true) && !method_is('POST')) {
         iworks_order_intent_capture($_GET);
+    }
+
+    // Student accounts have an independent workspace and must not inherit staff permissions.
+    if (is_logged_in() && user_role() === 'student' && !$isPublicPageRoute) {
+        if (in_array((string)$page, ['dashboard','login','register','otp','profile'], true)) {
+            redirect('https://portal.iworksgt.com/academy.php');
+        }
+        if (!in_array((string)$page, ['public_auth_status','notifications','realtime'], true)) {
+            http_response_code(403);
+            exit('Student accounts can access their own Academy dashboard only.');
+        }
     }
 
     // Editorial-only accounts must never inherit access to jobs, payments,
@@ -629,7 +661,7 @@ try {
                             redirect(url('login'));
                         }
 
-                        start_otp_challenge((int) $user['id'], 'verify_email');
+                        start_otp_challenge((int) $user['id'], 'verify_email', $remember30Days);
                         $_SESSION['pending_otp_remember'] = $remember30Days ? '1' : '0';
                         flash('success', 'Enter the 6-digit OTP sent to your email to verify your account.');
                         redirect(url('otp'));
@@ -646,7 +678,7 @@ try {
                         redirect(url('login'));
                     }
 
-                    start_otp_challenge((int) $user['id'], 'login');
+                    start_otp_challenge((int) $user['id'], 'login', $remember30Days);
                     $_SESSION['pending_otp_remember'] = $remember30Days ? '1' : '0';
                     flash('success', 'Enter the 6-digit OTP sent to your email.');
                     redirect(url('otp'));
@@ -658,6 +690,32 @@ try {
             require __DIR__ . ($embeddedAuth ? '/views/partials/auth-embed-header.php' : '/views/partials/header.php');
             require __DIR__ . '/views/login.php';
             require __DIR__ . ($embeddedAuth ? '/views/partials/auth-embed-footer.php' : '/views/partials/footer.php');
+            break;
+
+        case 'website_inbox':
+            require_roles(['admin','agent']);
+            require_once __DIR__.'/app/website_inbox.php';
+            $user = current_user();
+            $inboxQuery = iw_website_inbox_filters($_GET);
+            $leadId = max(0,(int)($_GET['lead_id'] ?? 0));
+            if (method_is('POST')) {
+                require_csrf();
+                $leadId = max(0,(int)($_POST['lead_id'] ?? 0));
+                try {
+                    iw_website_inbox_update($user,$leadId,(string)($_POST['status'] ?? ''));
+                    flash('success','Enquiry status updated.');
+                } catch (InvalidArgumentException $e) {
+                    flash('error',$e->getMessage());
+                }
+                redirect(url('website_inbox',$inboxQuery+['lead_id'=>$leadId]));
+            }
+            $inbox = iw_website_inbox_list($user,$inboxQuery);
+            $selectedLead = $leadId ? iw_website_inbox_get($user,$leadId) : null;
+            if ($leadId && !$selectedLead) http_response_code(404);
+            $title = 'Communications - ' . app_name();
+            require __DIR__.'/views/partials/header.php';
+            require __DIR__.'/views/website-inbox.php';
+            require __DIR__.'/views/partials/footer.php';
             break;
 
         case 'frontend':
@@ -741,7 +799,6 @@ try {
         }
         $mediaAssets = list_media_assets(200);
         $pageRevisions = $pageData ? list_page_revisions((string) $pageData['id'], 10) : [];
-        $websiteLeads = list_website_leads(20);
         $title = 'Frontend Editor - ' . app_name();
         require __DIR__ . '/views/partials/header.php';
         require __DIR__ . '/views/frontend-editor.php';
@@ -783,6 +840,7 @@ try {
                 require_csrf();
 
                 $redirectTo = safe_internal_return_url((string) ($_POST['return_to'] ?? ''), url('media'));
+                $mediaAjax=(string)($_POST['media_ajax']??'')==='1' && (string)($_POST['form_action']??'')==='upload_media';
 
                 try {
                     $action = (string) ($_POST['form_action'] ?? '');
@@ -797,10 +855,17 @@ try {
                         if (!$files) {
                             throw new RuntimeException('Select a media file.');
                         }
-                        $uploaded = 0;
+                        $uploaded = 0;$uploadedAssets=[];
+                        if($mediaAjax&&count($files)!==1)throw new RuntimeException('Upload one image per request.');
                         foreach ($files as $file) {
-                            store_media_asset((int) current_user()['id'], $file);
+                            $assetId=store_media_asset((int) current_user()['id'], $file);
+                            if($mediaAjax)$uploadedAssets[]=get_media_asset($assetId);
                             $uploaded++;
+                        }
+                        if($mediaAjax){
+                            require_once __DIR__.'/views/partials/admin-media-picker.php';
+                            header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
+                            echo json_encode(['ok'=>true,'assets'=>admin_media_picker_assets(array_filter($uploadedAssets))],JSON_INVALID_UTF8_SUBSTITUTE);exit;
                         }
                         flash('success', $uploaded > 1 ? 'Media files uploaded.' : 'Media uploaded.');
                     }
@@ -821,6 +886,7 @@ try {
                         flash('success', 'Media name updated.');
                     }
                 } catch (Throwable $e) {
+                    if($mediaAjax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo json_encode(['ok'=>false,'message'=>'Image could not be uploaded. Check the format and 5 MB size limit.']);exit;}
                     flash('error', $e->getMessage());
                 }
 
@@ -875,6 +941,7 @@ try {
             $blogSchemaReady = schema_table_exists('blog_posts');
             $blogAction = strtolower(trim((string) ($_GET['action'] ?? '')));
             $editBlogPost = null;
+            $blogMediaAjax=method_is('POST') && (string)($_POST['media_ajax']??'')==='1' && (string)($_POST['form_action']??'')==='upload_media';
 
             if (method_is('POST')) {
                 require_csrf();
@@ -882,6 +949,14 @@ try {
                 try {
                     $action = (string) ($_POST['form_action'] ?? '');
 
+                    if ($blogMediaAjax) {
+                        $files=normalize_uploaded_files($_FILES['media_files']??null);
+                        if(count($files)!==1)throw new RuntimeException('Select one image.');
+                        $assetId=store_media_asset((int)$user['id'],$files[0]);
+                        require_once __DIR__.'/views/partials/admin-media-picker.php';
+                        header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
+                        echo json_encode(['ok'=>true,'assets'=>admin_media_picker_assets(array_filter([get_media_asset($assetId)]))],JSON_INVALID_UTF8_SUBSTITUTE);exit;
+                    }
                     if ($action === 'save_blog_post') {
                         $savedId = save_blog_post(
                             $_POST,
@@ -900,7 +975,8 @@ try {
                     }
                 } catch (Throwable $e) {
                     flash('error', $e->getMessage());
-                    $redirectParams = [];
+                    if($blogMediaAjax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo json_encode(['ok'=>false,'message'=>'Image could not be uploaded. Check format and size.']);exit;}
+                    $redirectParams = ['action'=>'new'];
                     if (!empty($_POST['post_id'])) {
                         $redirectParams = [
                             'action' => 'edit',
@@ -920,7 +996,10 @@ try {
             }
 
             $blogPosts = list_blog_posts_manage((int) $user['id'], $isAdminBlog);
-            $mediaAssets = $isAdminBlog ? list_media_assets(200) : [];
+            $mediaAssets = $blogSchemaReady && in_array($blogAction,['new','edit'],true) ? list_media_assets(200,$isAdminBlog?null:(int)$user['id']) : [];
+            if(!empty($editBlogPost['featured_image_id']) && !in_array((int)$editBlogPost['featured_image_id'],array_map('intval',array_column($mediaAssets,'id')),true)){
+                $selectedAsset=get_media_asset((int)$editBlogPost['featured_image_id']);if($selectedAsset)$mediaAssets[]=$selectedAsset;
+            }
             $title = 'Insights - ' . app_name();
             require __DIR__ . '/views/partials/header.php';
             require __DIR__ . '/views/blog.php';
@@ -933,7 +1012,9 @@ try {
             }
 
             try {
-                redirect(google_oauth_authorization_url());
+                $googleUrl = google_oauth_authorization_url();
+                $_SESSION['google_oauth_academy'] = (($_GET['academy'] ?? '') === '1');
+                redirect($googleUrl);
             } catch (Throwable $e) {
                 flash('error', $e->getMessage());
                 redirect(url('login'));
@@ -945,10 +1026,12 @@ try {
                 redirect(iworks_post_login_destination(current_user()));
             }
 
+            $academyGoogle = ($_SESSION['google_oauth_academy'] ?? false) === true;
+            unset($_SESSION['google_oauth_academy']);
             $oauthError = trim((string) ($_GET['error'] ?? ''));
             if ($oauthError !== '') {
                 flash('error', 'Google sign-in failed: ' . str_replace('_', ' ', $oauthError) . '.');
-                redirect(url('login'));
+                redirect($academyGoogle ? portal_absolute_url('student/register') : url('login'));
             }
 
             $state = trim((string) ($_GET['state'] ?? ''));
@@ -959,7 +1042,7 @@ try {
                     throw new RuntimeException('Invalid Google sign-in state. Please try again.');
                 }
 
-                $user = authenticate_with_google_code($code);
+                $user = authenticate_with_google_code($code, $academyGoogle);
                 login_user((int) $user['id']);
                 remember_trusted_device((int) $user['id']);
 
@@ -967,7 +1050,7 @@ try {
                 redirect(iworks_post_login_destination(current_user()));
             } catch (Throwable $e) {
                 flash('error', $e->getMessage());
-                redirect(url('login'));
+                redirect($academyGoogle ? portal_absolute_url('student/register') : url('login'));
             }
             break;
 
@@ -1128,7 +1211,7 @@ try {
                     ]);
 
                     $_SESSION['pending_otp_remember'] = !empty($_POST['remember_30days']) ? '1' : '0';
-                    start_otp_challenge($userId, 'verify_email');
+                    start_otp_challenge($userId, 'verify_email', !empty($_POST['remember_30days']));
                     flash('success', 'Account created. Enter the 6-digit OTP sent to your email to continue.');
                     redirect(url('otp'));
                 }
@@ -1180,7 +1263,7 @@ try {
                             throw new RuntimeException('Please wait ' . $cooldownRemaining . ' second(s) before requesting another OTP.');
                         }
 
-                        start_otp_challenge((int) $otpUser['id'], (string) $pendingOtp['purpose']);
+                        start_otp_challenge((int) $otpUser['id'], (string) $pendingOtp['purpose'], !empty($pendingOtp['remember']));
                         flash('success', 'A new OTP code was queued for delivery.');
                         redirect(url('otp'));
                     }
@@ -1216,7 +1299,7 @@ try {
                             mark_email_verified((int) $otpUser['id']);
                         }
 
-                        $rememberFlag = !empty($_POST['remember_30days']) || (($_SESSION['pending_otp_remember'] ?? '0') === '1');
+                        $rememberFlag = array_key_exists('remember_30days', $_POST) ? $_POST['remember_30days'] === '1' : !empty($pendingOtp['remember']);
 
                         login_user((int) $otpUser['id']);
 
@@ -1334,6 +1417,7 @@ try {
             require_login();
             header('Content-Type: application/json');
             $scope = strtolower(trim((string) ($_GET['scope'] ?? 'notifications')));
+            if (user_role() === 'student' && $scope !== 'notifications') { http_response_code(403); echo json_encode(['success'=>false,'message'=>'Scope denied']); break; }
             $user = current_user();
 
             if ($scope === 'chat_typing') {
@@ -1552,7 +1636,7 @@ try {
                         redirect(url('applications'));
                     }
                     if ($action==='checkout') {
-                        $invoiceId=cac_filing_checkout($clientId,$filingId);
+                        $invoiceId=cac_filing_checkout($clientId,$filingId,(string)($_POST['reviewed_quote']??''));
                         redirect('invoice.php?id='.$invoiceId);
                     }
                     if ($action==='upload_document') {
@@ -1576,13 +1660,15 @@ try {
                         break;
                     }
                     flash('error',$e->getMessage());
-                    redirect(url('cac_filing',$filingId>0?['id'=>$filingId]:['type'=>$filingKind]));
+                    redirect(url('cac_filing',$filingId>0?(['id'=>$filingId]+($action==='checkout'?['step'=>'review']:[])):['type'=>$filingKind]));
                 }
             }
             $title = ($filingKind==='business'?'Business Name':'Company').' Registration - '.app_name();
             $cacQuote = null;
             $cacErrors = [];
-            if ($cacDraft) {
+            $cacSubmittedJob = ($cacDraft && !empty($cacDraft['job_id'])) ? get_job((int)$cacDraft['job_id']) : null;
+            if ($cacSubmittedJob && (int)$cacSubmittedJob['client_id']!==$clientId) $cacSubmittedJob=null;
+            if ($cacDraft && $cacDraft['status']==='draft') {
                 try { $cacQuote = cac_filing_quote($filingKind,$cacDraft['data']); }
                 catch(Throwable $e){$cacErrors[]=$e->getMessage();}
                 $cacErrors = array_merge($cacErrors,cac_filing_missing($cacDraft));
@@ -1612,33 +1698,9 @@ try {
 
         case 'cac_document':
             require_login();
-            $user=current_user();
-            $filingId=(int)($_GET['id']??0);
-            cac_filing_schema();
-            $cacRaw=db_one('SELECT * FROM cac_filing_applications WHERE id=:id LIMIT 1',['id'=>$filingId]);
-            $cacRow=$cacRaw?cac_filing_decode($cacRaw):null;
-            $allowed=$cacRow&&((int)$cacRow['client_id']===(int)$user['id']
-                || (($user['role']??'')!=='client' && !empty($cacRow['job_id'])
-                    && ($linkedJob=get_job((int)$cacRow['job_id'])) && can_access_job($user,$linkedJob)));
-            if(!$allowed){http_response_code(403);exit('Not allowed.');}
-            $person=(int)($_GET['person']??-1);
-            $type=(string)($_GET['type']??'');
-            if (!$cacRow || $person<0 || !in_array($type,['id','photo','signature'],true)) {
-                http_response_code(404);exit('Document not found.');
-            }
-            $file=$cacRow['docs'][$person][$type]??null;
-            $path=is_array($file)?(string)($file['path']??''):'';
-            $root=realpath(upload_directory().'/cac');
-            $real=$path!==''?realpath($path):false;
-            if (!$root || !$real || !str_starts_with($real,$root.DIRECTORY_SEPARATOR) || !is_file($real)) {
-                http_response_code(404);exit('Document not found.');
-            }
-            header('Cache-Control: private, no-store');
-            header('X-Content-Type-Options: nosniff');
-            header('Content-Type: '.(($file['mime']??'')==='pdf'?'application/pdf':(($file['mime']??'')==='png'?'image/png':'image/jpeg')));
-            header('Content-Disposition: attachment; filename="cac-document.'.e((string)($file['mime']??'jpg')).'"');
-            readfile($real);
-            break;
+            // Legacy links still preview via the same permission-checked endpoint.
+            redirect('preview.php?'.http_build_query(['cac_filing_id'=>(int)($_GET['id']??0),
+                'person'=>(int)($_GET['person']??-1),'type'=>(string)($_GET['type']??'')]));
 
         case 'card_vault':
             require_roles(['client']);
@@ -1695,9 +1757,13 @@ try {
             break;
 
         case 'trademark_file':
-            require_roles(['client']);
+            require_roles(['client','admin','finance','agent']);
             trademark_ensure_schema();
-            $application = trademark_find((int) ($_GET['id'] ?? 0), (int) current_user()['id']);
+            $application = db_one('SELECT * FROM trademark_applications WHERE id=:id LIMIT 1',['id'=>(int)($_GET['id']??0)]);
+            $linkedJob = $application && !empty($application['job_id']) ? get_job((int)$application['job_id']) : null;
+            if(!$application || !trademark_can_view_application(current_user(),$application,$linkedJob)){
+                http_response_code(404);exit('File not found.');
+            }
             $name = (string) ($application['logo_filename'] ?? '');
             if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D', $name)) {
                 http_response_code(404);
@@ -1746,7 +1812,7 @@ try {
                     }
                     if ($action === 'submit_for_payment') {
                         if ($appId <= 0) { throw new RuntimeException('Save the application before proceeding.'); }
-                        $invoiceId = trademark_checkout($appId, $clientId);
+                        $invoiceId = trademark_checkout($appId, $clientId, (string)($_POST['quote_acknowledgement']??''));
                         iworks_order_intent_clear();
                         flash('success', 'Review your payment options to finalise your trademark application.');
                         redirect(url('trademark', ['id'=>$appId, 'step'=>'payment']));
@@ -1778,18 +1844,25 @@ try {
                     redirect(url('trademark', ['id'=>$appId]));
                 }
             }
-            $trademarkUnit = ($trademarkApplication && $trademarkApplication['status'] !== 'draft')
-                ? (float) ($trademarkApplication['unit_price_usd'] ?? trademark_price_usd())
-                : trademark_price_usd();
-            $trademarkFxRate = ($trademarkApplication && $trademarkApplication['status'] !== 'draft')
-                ? (float) ($trademarkApplication['fx_rate_used'] ?? fx_ngn_per_usd())
-                : (float) fx_ngn_per_usd();
-            $trademarkQuote = trademark_quote(
-                $trademarkData['classes'] ?? [],
-                $trademarkData['currency'] ?? 'USD',
-                $trademarkUnit,
-                $trademarkFxRate
-            );
+            $trademarkPricingError = '';
+            $trademarkFxRate = (float)($trademarkApplication['fx_rate_used'] ?? fx_ngn_per_usd());
+            if ($trademarkApplication && $trademarkApplication['status'] !== 'draft') {
+                // Never reprice an already-issued invoice using current settings.
+                $count=count(trademark_normalize_classes($trademarkData['classes']??[]));
+                $total=(float)$trademarkApplication['total_amount'];
+                $trademarkQuote=['count'=>$count,'currency'=>$trademarkApplication['pay_currency'],
+                    'total'=>$total,'unit_price'=>$count>0?round($total/$count,2):0,
+                    'usd_total'=>(float)$trademarkApplication['price_usd']];
+            } else {
+                $market=iworks_client_country_currency(current_user()) ?: 'NGN';
+                try { $trademarkQuote=trademark_market_quote($trademarkData['classes']??[], $market, $trademarkFxRate); }
+                catch(RuntimeException $error){
+                    $trademarkPricingError=$error->getMessage();
+                    $trademarkQuote=['count'=>count(trademark_normalize_classes($trademarkData['classes']??[])),
+                        'currency'=>$market,'total'=>0.0,'unit_price'=>0.0,'usd_total'=>0.0];
+                }
+            }
+            $trademarkUnit=(float)$trademarkQuote['unit_price'];
             $trademarkMethods = $trademarkStage === 'payment'
                 ? list_available_payment_methods_for_currency((string) ($trademarkApplication['pay_currency'] ?? 'USD'))
                 : [];
@@ -1828,6 +1901,7 @@ try {
             }
 
             $stats = counts_for_dashboard($user);
+            $dashboardOrders = array_slice(list_accessible_jobs($user, ['payment_status'=>'paid','per_page'=>10,'sort'=>'newest'])['items'] ?? [], 0, 6);
             $transactionOverview = null;
             if (has_role(['admin', 'finance'])) {
                 require_once __DIR__ . '/app/transaction_dashboard.php';
@@ -1844,10 +1918,9 @@ try {
 
         case 'services':
             require_roles(['admin', 'finance']);
+            if (($_GET['section']??'')==='cac-pricing') redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
             $serviceFormMode = in_array($_GET['action'] ?? '', ['new', 'edit'], true);
             $editService = null;
-            $serviceIntakeAttachments = [];
-            $intakeForms = list_intake_forms('all', '');
 
             if (method_is('POST')) {
                 require_csrf();
@@ -1860,6 +1933,50 @@ try {
                 try {
                     $serviceAction = (string) ($_POST['form_action'] ?? '');
 
+                    if ($serviceAction === 'save_trademark_pricing') {
+                        $service=get_service((int)($_POST['service_id']??0));
+                        if(($service['slug']??'')!=='trademark')throw new RuntimeException('Select the trademark service.');
+                        $rates=[];
+                        foreach(['ngn'=>100000000,'usd'=>100000] as $currency=>$limit){
+                            $raw=trim((string)($_POST['trademark_price_'.$currency.'_per_class']??''));
+                            $value=filter_var($raw,FILTER_VALIDATE_FLOAT);
+                            if($currency==='ngn'&&$raw===''){$rates[$currency]='';continue;}
+                            if($value===false||!is_finite((float)$value)||$value<1||$value>$limit)throw new RuntimeException('Enter valid fixed trademark prices per class.');
+                            $rates[$currency]=number_format((float)$value,2,'.','');
+                        }
+                        db()->beginTransaction();
+                        try{foreach($rates as $currency=>$value)set_setting('trademark_price_'.$currency.'_per_class',$value);db()->commit();}
+                        catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+                        flash('success','Trademark prices saved for new applications.');
+                        redirect(url('services',['action'=>'edit','id'=>(int)$service['id']]));
+                    }
+                    if ($serviceAction === 'save_service_market_price') {
+                        $service=get_service((int)($_POST['service_id']??0));$slug=(string)($service['slug']??'');
+                        if(!$service||!preg_match('/^[a-z0-9-]{1,100}$/D',$slug)||in_array($slug,['company-registration','trademark','cac-business-name'],true))throw new RuntimeException('Use the dedicated pricing policy.');
+                        $raw=trim((string)($_POST['usd_price']??''));$value=filter_var($raw,FILTER_VALIDATE_FLOAT);
+                        if($raw!==''&&($value===false||!is_finite((float)$value)||$value<=0||$value>1000000))throw new RuntimeException('Enter a positive fixed USD price or leave blank for a quote.');
+                        set_setting('service_usd_'.$slug,$raw===''?'0':number_format((float)$value,2,'.',''));
+                        flash('success','International service price saved for future orders.');
+                        redirect(url('services',['action'=>'edit','id'=>(int)$service['id']]));
+                    }
+                    if ($serviceAction === 'save_cac_diaspora_pricing') {
+                        $rates=[];
+                        foreach (['business','partner','company','growth','director','office','privacy'] as $key) {
+                            $value=filter_var($_POST['cac_diaspora_'.$key.'_usd']??null,FILTER_VALIDATE_FLOAT);
+                            if($value===false||!is_finite((float)$value)||$value<0||$value>100000)throw new RuntimeException('Enter valid USD registration prices.');
+                            $rates[$key]=round((float)$value,2);
+                        }
+                        if($rates['business']<=0||$rates['company']<=0||$rates['growth']<$rates['company'])throw new RuntimeException('Set positive base prices and a growth fee at least equal to the company fee.');
+                        db()->beginTransaction();
+                        try {
+                            foreach($rates as $key=>$value)set_setting('cac_diaspora_'.$key.'_usd',number_format($value,2,'.',''));
+                            set_setting('cac_diaspora_fixed_enabled',isset($_POST['cac_diaspora_fixed_enabled'])?'1':'0');
+                            set_setting('cac_stripe_adaptive_pricing',isset($_POST['cac_stripe_adaptive_pricing'])?'1':'0');
+                            db()->commit();
+                        } catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+                        flash('success','International CAC pricing preferences saved. Existing invoices remain unchanged.');
+                        redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
+                    }
                     if ($serviceAction === 'save_cac_pricing') {
                         $amounts = [];
                         foreach ([
@@ -1884,11 +2001,6 @@ try {
                         if ($amounts['cac_company_growth_ngn'] < $amounts['cac_company_base_ngn']) {
                             throw new RuntimeException('Growth-company pricing cannot be lower than the basic company fee.');
                         }
-                        $diasporaMultiplier = filter_var($_POST['diaspora_cac_service_multiplier'] ?? '1.6', FILTER_VALIDATE_FLOAT);
-                        if ($diasporaMultiplier === false || !is_finite((float)$diasporaMultiplier)
-                            || $diasporaMultiplier < 1.0 || $diasporaMultiplier > 4.0) {
-                            throw new RuntimeException('Set an overseas support multiplier between 1.0 and 4.0.');
-                        }
                         $virtualEnabled = isset($_POST['cac_virtual_address_enabled']);
                         $office = trim((string)($_POST['cac_virtual_address_details'] ?? ''));
                         if ($virtualEnabled && ($amounts['cac_virtual_address_ngn'] <= 0 || mb_safe_trim($office, 500) !== $office
@@ -1903,7 +2015,6 @@ try {
                                 if ($key === 'cac_company_base_ngn') continue;
                                 set_setting($key, number_format($value,2,'.',''));
                             }
-                            set_setting('diaspora_cac_service_multiplier', number_format((float)$diasporaMultiplier,2,'.',''));
                             set_setting('cac_virtual_address_enabled', $virtualEnabled ? '1' : '0');
                             set_setting('cac_virtual_address_details', $virtualEnabled ? $office : '');
                             db_execute("UPDATE services SET price=:price, currency='NGN' WHERE id=:id",
@@ -1914,7 +2025,7 @@ try {
                             throw $error;
                         }
                         flash('success', 'Unified Business Registration prices saved for future quotes. Existing invoices are unchanged.');
-                        redirect(url('services',['section'=>'cac-pricing']));
+                        redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
                     }
 
                     if ($serviceAction === 'save_service') {
@@ -1933,7 +2044,24 @@ try {
                             $payload['is_active'] = '1';
                             $payload['is_public'] = '1';
                         }
-                        save_service($payload, $serviceId);
+                        $saveMarket = array_key_exists('usd_price', $_POST) && !in_array($existingSlug,['company-registration','trademark'],true);
+                        if($saveMarket){
+                            $raw=trim((string)$_POST['usd_price']);
+                            $usd=filter_var($raw,FILTER_VALIDATE_FLOAT);
+                            if($raw!==''&&($usd===false||!is_finite((float)$usd)||round($usd,2)<=0||$usd>1000000))throw new RuntimeException('Enter a positive USD price, or leave blank to require a quote.');
+                            $domestic=filter_var($_POST['price']??null,FILTER_VALIDATE_FLOAT);
+                            if($domestic===false||!is_finite((float)$domestic)||$domestic<0||$domestic>100000000)throw new RuntimeException('Enter a valid Nigeria price.');
+                            $payload['currency']='NGN';
+                        }
+                        if($existingSlug==='trademark'){
+                            $payload['price']=$existing['price'];$payload['currency']=$existing['currency'];
+                        }
+                        db()->beginTransaction();
+                        try{
+                            $savedServiceId=save_service($payload, $serviceId);
+                            if($saveMarket){$savedService=get_service($savedServiceId);set_setting('service_usd_'.$savedService['slug'],$raw===''?'0':number_format($usd,2,'.',''));}
+                            db()->commit();
+                        }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
                         flash('success', $existingSlug === 'company-registration'
                             ? 'Business Registration content updated. Prices remain managed in the unified pricing panel.'
                             : 'Service saved.');
@@ -1957,9 +2085,6 @@ try {
 
             if (($_GET['action'] ?? '') === 'edit' && isset($_GET['id'])) {
                 $editService = get_service((int) $_GET['id']);
-                if ($editService) {
-                    $serviceIntakeAttachments = list_service_intake_forms((int) $editService['id']);
-                }
             }
 
             $services = array_values(array_filter(list_services(false), static fn(array $service): bool =>
@@ -1974,44 +2099,7 @@ try {
 
         case 'forms':
             require_roles(['admin']);
-            $formAction = strtolower(trim((string) ($_GET['action'] ?? '')));
-            $formStatusFilter = strtolower(trim((string) ($_GET['status'] ?? 'all')));
-            $formSearch = trim((string) ($_GET['q'] ?? ''));
-            $editIntakeForm = null;
-            $servicesForAttachment = list_services(false);
-
-            if (method_is('POST')) {
-                require_csrf();
-
-                try {
-                    $action = (string) ($_POST['form_action'] ?? '');
-
-                    if ($action === 'save_intake_form') {
-                        $formId = !empty($_POST['intake_form_id']) ? (int) $_POST['intake_form_id'] : null;
-                        $savedId = save_intake_form($_POST, (int) current_user()['id'], $formId);
-                        flash('success', 'Intake form saved successfully.');
-                        redirect(url('forms', ['action' => 'edit', 'id' => $savedId]));
-                    }
-                } catch (Throwable $e) {
-                    flash('error', $e->getMessage());
-                    if (!empty($_POST['intake_form_id'])) {
-                        redirect(url('forms', ['action' => 'edit', 'id' => (int) $_POST['intake_form_id']]));
-                    }
-                    redirect(url('forms'));
-                }
-
-                redirect(url('forms'));
-            }
-
-            if ($formAction === 'edit' && !empty($_GET['id'])) {
-                $editIntakeForm = get_intake_form((int) $_GET['id']);
-            }
-
-            $intakeFormsList = list_intake_forms($formStatusFilter, $formSearch);
-            $title = 'Intake Forms - ' . app_name();
-            require __DIR__ . '/views/partials/header.php';
-            require __DIR__ . '/views/forms.php';
-            require __DIR__ . '/views/partials/footer.php';
+            redirect(url('services'));
             break;
 
         case 'jobs':
@@ -2088,7 +2176,7 @@ try {
             }
             $jobFilters = [
                 'status' => strtolower(trim((string) ($_GET['status'] ?? ''))),
-                'payment_status' => strtolower(trim((string) ($_GET['payment_status'] ?? ''))),
+                'payment_status' => strtolower(trim((string) ($_GET['payment_status'] ?? 'paid'))),
                 'sort' => strtolower(trim((string) ($_GET['sort'] ?? 'newest'))),
                 'page' => $jobPage,
                 'per_page' => $jobPerPage,
@@ -2180,6 +2268,7 @@ try {
                                     throw new RuntimeException('Custom service orders require an administrator-approved quote before payment.');
                                 }
                             }
+                            $payload['description']=iw_service_checkout_description($requestedIds[0],$_POST);
                             $payload['client_id'] = (int) current_user()['id'];
                             $payload['service_id'] = $requestedIds[0];
                             $payload['title'] = (string)$requestedService['name'];
@@ -2305,6 +2394,10 @@ try {
             break;
 
         case 'job':
+            if (!is_logged_in() && !method_is('POST') && (int)($_GET['id']??0)>0) {
+                $_SESSION['iw_job_resume']=['id'=>(int)$_GET['id'],'preview_file'=>max(0,(int)($_GET['preview_file']??0)),
+                    'review'=>(string)($_GET['review']??'')==='1'?1:0,'at'=>time()];
+            }
             require_login();
             maybe_auto_close_delivered_jobs();
             $jobId = (int) ($_GET['id'] ?? 0);
@@ -2329,6 +2422,15 @@ try {
                 $ajaxResponse = null;
 
                 try {
+                    if ($action === 'service_progress') {
+                        iw_service_progress_publish($user,$jobId,(string)($_POST['event_code']??''),(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0));
+                        flash('success','Service update published.');
+                    }
+                    if ($action === 'cac_progress') {
+                        require_once __DIR__.'/app/cac_progress.php';
+                        iw_cac_progress_append($user,$jobId,(string)($_POST['event_code']??''),(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0),(string)($_POST['expected_event']??''));
+                        flash('success','Registration update saved.');
+                    }
                     if ($action === 'add_comment') {
                         $comment = trim($_POST['comment'] ?? '');
                         if ($comment !== '') {
@@ -2381,7 +2483,7 @@ try {
                         $agentId = (int) ($_POST['agent_id'] ?? 0);
                         if ($agentId > 0) {
                             assign_job_agent($jobId, $agentId, (int) $user['id']);
-                            flash('success', 'Agent assignment updated.');
+                            flash('success', 'Staff assignment updated.');
                         }
                     }
 
@@ -2401,6 +2503,9 @@ try {
                         }
                     }
 
+                    if ($action === 'request_order_review') {
+                        if (iw_job_review_request($jobId,(int)$user['id'],$user)) flash('success','Review request sent to the customer.');
+                    }
                     if ($action === 'submit_order_review') {
                         submit_job_review(
                             $jobId,
@@ -2457,9 +2562,10 @@ try {
 
             $job = get_job($jobId);
             $clientOrderReview = ((string) ($user['role'] ?? '') === 'client' && (int) ($job['client_id'] ?? 0) === (int) $user['id'])
+                || iw_job_review_can_request($user,$job)
                 ? job_review_for_order($jobId)
                 : null;
-            $comments = list_comments($jobId);
+            $comments = array_values(array_filter(list_comments($jobId),static fn(array $c):bool=>!iw_service_old_form_prompt($c)));
             $files = list_job_files($jobId);
             $logs = list_status_logs($jobId);
             $agentOptions = has_role(['admin']) ? list_users_by_role('agent') : [];
@@ -2467,8 +2573,21 @@ try {
             $cacLinked = schema_table_exists('cac_filing_applications')
                 ? db_one('SELECT id,client_id,kind FROM cac_filing_applications WHERE job_id=:job LIMIT 1',['job'=>$jobId])
                 : null;
+            $trademarkSubmitted = null;
+            if (($user['role']??'') !== 'client' && schema_table_exists('trademark_applications')) {
+                $submitted = db_one('SELECT * FROM trademark_applications WHERE job_id=:job LIMIT 1',['job'=>$jobId]);
+                if($submitted && trademark_can_view_application($user,$submitted,$job))$trademarkSubmitted=trademark_decode($submitted);
+            }
             $intakeSubmissions = list_job_intake_submissions_for_user($jobId, $user);
             $intakeSummary = intake_job_completion_summary($jobId);
+            $cacProgress = [];
+            if ($cacLinked) {
+                require_once __DIR__.'/app/cac_progress.php';
+                $cacProgress = iw_cac_progress_get($jobId);
+                if (($user['role']??'')==='client') {
+                    $comments = array_values(array_filter($comments,static fn(array $c):bool=>!(($c['comment_type']??'')==='system' && str_starts_with((string)($c['comment']??''),'Action required: Please complete the intake form(s) to enable processing.'))));
+                }
+            }
 
             $title = $job['job_code'] . ' - ' . app_name();
             require __DIR__ . '/views/partials/header.php';
@@ -2495,6 +2614,10 @@ try {
             if (!can_access_intake_submission($user, $intakeSubmission)) {
                 http_response_code(403);
                 exit('You do not have access to this intake submission.');
+            }
+            if (($user['role']??'')==='client') {
+                if (method_is('POST')) { http_response_code(409); header('Content-Type: application/json'); echo json_encode(['success'=>false,'message'=>'Post-payment forms are retired. Open your service for updates.']); break; }
+                redirect(url('job',['id'=>(int)$intakeSubmission['job_id']]));
             }
 
             if (method_is('POST')) {
@@ -2688,12 +2811,12 @@ try {
                 try {
                     if (($_POST['form_action'] ?? '') === 'create_agent') {
                         if (!has_role(['admin'])) {
-                            throw new RuntimeException('Only admin can create agents.');
+                            throw new RuntimeException('Only admin can create staff accounts.');
                         }
 
                         $email = trim($_POST['email'] ?? '');
                         if ($email === '' || find_user_by_email($email)) {
-                            throw new RuntimeException('Agent email is invalid or already exists.');
+                            throw new RuntimeException('Staff email is invalid or already exists.');
                         }
 
                         create_user([
@@ -2709,7 +2832,7 @@ try {
                             'bank_currency' => $_POST['bank_currency'] ?? default_currency(),
                         ]);
 
-                        flash('success', 'Agent user created.');
+                        flash('success', 'Staff account created.');
                         redirect(url('agents'));
                     }
                 } catch (Throwable $e) {
@@ -2719,7 +2842,7 @@ try {
             }
 
             $agents = list_users_by_role('agent');
-            $title = 'Agents - ' . app_name();
+            $title = 'Staff - ' . app_name();
             require __DIR__ . '/views/partials/header.php';
             require __DIR__ . '/views/agents.php';
             require __DIR__ . '/views/partials/footer.php';
@@ -2777,7 +2900,7 @@ try {
                     if ($action === 'open_agent_chat') {
                         $target = get_manageable_user($userId);
                         if (!$target || (string) ($target['role'] ?? '') !== 'agent') {
-                            throw new RuntimeException('Agent account not found for chat.');
+                            throw new RuntimeException('Staff account not found for chat.');
                         }
 
                         $threadId = ensure_chat_thread((int) current_user()['id'], $userId);
@@ -2826,7 +2949,7 @@ try {
                     if ($action === 'start_chat' && $user['role'] === 'admin') {
                         $agentId = (int) ($_POST['agent_id'] ?? 0);
                         if ($agentId <= 0) {
-                            throw new RuntimeException('Select an agent to start chat.');
+                            throw new RuntimeException('Select a staff member to start chat.');
                         }
 
                         $threadId = ensure_chat_thread((int) $user['id'], $agentId);
@@ -3067,6 +3190,17 @@ try {
                 if ($notification) {
                     mark_notification_read($openNotificationId, (int) $user['id']);
                     $target = trim((string) ($notification['target_url'] ?? ''));
+                    if (in_array((string)$user['role'],['admin','agent'],true)
+                        && (string)($notification['title'] ?? '') === 'New website quote/enquiry') {
+                        // Historical notifications had no lead ID; open the complete enquiry inbox.
+                        $parsed = parse_url($target);
+                        $query = [];
+                        parse_str((string)($parsed['query'] ?? ''),$query);
+                        if (($query['page'] ?? '') === 'website_inbox' && (int)($query['lead_id'] ?? 0)>0) {
+                            redirect(url('website_inbox',['lead_id'=>(int)$query['lead_id']]));
+                        }
+                        redirect(url('website_inbox'));
+                    }
                     if ($target !== '') {
                         redirect($target);
                     }
@@ -3374,7 +3508,7 @@ try {
 
                     if ($action === 'save_cac_pricing') {
                         flash('error', 'CAC pricing has moved to Services → Business Registration to avoid conflicting prices.');
-                        redirect(url('services',['section'=>'cac-pricing']));
+                        redirect(url('services',['action'=>'edit','id'=>(int)(get_service_by_slug('company-registration')['id']??0)]));
                     }
 
                     if ($action === 'save_rules') {
@@ -3382,14 +3516,9 @@ try {
                         $cooldown = max((int) ($_POST['withdrawal_cooldown_days'] ?? 14), 1);
                         $cryptoRefresh = max(5, min(30, (int) ($_POST['crypto_rates_refresh_minutes'] ?? 10)));
 
-                        $trademarkPrice = filter_var($_POST['trademark_price_usd_per_class'] ?? null, FILTER_VALIDATE_FLOAT);
-                        if ($trademarkPrice === false || $trademarkPrice < 1 || $trademarkPrice > 100000) {
-                            throw new RuntimeException('Trademark price per class must be between USD 1 and USD 100,000.');
-                        }
                         set_setting('withdrawal_minimum', (string) $minimum);
                         set_setting('withdrawal_cooldown_days', (string) $cooldown);
                         set_setting('crypto_rates_refresh_minutes', (string) $cryptoRefresh);
-                        set_setting('trademark_price_usd_per_class', number_format((float) $trademarkPrice, 2, '.', ''));
 
                         flash('success', 'Business rules updated.');
                     }

@@ -20,7 +20,9 @@ function default_currency():string{return 'NGN';}
 function payment_currency_options():array{return ['NGN','USD'];}
 function csrf_token():string{return 'safe-token';}
 function iworks_client_service_icon(array $service):string{return 'bi-briefcase';}
+function list_intake_forms_for_service(int $id,bool $active):array{return [];}
 require dirname(__DIR__).'/app/customer_service_policy.php';
+require dirname(__DIR__).'/app/service_delivery.php';
 
 $offer=static fn(string $slug,string $name,array $other=[]):array =>
     array_replace(['id'=>count($other)+8,'slug'=>$slug,'name'=>$name,'price'=>45000,

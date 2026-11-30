@@ -76,6 +76,51 @@ function cac_company_quote(int $directorCount, float $shareCapital = 1000000): f
     }
     return round($base + ($directorCount - 1) * cac_money_setting('cac_company_extra_director_ngn', 0), 2);
 }
+/** Independent overseas tariff. Disabled until an administrator approves it. */
+function cac_diaspora_fixed_enabled():bool {
+    return setting('cac_diaspora_fixed_enabled','0')==='1';
+}
+function cac_diaspora_rates():array {
+    $defaults=['business'=>99,'partner'=>39,'company'=>129,'growth'=>249,'director'=>25,'office'=>0,'privacy'=>0];
+    $rates=[];
+    foreach($defaults as $key=>$default){
+        $raw=setting('cac_diaspora_'.$key.'_usd',(string)$default);
+        if(!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<0||(float)$raw>100000)
+            throw new RuntimeException('International registration pricing is not configured.');
+        $rates[$key]=round((float)$raw,2);
+    }
+    if($rates['business']<=0||$rates['company']<=0||$rates['growth']<$rates['company'])
+        throw new RuntimeException('International registration pricing is not configured.');
+    return $rates;
+}
+function cac_diaspora_base_usd(string $kind,int $people,int $directors,float $capital=1000000):float {
+    $rates=cac_diaspora_rates();
+    return round($kind==='business'?$rates['business']+max(0,$people-1)*$rates['partner']:
+        ($capital>1000000?$rates['growth']:$rates['company'])+max(0,$directors-1)*$rates['director'],2);
+}
+/** New overseas quotes use an explicitly enabled, independent USD tariff. */
+function cac_market_start_price(float $ngn,string $kind,string $market,float $capital=1000000):float {
+    if($market!=='USD')return round($ngn,2);
+    if(!cac_diaspora_fixed_enabled())throw new RuntimeException('Contact iWorks for an international registration quote.');
+    return cac_diaspora_base_usd($kind,1,1,$capital);
+}
+function cac_market_extra_price(float $ngn,string $market,string $option=''):float {
+    if($market!=='USD')return round($ngn,2);
+    if(!cac_diaspora_fixed_enabled()||!in_array($option,['office','privacy'],true))
+        throw new RuntimeException('Contact iWorks for an international add-on quote.');
+    $rate=cac_diaspora_rates()[$option];
+    if($rate<=0)throw new RuntimeException('This optional service is not available in USD yet.');
+    return $rate;
+}
+function cac_market_partner_price(string $market):float {
+    if($market!=='USD')return cac_money_setting('cac_business_partner_extra_ngn',15000);
+    if(!cac_diaspora_fixed_enabled())throw new RuntimeException('International registration pricing is not configured.');
+    return cac_diaspora_rates()['partner'];
+}
+/** An acknowledgement token detects price changes; it is never a source of price authority. */
+function cac_quote_acknowledgement(array $quote):string {
+    return hash('sha256',implode('|',[(string)$quote['currency'],number_format((float)$quote['subtotal'],2,'.',''),number_format((float)$quote['tax_percent'],2,'.',''),number_format((float)$quote['total'],2,'.','')]));
+}
 function cac_filing_quote(string $kind, array $data): array {
     $people = is_array($data['people'] ?? null) ? $data['people'] : [];
     $directors = count(array_filter($people, static fn(array $person): bool =>
@@ -110,17 +155,22 @@ function cac_filing_quote(string $kind, array $data): array {
     $required = function_exists('iworks_client_country_currency')
         && is_array($actor) ? iworks_client_country_currency($actor) : '';
     if ($required !== '') $currency = $required;
-    if ($required === 'USD') {
-        $premium = (float)setting('diaspora_cac_service_multiplier', '1.6');
-        if (!is_finite($premium) || $premium < 1.0 || $premium > 4.0) {
-            throw new RuntimeException('International CAC pricing is not configured.');
-        }
-        // iWORKS support fee only; government and adviser fees must be
-        // separately disclosed, never incorrectly marked up as tax.
-        $subtotalNgn = round($subtotalNgn * $premium, 2);
-    }
+    $fixed = $currency === 'USD';
+    if($fixed&&!cac_diaspora_fixed_enabled())throw new RuntimeException('Contact iWorks for an international registration quote before payment.');
     $fx = max(1, fx_ngn_per_usd());
-    $subtotal = $currency === 'NGN' ? $subtotalNgn : round($subtotalNgn / $fx, 2);
+    $displayBase = $currency==='NGN'?$baseNgn:round($baseNgn/$fx,2);
+    $displayExtras = array_map(static fn($v)=>$currency==='NGN'?(float)$v:round($v/$fx,2),$extras);
+    if($fixed){
+        $displayBase=cac_diaspora_base_usd($kind,count($people),$directors,(float)($data['share_capital']??1000000));
+        $displayExtras=[
+            'registered_office'=>$addressChoice==='virtual'?cac_market_extra_price($extras['registered_office'],'USD','office'):0.0,
+            'privacy_advisory'=>!empty($data['privacy_advisory'])?$directors*cac_market_extra_price(0,'USD','privacy'):0.0,
+        ];
+        $subtotalNgn=round(($displayBase+array_sum($displayExtras))*$fx,2);
+    }
+    $subtotal = $fixed ? round($displayBase+array_sum($displayExtras),2) : ($currency === 'NGN' ? $subtotalNgn : round($subtotalNgn / $fx, 2));
+    // Reconcile the displayed breakdown exactly with existing invoice rounding.
+    $displayBase=round($subtotal-array_sum($displayExtras),2);
     $taxPercent = cac_filing_tax_percent();
     $taxAmount = round($subtotal * $taxPercent / 100, 2);
     $total = round($subtotal + $taxAmount, 2);
@@ -129,7 +179,7 @@ function cac_filing_quote(string $kind, array $data): array {
         'currency'=>$currency, 'subtotal'=>$subtotal, 'total'=>$total,
         'tax_percent'=>$taxPercent, 'tax_amount'=>$taxAmount,
         'base_ngn'=>$baseNgn, 'extras_ngn'=>$extras,
-        'subtotal_ngn'=>$subtotalNgn, 'fx'=>$fx,
+        'subtotal_ngn'=>$subtotalNgn, 'fx'=>$fx, 'display_base'=>$displayBase, 'display_extras'=>$displayExtras, 'fixed_diaspora'=>$fixed,
     ];
 }
 function cac_filing_decode(array $row): array {
@@ -345,7 +395,7 @@ function cac_filing_missing(array $row): array {
     }
     return $errors;
 }
-function cac_filing_checkout(int $clientId,int $id): int {
+function cac_filing_checkout(int $clientId,int $id,?string $reviewedQuote=null): int {
     db()->beginTransaction();
     try {
         $raw=db_one('SELECT * FROM cac_filing_applications WHERE id=:id AND client_id=:client FOR UPDATE',['id'=>$id,'client'=>$clientId]);
@@ -354,6 +404,7 @@ function cac_filing_checkout(int $clientId,int $id): int {
         $errors=cac_filing_missing($row);
         if($errors)throw new RuntimeException($errors[0]);
         $quote=cac_filing_quote((string)$row['kind'],$row['data']);
+        if($reviewedQuote!==null&&!hash_equals(cac_quote_acknowledgement($quote),$reviewedQuote))throw new RuntimeException('Your quotation has changed. Review the updated total before continuing to payment.');
         // One current product; legacy business-name service IDs remain for historic jobs.
         $slug='company-registration';
         $service=get_service_by_slug($slug);

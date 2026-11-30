@@ -3,6 +3,7 @@ $filing = is_array($cacDraft['data'] ?? null) ? $cacDraft['data'] : [];
 $people = is_array($filing['people'] ?? null) && $filing['people'] !== [] ? $filing['people'] : [[]];
 $documents = is_array($cacDraft['docs'] ?? null) ? $cacDraft['docs'] : [];
 $editable = !$cacDraft || ($cacDraft['status'] ?? '') === 'draft';
+$submittedPaid=($cacSubmittedJob['payment_status_effective']??$cacSubmittedJob['payment_status']??'')==='paid';
 $business = $filingKind === 'business';
 $virtualAddressAvailable = cac_virtual_address_eligible();
 $virtualOfficePrice = cac_money_setting('cac_virtual_address_ngn',0);
@@ -10,6 +11,19 @@ $privacyPerDirector = cac_money_setting('cac_privacy_advisory_per_director_ngn',
 $nameScreen = cac_name_review((string)($filing['first_choice'] ?? ''),$filingKind);
 $first = static fn(string $key): string => (string) ($filing[$key] ?? '');
 $clientCurrency = iworks_client_country_currency(current_user()) ?: 'NGN';
+$privacyAvailable=true;
+if($clientCurrency==='USD'){
+ try{cac_market_extra_price(0,'USD','office');}catch(Throwable $e){$virtualAddressAvailable=false;}
+ try{cac_market_extra_price(0,'USD','privacy');}catch(Throwable $e){$privacyAvailable=false;}
+}
+$displayOptionPrice=static function(float $amount,string $kind='extra')use($clientCurrency):string{
+    // The isolated view smoke test deliberately stubs the quote service.
+    if(!function_exists('cac_market_extra_price'))return '₦'.number_format($amount,0);
+    try {
+        $amount=$kind==='partner'?cac_market_partner_price($clientCurrency):cac_market_extra_price($amount,$clientCurrency,$kind);
+        return money($amount,$clientCurrency);
+    }catch(Throwable $e){return 'confirmed at review';}
+};
 $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 'growth') ? '2000000' : '1000000');
 ?>
 <div class="iw-client-heading iw-client-heading-row">
@@ -20,7 +34,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
     <p>Answer a few questions at a time. Save your draft, add documents and review the final quote before paying.</p>
     <a class="iw-client-subtle-link" href="<?= e(url('cac_filing')) ?>">Change registration pathway</a>
   </div>
-  <span class="iw-client-status" data-state="<?= $editable ? 'draft' : 'payment' ?>"><?= $editable ? 'Draft application' : 'Awaiting payment' ?></span>
+  <span class="iw-client-status" data-state="<?= $editable ? 'draft' : 'payment' ?>"><?= $editable ? 'Draft application' : ($submittedPaid?'Application received':'Awaiting payment') ?></span>
 </div>
 <nav class="iw-cac-journey-progress" id="cacJourneyProgress" aria-label="Registration progress" hidden>
   <button type="button" data-cac-jump="1" aria-current="step"><span>1</span><strong>Business</strong></button>
@@ -34,9 +48,13 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
     <?php if (!$editable): ?>
       <section class="iw-tm-panel">
         <h2>Application submitted to iWorks</h2>
-        <p>Your registration request has been saved for processing. Payment is required before iWorks begins filing.</p>
+        <p><?= $submittedPaid?'Your payment is confirmed. Follow your registration journey for the latest progress. All submitted details stay with your service.':'Your registration request has been saved. Complete payment to begin processing.' ?></p>
+        <dl><dt>First proposed name</dt><dd><?= e((string)($filing['first_choice']??'')) ?></dd><dt>Second proposed name</dt><dd><?= e((string)($filing['second_choice']??'')) ?></dd></dl>
+        <?php if ($submittedPaid && !empty($cacSubmittedJob)): ?>
+          <a href="<?= e(url('job',['id'=>(int)$cacSubmittedJob['id']])) ?>" class="iw-client-button">Track registration <i class="bi bi-arrow-right"></i></a>
+        <?php endif; ?>
         <?php if (!empty($cacDraft['invoice_id'])): ?>
-          <a href="<?= e('invoice.php?id=' . (int)$cacDraft['invoice_id']) ?>" class="iw-client-button">Review and pay invoice</a>
+          <a href="<?= e('invoice.php?id=' . (int)$cacDraft['invoice_id']) ?>" class="iw-client-button iw-client-button-soft"><?= $submittedPaid?'View invoice':'Review and pay invoice' ?></a>
         <?php endif; ?>
       </section>
     <?php else: ?>
@@ -55,7 +73,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               <option value="partnership" <?= $first('structure')==='partnership'?'selected':'' ?>>Partnership — 2 or more proprietors</option>
             </select>
           </div>
-          <p class="iw-cac-explain">Partnership pricing adds ₦<?= e(number_format(cac_money_setting('cac_business_partner_extra_ngn',15000),0)) ?> for each additional proprietor after the first. A sole proprietor cannot add partners.</p>
+          <p class="iw-cac-explain">Partnership pricing adds <?= e($displayOptionPrice(cac_money_setting('cac_business_partner_extra_ngn',15000),'partner')) ?> for each additional proprietor after the first. A sole proprietor cannot add partners.</p>
           <?php else: ?>
           <div class="iw-tm-fields">
             <div class="iw-tm-field"><label>Company type</label>
@@ -122,7 +140,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               <select id="cacAddressMode" name="filing[address_mode]">
                 <option value="own" <?= $first('address_mode')!=='virtual'?'selected':'' ?>>Use my own traceable Nigerian office address</option>
                 <?php if($virtualAddressAvailable): ?>
-                  <option value="virtual" <?= $first('address_mode')==='virtual'?'selected':'' ?>>Use iWorks managed registered office (+₦<?= e(number_format($virtualOfficePrice,0)) ?>)</option>
+                  <option value="virtual" <?= $first('address_mode')==='virtual'?'selected':'' ?>>Use iWorks managed registered office (+<?= e($displayOptionPrice($virtualOfficePrice,'office')) ?>)</option>
                 <?php endif; ?>
               </select>
               <textarea id="cacAddress" rows="2" name="filing[business_address]" required <?= $first('address_mode')==='virtual'?'readonly':'' ?>><?= e($first('business_address')) ?></textarea>
@@ -135,11 +153,11 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
                 <?php endif; ?>
               </small>
             </div>
-            <?php if (!$business): ?>
+            <?php if (!$business && $privacyAvailable): ?>
             <div class="iw-tm-field iw-tm-field-full iw-cac-advisory">
               <label class="iw-cac-checkbox">
                 <input type="checkbox" name="filing[privacy_advisory]" value="1" <?= !empty($filing['privacy_advisory'])?'checked':'' ?>>
-                Add optional director privacy and registered-address advisory (+₦<?= e(number_format($privacyPerDirector,0)) ?> per director)
+                Add optional director privacy and registered-address advisory (+<?= e($displayOptionPrice($privacyPerDirector,'privacy')) ?> per director)
               </label>
               <p class="iw-cac-explain">Advisory only: personal data minimisation and lawful address arrangements. This does <strong>not</strong> hide names or beneficial ownership information CAC must make public. No secrecy or registration outcome is guaranteed.</p>
             </div>
@@ -232,12 +250,12 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
       <?php if ($cacDraft): ?>
       <section class="iw-tm-panel iw-cac-documents iw-cac-journey-step" data-cac-stage="4">
         <div class="iw-tm-panel-head"><span class="iw-tm-section-number">4</span><div><h2>Secure documents</h2>
-          <p>Attach an ID, a passport photograph and a signed image for each person. Documents save immediately.</p></div></div>
+          <p>Attach an ID, a passport photograph and a signature for each person (sign on screen or upload an image). Documents save immediately.</p></div></div>
         <?php foreach ($people as $i=>$person): ?>
           <div class="iw-cac-doc-person">
             <h3><?= e((string)($person['full_name']??('Person '.($i+1)))) ?> <small>Person <?= $i+1 ?></small></h3>
             <div class="iw-cac-doc-grid">
-              <?php foreach (['id'=>'Government ID','photo'=>'Passport photograph','signature'=>'Signature image'] as $type=>$label): ?>
+              <?php foreach (['id'=>'Government ID','photo'=>'Passport photograph'] as $type=>$label): ?>
                 <?php $saved=$documents[$i][$type]??null; ?>
                 <label class="iw-cac-doc-label">
                   <span><i class="bi <?= $type==='id'?'bi-person-vcard':($type==='photo'?'bi-person-square':'bi-pen') ?>"></i> <?= e($label) ?></span>
@@ -249,8 +267,8 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
                 </label>
               <?php endforeach; ?>
             </div>
-            <details class="iw-cac-draw" data-cac-draw data-person="<?= $i ?>">
-              <summary><i class="bi bi-vector-pen"></i> Or draw your signature on screen</summary>
+            <details class="iw-cac-draw" open data-cac-draw data-person="<?= $i ?>">
+              <summary><i class="bi bi-vector-pen"></i> Sign on screen (recommended)</summary>
               <p>Sign using a mouse, finger or stylus. Only the person named above should provide their signature.</p>
               <canvas width="540" height="175" aria-label="Draw signature for person <?= $i+1 ?>"></canvas>
               <div class="iw-cac-sign-actions">
@@ -259,6 +277,14 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
               </div>
               <small data-cac-sign-status></small>
             </details>
+            <details class="iw-cac-sign-upload"><summary>Upload a signature image instead</summary>
+              <?php $saved=$documents[$i]['signature']??null; ?>
+              <label class="iw-cac-doc-label"><span>Signature image</span>
+                <input type="file" accept=".jpg,.jpeg,.png" data-cac-upload data-person="<?= $i ?>" data-type="signature" aria-label="Upload signature for person <?= $i+1 ?>">
+                <small>Use a clear signature image · max 5MB</small>
+              </label>
+            </details>
+            <p data-cac-file-status="<?= $i ?>-signature" class="<?= $saved?'iw-cac-success':'' ?>"><?= $saved?'Signature saved: '.e((string)($saved['name']??'Signature')):'Signature not yet saved' ?></p>
           </div>
         <?php endforeach; ?>
       </section>
@@ -271,7 +297,9 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
           <p>Verify names and documents before generating an invoice. CAC filing starts only after payment verification.</p></div></div>
         <?php if ($cacQuote): ?>
           <div class="iw-cac-total"><span>Total iWorks service and selected add-ons</span><strong><?= e(money((float)$cacQuote['total'],$cacQuote['currency'])) ?></strong>
-            <small>Base filing support: ₦<?= e(number_format((float)$cacQuote['base_ngn'],0)) ?><?php if(($cacQuote['extras_ngn']['registered_office'] ?? 0)>0): ?> · Registered office: ₦<?= e(number_format((float)$cacQuote['extras_ngn']['registered_office'],0)) ?><?php endif; ?><?php if(($cacQuote['extras_ngn']['privacy_advisory'] ?? 0)>0): ?> · Privacy advisory: ₦<?= e(number_format((float)$cacQuote['extras_ngn']['privacy_advisory'],0)) ?><?php endif; ?></small>
+            <small>Base filing support: <?= e(money((float)$cacQuote['display_base'],$cacQuote['currency'])) ?><?php foreach(['registered_office'=>'Registered office','privacy_advisory'=>'Privacy advisory'] as $key=>$label): if(($cacQuote['display_extras'][$key]??0)>0): ?> · <?= e($label) ?>: <?= e(money((float)$cacQuote['display_extras'][$key],$cacQuote['currency'])) ?><?php endif; endforeach; ?></small>
+            <?php if((float)$cacQuote['tax_amount']>0): ?><small>Tax: <?= e(money((float)$cacQuote['tax_amount'],$cacQuote['currency'])) ?></small><?php endif; ?>
+            <?php if($cacQuote['currency']==='USD'&&setting('cac_stripe_adaptive_pricing','0')==='1'): ?><small>Eligible local currencies may be offered by Stripe at payment, including EUR or GBP. Stripe displays its rate and any conversion charge before you pay.</small><?php endif; ?>
             <small><?= $business ? e(ucfirst((string)($filing['structure']??'sole'))) . ' · ' . count($people) . ' proprietor(s)' : count($people) . ' director(s)/owner(s)' ?></small>
           </div>
         <?php endif; ?>
@@ -290,6 +318,7 @@ $startShareCapital = (string) (($cacDraft === null && ($_GET['tier'] ?? '') === 
           onsubmit="return confirm('Submit this CAC registration request to iWorks and generate a payable invoice?');">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="form_action" value="checkout">
+          <input type="hidden" name="reviewed_quote" value="<?= $cacQuote?e(cac_quote_acknowledgement($cacQuote)):'' ?>">
           <label class="iw-cac-checkbox"><input type="checkbox" required>
             I confirm that the information is correct, each person consented to their documents and signature, and I understand iWorks will prepare the CAC submission after payment.</label>
           <button type="submit" class="iw-client-button" <?= $cacErrors!==[]?'disabled':'' ?>>Review completed · Continue to payment <i class="bi bi-arrow-right"></i></button>

@@ -2,7 +2,7 @@
 $user = current_user();
 $jobFilters = is_array($jobFilters ?? null) ? $jobFilters : [];
 $jobStatusOptions = job_status_options();
-$jobPaymentOptions = ['unpaid', 'partial', 'paid', 'refunded'];
+$jobPaymentOptions = ['all','unpaid', 'partial', 'paid', 'refunded'];
 $jobSortOptions = [
     'newest' => 'Newest first',
     'oldest' => 'Oldest first',
@@ -12,6 +12,7 @@ $jobSortOptions = [
     'payment' => 'Sort by payment',
 ];
 $paymentStatusLabels = [
+    'all'=>'All payments',
     'partial' => 'Partially Paid',
 ];
 $jobPerPageOptions = [10, 25, 50, 100];
@@ -41,12 +42,12 @@ $jobPaginationBase = [
 $jobActionUrl = url('jobs', array_merge($jobPaginationBase, ['p' => $currentJobPage]));
 $isAdminJobsPage = has_role(['admin']);
 $hasJobFilters = (string) ($jobFilters['status'] ?? '') !== ''
-    || (string) ($jobFilters['payment_status'] ?? '') !== ''
+    || !in_array((string) ($jobFilters['payment_status'] ?? 'paid'), ['', 'paid'], true)
     || (string) ($jobFilters['sort'] ?? 'newest') !== 'newest'
     || $jobPerPageCurrent !== 10;
 ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h4 mb-0"><?= $user['role'] === 'client' ? 'My Orders' : 'Jobs' ?></h1>
+  <h1 class="h4 mb-0"><?= $user['role'] === 'client' ? 'My Orders' : 'Service orders' ?></h1>
   <div class="d-flex align-items-center gap-2">
     <button class="btn btn-sm btn-outline-secondary mobile-filter-toggle" type="button" id="jobFilterToggle" aria-label="Open job filters">
       <i class="bi bi-list"></i>
@@ -57,6 +58,7 @@ $hasJobFilters = (string) ($jobFilters['status'] ?? '') !== ''
   </div>
 </div>
 
+<?php if(has_role(['admin','finance'])): ?><div class="d-flex flex-wrap gap-2 mb-3" aria-label="Order payment filters"><?php foreach(['paid'=>'Paid orders','unpaid'=>'Awaiting payment','partial'=>'Part paid','refunded'=>'Refunded','all'=>'All orders'] as $key=>$label): ?><a class="btn btn-sm <?= (string)($jobFilters['payment_status']??'paid')===$key?'btn-primary':'btn-outline-secondary' ?>" href="<?= e(url('jobs',['payment_status'=>$key])) ?>"><?= e($label) ?></a><?php endforeach; ?></div><?php endif; ?>
 <div class="card mb-3 mobile-filter-panel <?= $hasJobFilters ? 'open' : '' ?>" id="jobFilterPanel">
   <div class="card-body py-3">
     <form class="row g-2 align-items-end" method="get" action="index.php">
@@ -74,7 +76,7 @@ $hasJobFilters = (string) ($jobFilters['status'] ?? '') !== ''
       <div class="col-sm-6 col-lg-3">
         <label class="form-label mb-1">Payment</label>
         <select class="form-select" name="payment_status">
-          <option value="">All payments</option>
+
           <?php foreach ($jobPaymentOptions as $payment): ?>
             <option value="<?= e($payment) ?>" <?= selected_if($payment, (string) ($jobFilters['payment_status'] ?? '')) ?>><?= e($paymentStatusLabels[$payment] ?? ucwords(str_replace('_', ' ', $payment))) ?></option>
           <?php endforeach; ?>
@@ -179,7 +181,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
           <div class="service-catalog-filters" id="serviceCategoryChips">
             <button type="button" class="btn btn-sm btn-dark active" data-service-filter="all">All Services (<?= (int) ($serviceCategoryCounts['all'] ?? 0) ?>)</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-service-filter="filing"><i class="bi bi-file-earmark-text me-1"></i>Filing Services (<?= (int) ($serviceCategoryCounts['filing'] ?? 0) ?>)</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-service-filter="agent"><i class="bi bi-people me-1"></i>Agent Services (<?= (int) ($serviceCategoryCounts['agent'] ?? 0) ?>)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-service-filter="agent"><i class="bi bi-people me-1"></i>Staff Services (<?= (int) ($serviceCategoryCounts['agent'] ?? 0) ?>)</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-service-filter="payment"><i class="bi bi-credit-card me-1"></i>Payment Services (<?= (int) ($serviceCategoryCounts['payment'] ?? 0) ?>)</button>
           </div>
         </div>
@@ -398,7 +400,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
             </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label">Assign agent (optional)</label>
+            <label class="form-label">Assign staff (optional)</label>
             <select class="form-select" name="agent_id">
               <option value="">Later / job pool</option>
               <?php foreach ($agentOptions as $agent): ?>
@@ -473,13 +475,13 @@ foreach ($serviceOptions as $serviceOptionRow) {
 
 <?php if ($compactClientList): ?>
 <div class="d-flex align-items-center justify-content-between mb-2 mt-3">
-  <h2 class="h6 mb-0">Recent jobs</h2>
+  <h2 class="h6 mb-0">Service orders</h2>
   <a class="btn btn-sm btn-outline-primary" href="<?= e(url('jobs')) ?>">View all Jobs List<?= $jobsTableTotal > 0 ? ' (' . (int) $jobsTableTotal . ')' : '' ?></a>
 </div>
 <?php endif; ?>
 
 <?php if ($isAdminJobsPage): ?>
-<div class="card mb-3">
+<details class="card mb-3 iw-service-collapsible"><summary>Manage selected orders</summary>
   <div class="card-body py-3">
     <form method="post" action="<?= e($jobActionUrl) ?>" id="jobsBulkForm" class="row g-2 align-items-end">
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -511,7 +513,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
       </div>
     </form>
   </div>
-</div>
+</details>
 <?php endif; ?>
 
 <div class="card">
@@ -526,7 +528,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
         <?php endif; ?>
         <th>Job</th>
         <th>Client</th>
-        <th>Agent</th>
+        <th>Assigned staff</th>
         <th>Status</th>
         <th>Payment</th>
         <th>Amount</th>
@@ -543,7 +545,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
           $canAdminDeleteJob = (($user['role'] ?? '') === 'admin');
           $jobAssigneeLabel = !empty($job['managed_by_admin_name'])
             ? ('Admin: ' . (string) $job['managed_by_admin_name'])
-            : ((string) ($job['agent_name'] ?: 'Job pool'));
+            : ((string) ($job['agent_name'] ?: 'Service pool'));
         ?>
         <tr class="<?= ($job['agent_id'] === null && empty($job['managed_by_admin_id'])) ? 'job-pool-row' : '' ?>">
           <?php if ($isAdminJobsPage): ?>
@@ -562,7 +564,7 @@ foreach ($serviceOptions as $serviceOptionRow) {
             <div class="small text-muted"><?= e($job['service_name']) ?></div>
           </td>
           <td data-label="Client"><?= e($job['client_name']) ?></td>
-          <td data-label="Agent"><?= e($jobAssigneeLabel) ?></td>
+          <td data-label="Assigned staff"><?= e($jobAssigneeLabel) ?></td>
           <td data-label="Status"><?= status_badge($job['status']) ?></td>
           <td data-label="Payment"><?= status_badge($jobPaymentStatus) ?></td>
           <td data-label="Amount"><?= e(money((float) $job['amount'], $job['currency'] ?? default_currency())) ?></td>

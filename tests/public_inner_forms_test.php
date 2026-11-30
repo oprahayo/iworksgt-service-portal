@@ -42,7 +42,7 @@ assert_public(str_contains($track,'name="job_code"'), 'Job lookup code field mis
 assert_public(str_contains($track,'name="identifier"'), 'Job lookup customer verification field missing.');
 assert_public(str_contains($track,'name="csrf_token" value="test-csrf-value"'), 'Track CSRF missing.');
 assert_public(str_contains($track,'JOB-2026-001'), 'Verified tracking result should render.');
-assert_public(str_contains($track,'Business registration'), 'Tracking service summary missing.');
+assert_public(!str_contains($track,'Business registration')&&!str_contains($track,'<dt>Payment</dt>'), 'Public tracking must expose status only.');
 assert_public(str_contains($track,'/portal/login'), 'Authenticated details link should remain.');
 assert_public(!str_contains($track,'name="message"'), 'Track form should not include the contact form.');
 assert_public(substr_count($track,'<section') === 3, 'Track should contain intro, form and one concise service CTA only.');

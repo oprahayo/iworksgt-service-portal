@@ -115,7 +115,7 @@ $hasPayoutFilters = (string) ($payoutFilters['status'] ?? '') !== ''
         <th style="width: 52px;">
           <input class="form-check-input" type="checkbox" id="payoutSelectAll" aria-label="Select all payouts">
         </th>
-        <th>Agent</th>
+        <th>Staff</th>
         <th>Job</th>
         <th>Service</th>
         <th>Commission</th>

@@ -53,6 +53,13 @@ function iworks_seo_jsonld(string $type, array $record, string $canonical, strin
             'url' => $canonical,
             'provider' => $provider,
         ];
+        if (($record['slug']??'')==='business-launch') {
+            require_once __DIR__.'/business_launch.php';
+            $obj['offers']=[];
+            foreach(iw_business_launch_plans() as $plan)foreach(['NGN','USD'] as $market){
+                $obj['offers'][]=['@type'=>'Offer','name'=>$plan['name'].' — standard scope','priceCurrency'=>$market,'price'=>(string)$plan[$market],'url'=>$canonical,'description'=>'Professional fee only; statutory charges and foreign participation assessed separately.'];
+            }
+        }
         $price = (float) ($record['price'] ?? 0);
         $currency = strtoupper(trim((string) ($record['currency'] ?? 'NGN')));
         if ((string) ($record['slug'] ?? '') === 'trademark') {
@@ -153,6 +160,7 @@ function iworks_seo_sitemap_xml(array $services, array $pages, array $posts, arr
     };
     $add(public_url('home'));
     $add(public_url('services'));
+    $add(public_url('service',['slug'=>'business-launch']));
     foreach ($pages as $record) {
         $slug = trim((string) ($record['slug'] ?? ''));
         // The tracking form and authenticated account routes are deliberately not indexed.

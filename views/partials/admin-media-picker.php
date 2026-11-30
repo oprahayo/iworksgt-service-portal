@@ -35,6 +35,8 @@ if (!function_exists('admin_media_picker_assets')) {
                 'mime' => trim((string) ($asset['mime'] ?? '')),
                 'size_bytes' => (int) ($asset['size_bytes'] ?? 0),
                 'created_at' => (string) ($asset['created_at'] ?? ''),
+                'width' => (int) ($asset['width'] ?? 0),
+                'height' => (int) ($asset['height'] ?? 0),
             ];
         }
         return $items;
@@ -109,32 +111,31 @@ if (!function_exists('render_admin_media_modal')) {
 
         $assets = admin_media_picker_assets($mediaAssets);
         ?>
-        <div class="frontend-media-modal" id="<?= e($modalId) ?>" hidden>
+        <?php render_iw_media_upload_script(); ?>
+        <div class="frontend-media-modal iw-media-picker" id="<?= e($modalId) ?>" hidden>
           <div class="frontend-media-modal-backdrop" data-media-modal-close></div>
           <div class="frontend-media-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="<?= e($modalId) ?>Title">
             <div class="frontend-media-modal-header">
               <div>
                 <h2 id="<?= e($modalId) ?>Title" class="h5 mb-1">Media Library</h2>
-                <p class="text-muted mb-0">Browse existing media or upload a new image.</p>
+                <p class="text-muted mb-0">Choose an image from your library.</p>
               </div>
               <div class="d-flex gap-2 align-items-center">
                 <a class="btn btn-sm btn-outline-secondary" href="<?= e(url('media')) ?>">Open full library</a>
                 <button class="btn btn-outline-secondary btn-sm" type="button" data-media-modal-close>
-                  <i class="bi bi-x-lg"></i>
+                  <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Close media library</span>
                 </button>
               </div>
             </div>
 
             <div class="frontend-media-modal-body">
-              <form class="frontend-media-modal-upload" method="post" action="<?= e($uploadAction) ?>" enctype="multipart/form-data">
+              <div class="iw-picker-tools"><button type="button" class="btn btn-outline-primary btn-sm" data-iw-picker-upload>Add new</button><input type="search" class="form-control" data-iw-picker-search placeholder="Search images" aria-label="Search images"></div>
+              <form hidden class="frontend-media-modal-upload iw-media-upload" method="post" action="<?= e($uploadAction) ?>" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="form_action" value="upload_media">
                 <input type="hidden" name="return_to" value="<?= e($returnTo) ?>">
-                <label class="form-label mb-1">Upload new image(s)</label>
-                <div class="frontend-media-modal-upload-row">
-                  <input class="form-control form-control-sm" type="file" name="media_files[]" accept="image/*" multiple required>
-                  <button class="btn btn-primary btn-sm" type="submit">Upload</button>
-                </div>
+                <div class="iw-media-drop" data-iw-media-drop><strong>Drop images here</strong><label class="btn btn-sm btn-outline-primary iw-media-choose">Select files<input class="visually-hidden" type="file" name="media_files[]" accept=".jpg,.jpeg,.png,.webp,.gif" multiple></label><small>Maximum 5 MB each</small></div>
+                <p data-iw-upload-status role="status" class="small mb-0"></p>
               </form>
 
               <div class="frontend-media-modal-grid" data-media-library-grid>
@@ -155,15 +156,7 @@ if (!function_exists('render_admin_media_modal')) {
                       <img src="<?= e((string) $asset['url']) ?>" alt="<?= e((string) $asset['label']) ?>" loading="lazy">
                       <span><?= e((string) $asset['label']) ?></span>
                     </button>
-                    <?php if (has_role(['admin'])): ?>
-                      <form method="post" action="<?= e(url('media')) ?>" class="frontend-media-modal-delete" onsubmit="return confirm('Delete this media file?');">
-                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                        <input type="hidden" name="form_action" value="delete_media">
-                        <input type="hidden" name="media_id" value="<?= (int) $asset['id'] ?>">
-                        <input type="hidden" name="return_to" value="<?= e($returnTo) ?>">
-                        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                      </form>
-                    <?php endif; ?>
+
                   </div>
                 <?php endforeach; ?>
               </div>
@@ -190,7 +183,7 @@ if (!function_exists('render_admin_media_modal')) {
           var activePicker = null;
           var selectedId = '';
 
-          var assets = <?= json_encode($assets, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+          var assets = <?= json_encode($assets, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?>;
           var map = {};
           assets.forEach(function (item) { map[String(item.id)] = item; });
 
@@ -219,7 +212,7 @@ if (!function_exists('render_admin_media_modal')) {
             previewNode.classList.add('is-empty');
             previewNode.textContent = emptyLabel;
             if (labelNode) labelNode.textContent = emptyLabel;
-            input.value = '';
+            // A saved asset may be outside the current picker window; do not erase its ID.
           }
 
           function renderModalPreview(id) {
@@ -244,7 +237,8 @@ if (!function_exists('render_admin_media_modal')) {
           function selectTile(id) {
             selectedId = id ? String(id) : '';
             modal.querySelectorAll('[data-library-item]').forEach(function (tile) {
-              tile.classList.toggle('is-selected', (tile.getAttribute('data-media-id') || '') === selectedId);
+              const selected=(tile.getAttribute('data-media-id') || '') === selectedId;
+              tile.classList.toggle('is-selected',selected);tile.setAttribute('aria-pressed',String(selected));
             });
             applyBtn.disabled = selectedId === '';
             renderModalPreview(selectedId);
@@ -256,11 +250,13 @@ if (!function_exists('render_admin_media_modal')) {
             selectTile(selectedInput ? selectedInput.value : '');
             modal.hidden = false;
             document.body.classList.add('modal-open');
+            modal.querySelector('[data-iw-picker-search]')?.focus();
           }
 
           function closeModal() {
             modal.hidden = true;
             document.body.classList.remove('modal-open');
+            activePicker?.querySelector('[data-media-open]')?.focus();
             activePicker = null;
             selectedId = '';
           }
@@ -319,6 +315,13 @@ if (!function_exists('render_admin_media_modal')) {
             }
           });
 
+          const uploadForm=modal.querySelector('.iw-media-upload'),search=modal.querySelector('[data-iw-picker-search]');
+          modal.querySelector('[data-iw-picker-upload]').addEventListener('click',()=>{uploadForm.hidden=!uploadForm.hidden;});
+          search.addEventListener('input',()=>{const q=search.value.toLowerCase().trim();grid.querySelectorAll('[data-library-item]').forEach(tile=>tile.parentElement.hidden=!(tile.dataset.mediaLabel||'').toLowerCase().includes(q));});
+          window.IwMediaUpload.bind(uploadForm,function(items){
+            items.forEach(item=>{map[String(item.id)]=item;const wrap=document.createElement('div');wrap.className='frontend-media-modal-tile-wrap';const tile=document.createElement('button');tile.type='button';tile.className='frontend-media-modal-tile';tile.dataset.libraryItem='';tile.dataset.mediaId=item.id;tile.dataset.mediaLabel=item.label;tile.dataset.mediaUrl=item.url;const image=document.createElement('img');image.src=item.url;image.alt=item.label;const span=document.createElement('span');span.textContent=item.label;tile.append(image,span);wrap.append(tile);grid.prepend(wrap);});
+            search.value='';search.dispatchEvent(new Event('input'));if(items.length)selectTile(items[0].id);
+          });
           window.AdminMediaPicker = window.AdminMediaPicker || {};
           window.AdminMediaPicker.bind = bindPickers;
           bindPickers(document);
@@ -326,4 +329,23 @@ if (!function_exists('render_admin_media_modal')) {
         </script>
         <?php
     }
+}
+
+if (!function_exists('render_iw_media_upload_script')) {
+function render_iw_media_upload_script():void { ?>
+<script>
+window.IwMediaUpload=window.IwMediaUpload||{bind:function(form,onUploaded){
+ const input=form.querySelector('input[type=file]'),drop=form.querySelector('[data-iw-media-drop]'),status=form.querySelector('[data-iw-upload-status]');
+ if(!input||!drop||!status||form.dataset.iwUploadBound)return;form.dataset.iwUploadBound='1';let busy=false;
+ async function upload(files){if(busy||!files.length)return;busy=true;input.disabled=true;const added=[],errors=[];
+ try{for(let i=0;i<files.length;i++){const f=files[i];status.textContent='Uploading '+(i+1)+' of '+files.length+'…';
+ if(f.size>5*1024*1024){errors.push(f.name+': larger than 5 MB');continue;}
+ const data=new FormData();data.append('csrf_token',form.elements.csrf_token.value);data.append('form_action','upload_media');data.append('media_ajax','1');data.append('media_files[]',f);
+ try{const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin',headers:{Accept:'application/json'}});const result=await response.json();if(!response.ok||!result.ok||!Array.isArray(result.assets))throw Error(result.message||'Upload failed');added.push(...result.assets);onUploaded(result.assets);}catch(e){errors.push(f.name+': '+(e.message||'Upload failed'));}
+ }}finally{input.disabled=false;input.value='';busy=false;status.textContent=added.length+' uploaded.'+(errors.length?' '+errors.join('; '):'');}}
+ input.addEventListener('change',()=>upload(Array.from(input.files||[])));form.addEventListener('submit',e=>{e.preventDefault();upload(Array.from(input.files||[]));});
+ drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('is-dragover');});drop.addEventListener('dragleave',()=>drop.classList.remove('is-dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('is-dragover');upload(Array.from(e.dataTransfer.files||[]));});
+}};
+</script>
+<?php }
 }

@@ -41,7 +41,7 @@
                 <div class="fw-semibold">
                   <?= e($authorName) ?>
                   <?php if (role_has_admin_access((string) ($post['author_role'] ?? ''))): ?><span class="badge text-bg-dark ms-1">Admin</span><?php endif; ?>
-                  <?php if (($post['author_role'] ?? '') === 'agent'): ?><span class="badge text-bg-primary ms-1">Agent</span><?php endif; ?>
+                  <?php if (($post['author_role'] ?? '') === 'agent'): ?><span class="badge text-bg-primary ms-1">Staff</span><?php endif; ?>
                 </div>
                 <div class="small text-muted"><?= e((string) $post['created_at']) ?></div>
               </div>
@@ -110,7 +110,7 @@
                   <div class="small text-muted">
                     <?= e((string) $comment['user_name']) ?>
                     <?php if (role_has_admin_access((string) ($comment['user_role'] ?? ''))): ?><span class="badge text-bg-dark">Admin</span><?php endif; ?>
-                    <?php if (($comment['user_role'] ?? '') === 'agent'): ?><span class="badge text-bg-primary">Agent</span><?php endif; ?>
+                    <?php if (($comment['user_role'] ?? '') === 'agent'): ?><span class="badge text-bg-primary">Staff</span><?php endif; ?>
                     <span class="ms-1"><?= e((string) $comment['created_at']) ?></span>
                   </div>
                   <div><?= nl2br(e((string) $comment['comment'])) ?></div>

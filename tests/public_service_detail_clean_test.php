@@ -28,6 +28,7 @@ function money(float $price, string $currency): string
 {
     return $currency . ' ' . number_format($price, 2);
 }
+function trademark_market_unit_price(string $currency):float{return $currency==='NGN'?60000.0:trademark_price_usd();}
 function trademark_price_usd(): float { return 214.50; }
 function get_media_asset(int $id): ?array
 {
@@ -124,7 +125,10 @@ $trademark['slug'] = 'trademark';
 $trademark['name'] = 'Trademark';
 $trademark['_iworks_checkout_mode'] = 'trademark';
 $trademark['price'] = 999999; // Stale record must not override live per-class fee.
+$_SERVER['HTTP_CF_IPCOUNTRY']='US';
 $trademarkHtml = render_product($trademark);
+unset($_SERVER['HTTP_CF_IPCOUNTRY']);
+assert_detail(str_contains(render_product($trademark),'NGN 60,000.00 per class'),'Domestic trademark uses its independent fixed fee.');
 assert_detail(str_contains($trademarkHtml, 'USD 214.50 per class'), 'Trademark price must use live class-aware backend configuration.');
 assert_detail(!str_contains($trademarkHtml, '999,999'), 'Stale DB trademark price must not be presented.');
 assert_detail(str_contains($trademarkHtml, 'service=trademark'), 'Trademark CTA must keep guided wizard auth intent.');

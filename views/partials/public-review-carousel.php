@@ -4,7 +4,7 @@
  * Only completed-job reviews with a customer's explicit publication consent
  * are eligible; no authored/testimonial fixtures are displayed in production.
  */
-$iwPublishedReviews = function_exists('list_public_job_reviews') ? list_public_job_reviews(4) : [];
+$iwPublishedReviews = function_exists('list_public_job_reviews') ? list_public_job_reviews(12) : [];
 $iwGoogleMaps = 'https://www.google.com/maps/search/?api=1&query=iWorks%20Global%20Technologies%20Ado-Ekiti&query_place_id=ChIJqXoe-eP6RxARiguk7ysp-8g';
 ?>
 <section class="iw-reviews" aria-labelledby="iwReviewsTitle">

@@ -241,7 +241,7 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
         <p><?= e($introduction) ?></p>
         <div class="iw-clean-actions">
           <a class="iw-clean-btn iw-clean-btn-primary" href="<?= e($primaryHref) ?>"><?= e($primaryLabel) ?><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-          <a class="iw-clean-text-link" href="<?= e($businessUrl) ?>">Register a business <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          <a class="iw-clean-text-link" href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">Explore our packages <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </div>
         <p class="iw-clean-detail">Order online <span aria-hidden="true">·</span> Submit documents <span aria-hidden="true">·</span> Track your request</p>
       </div>
@@ -284,6 +284,7 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
     <?php endif; ?>
   </section>
 
+  <section class="iw-clean-section" aria-labelledby="iwHomeLaunchTitle" style="padding-block:32px;background:#fff7f1"><div class="container public-container" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px"><div style="max-width:660px"><span class="iw-clean-overline">ENTREPRENEUR PACKAGES</span><h2 id="iwHomeLaunchTitle" style="font-size:clamp(24px,3.8vw,40px);margin:8px 0">iWorks Business Launch</h2><p style="color:#657386;margin:0">Start a Nigerian business from anywhere. Combine registration, branding and digital setup with a package designed for your stage of growth.</p></div><a class="iw-clean-btn iw-clean-btn-primary" href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">Explore packages <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></section>
   <section class="iw-clean-section iw-clean-services" aria-labelledby="iw-clean-services-title">
     <div class="container public-container">
       <div class="iw-clean-section-head">
@@ -310,6 +311,7 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
           <span>Explore digital <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
       </div>
+      
       <a class="iw-clean-all-services" href="<?= e(public_url('services')) ?>">View all services <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
 
     </div>
@@ -424,19 +426,18 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
         <span class="iw-clean-overline">WHY iWORKS</span>
         <h2 id="iw-clean-support-title">Support that stays with you.</h2>
         <p>Find what you need, send your details and follow your job without juggling messages and files across different platforms.</p>
-        <form class="iw-home-track" method="post" action="<?= e(public_url('home')) ?>">
+        <form class="iw-home-track" method="post" action="<?= e(public_url('track')) ?>">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="form_action" value="public_track">
-          <label for="iwHomeJobId">Job ID</label>
-          <input id="iwHomeJobId" name="job_code" required maxlength="80" placeholder="Your job ID" autocomplete="off">
-          <label for="iwHomeIdentifier">Email or phone used for the order</label>
-          <input id="iwHomeIdentifier" name="identifier" required maxlength="254" placeholder="Email or phone" autocomplete="off">
-          <button class="iw-clean-btn iw-clean-btn-primary" type="submit">Track an existing order <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          <div class="iw-track-field"><label for="iwHomeJobId">Job ID</label><input id="iwHomeJobId" name="job_code" required maxlength="80" placeholder="Enter your job ID" autocomplete="off"></div>
+          <div class="iw-track-field" id="iwHomeLegacyContact"><label for="iwHomeIdentifier">Email or phone</label><input id="iwHomeIdentifier" name="identifier" maxlength="254" placeholder="Used for this order" autocomplete="off"><small>Required for older job IDs only.</small></div>
+          <button class="iw-clean-btn iw-clean-btn-primary" type="submit">Track order <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          <script>(function(){const c=document.getElementById('iwHomeJobId'),w=document.getElementById('iwHomeLegacyContact'),i=document.getElementById('iwHomeIdentifier');function sync(){const legacy=c.value.trim()!==''&&!/^JOB-[A-F0-9]{24}$/i.test(c.value.trim());w.hidden=!legacy;i.required=legacy;i.disabled=!legacy;}c.addEventListener('input',sync);sync();})();</script>
         </form>
         <a class="iw-home-track-alt" href="<?= e(public_url('track')) ?>">Open the full tracking page <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
         <?php if (!empty($publicTrackResult)): ?>
           <div class="iw-home-track-result" role="status">
-            <strong><?= e((string) ($publicTrackResult['service_name'] ?? 'Service')) ?></strong>
+            <strong>Order status</strong>
             <span>Job <?= e((string) ($publicTrackResult['job_code'] ?? '')) ?> · <?= e(ucfirst((string) ($publicTrackResult['status'] ?? 'pending'))) ?></span>
             <a href="<?= e(portal_url('login')) ?>" data-iw-auth="login">Sign in to see full details</a>
           </div>

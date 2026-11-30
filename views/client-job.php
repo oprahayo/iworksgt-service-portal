@@ -8,17 +8,6 @@ $canUpload = can_user_upload_files_to_job($user, $job);
 $canManageFiles = can_user_manage_job_files($user, $job);
 $clientThreadLocked = in_array($state, ['delivered','closed','cancelled'], true);
 $clientCanRevise = can_client_request_job_revision($job);
-$visibleIntake = [];
-$legacyTrademarkIntake = [];
-foreach (is_array($intakeSubmissions ?? null) ? $intakeSubmissions : [] as $submission) {
-    $duplicate = !empty($wizardTrademark)
-        && strtolower(trim((string) ($submission['form_title'] ?? ''))) === 'trademark intake form';
-    if ($duplicate) { $legacyTrademarkIntake[] = $submission; }
-    else { $visibleIntake[] = $submission; }
-}
-$missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool =>
-    (int) ($s['is_required'] ?? 1) === 1 && !in_array((string) ($s['status'] ?? 'draft'), ['submitted','approved'], true)
-)) > 0;
 ?>
 <div class="iw-client-heading iw-client-heading-row">
   <div>
@@ -50,16 +39,12 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
     <i class="bi bi-check-circle"></i>
     <div><strong>Service delivered</strong><p>Review the completed work and let us know if a revision is needed.</p></div>
   </div>
-<?php elseif ($missingRequired): ?>
-  <div class="iw-client-next-step">
-    <i class="bi bi-file-earmark-text"></i>
-    <div><strong>Additional information needed</strong><p>Complete the requested form below so we can continue processing.</p></div>
-  </div>
 <?php endif; ?>
 
+<?php if (!empty($cacLinked)): require __DIR__.'/partials/cac-progress.php'; else: require __DIR__.'/partials/service-progress.php'; endif; ?>
 <div class="iw-client-detail-grid">
   <div class="iw-client-detail-main">
-    <section class="iw-client-detail-panel">
+    <details class="iw-client-detail-panel iw-service-collapsible"><summary>Submitted service information</summary>
       <div class="iw-client-detail-panel-title"><h2>Service information</h2>
         <?php if (!empty($wizardTrademark)): ?>
           <a href="<?= e(url('trademark',['id'=>(int) $wizardTrademark['id'],'step'=>'payment'])) ?>">View trademark application <i class="bi bi-arrow-up-right"></i></a>
@@ -69,43 +54,16 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
       <?php if (!empty($cacLinked)): ?>
         <a class="iw-client-button iw-client-button-soft mt-3" href="<?= e(url('cac_filing',['id'=>(int)$cacLinked['id']])) ?>"><i class="bi bi-file-earmark-check"></i> View CAC registration submission</a>
       <?php endif; ?>
-    </section>
-
-    <?php if (!empty($visibleIntake) && !$isClosed): ?>
-    <section class="iw-client-detail-panel">
-      <div class="iw-client-detail-panel-title"><h2>Requested information</h2><span class="iw-client-small-muted"><?= count($visibleIntake) ?> form(s)</span></div>
-      <div class="iw-client-form-list">
-        <?php foreach ($visibleIntake as $form): ?>
-          <div class="iw-client-form-row">
-            <div><strong><?= e((string) ($form['form_title'] ?? 'Information form')) ?></strong>
-              <small><?= e(ucfirst((string) ($form['status'] ?? 'draft'))) ?><?= !empty($form['update_request_note']) ? ' · Update requested' : '' ?></small>
-              <?php if (!empty($form['update_request_note'])): ?><p><?= e((string) $form['update_request_note']) ?></p><?php endif; ?>
-            </div>
-            <a class="iw-client-button iw-client-button-soft" href="<?= e(url('intake_submission',['id'=>(int) $form['id']])) ?>"><?= intake_client_can_edit($form)?'Complete form':'View form' ?></a>
-          </div>
-        <?php endforeach; ?>
-      </div>
-    </section>
-    <?php endif; ?>
-
-    <?php if ($legacyTrademarkIntake): ?>
-      <details class="iw-client-detail-panel iw-client-legacy-intake">
-        <summary>Older trademark intake record <i class="bi bi-chevron-down"></i></summary>
-        <p>Your original trademark wizard already captured the information needed to create this request. An older, separate intake form is also attached to this order. It has been retained for staff review, not deleted.</p>
-        <?php foreach ($legacyTrademarkIntake as $form): ?>
-          <a href="<?= e(url('intake_submission',['id'=>(int) $form['id']])) ?>">View legacy form · <?= e((string) ($form['status'] ?? 'draft')) ?></a>
-        <?php endforeach; ?>
-      </details>
-    <?php endif; ?>
+    </details>
 
     <section class="iw-client-detail-panel">
       <div class="iw-client-detail-panel-title"><h2>Messages</h2><span class="iw-client-small-muted">Updates about this service</span></div>
       <?php if (!$comments): ?><p class="iw-client-small-muted">No messages yet. You can ask a question below.</p><?php endif; ?>
       <div class="iw-client-comment-feed">
-        <?php foreach ($comments as $comment): ?>
-          <article class="iw-client-comment">
+        <?php foreach (array_reverse($comments) as $comment): $display=iw_service_comment_display($comment); ?>
+          <article class="iw-client-comment iw-service-event" data-tone="<?= e($display['tone']) ?>">
             <div><strong><?= e((string) ($comment['full_name'] ?? 'iWorks team')) ?></strong><small><?= e((string) ($comment['created_at'] ?? '')) ?></small></div>
-            <p><?= nl2br(e((string) ($comment['comment'] ?? ''))) ?></p>
+            <p><?= nl2br(e($display['body'])) ?></p>
           </article>
         <?php endforeach; ?>
       </div>
@@ -120,13 +78,13 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
       <?php else: ?><p class="iw-client-small-muted">Messages are read-only for this delivered or closed service.</p><?php endif; ?>
     </section>
 
-    <section class="iw-client-detail-panel">
+    <section class="iw-client-detail-panel" id="iwOrderFiles">
       <div class="iw-client-detail-panel-title"><h2>Files</h2><span class="iw-client-small-muted">Uploaded documents and deliverables</span></div>
       <div class="iw-client-form-list">
         <?php foreach ($files as $file): ?>
           <div class="iw-client-form-row">
             <div><strong><?= e((string) ($file['file_name'] ?? 'File')) ?></strong><small>Uploaded <?= e((string) ($file['created_at'] ?? '')) ?></small></div>
-            <a class="iw-client-button iw-client-button-soft" href="<?= e('download.php?id=' . (int) ($file['id'] ?? 0)) ?>">Download</a>
+            <a class="iw-client-button iw-client-button-soft" href="<?= e('preview.php?id=' . (int) ($file['id'] ?? 0)) ?>" data-file-preview data-job-file-id="<?= (int)$file['id'] ?>" data-file-name="<?= e((string)$file['file_name']) ?>">Preview</a>
           </div>
         <?php endforeach; ?>
         <?php if (!$files): ?><p class="iw-client-small-muted">No files have been uploaded for this service.</p><?php endif; ?>
@@ -164,8 +122,8 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
     <?php endif; ?>
 
     <?php if ($state==='closed'): ?>
-      <section class="iw-client-detail-panel">
-        <h2>Your feedback</h2>
+      <section class="iw-client-detail-panel" id="iwOrderReview">
+        <h2>How satisfied were you?</h2>
         <?php if (!empty($clientOrderReview)): ?>
           <p>You rated this service <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
           <p><?= nl2br(e((string) ($clientOrderReview['feedback'] ?? ''))) ?></p>
@@ -185,10 +143,13 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
                 <?php endforeach; ?>
               </div>
             </fieldset>
-            <label class="iw-client-field-label" for="clientFeedback">Comments (optional)</label>
-            <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400"></textarea>
+            <div id="iwReviewDetails">
+            <label class="iw-client-field-label" for="clientFeedback">Tell us about your experience (optional)</label>
+            <p class="iw-client-small-muted">Think about the communication, turnaround, document access, or what we could improve with <?= e((string)$job['service_name']) ?>.</p>
+            <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400" placeholder="What went well? What could be better?"></textarea>
             <label class="iw-client-consent"><input type="checkbox" name="publish_consent" value="1"> Allow iWorks to publish my feedback with an abbreviated name</label>
             <button class="iw-client-button" type="submit">Submit feedback</button>
+            </div>
           </form>
         <?php endif; ?>
       </section>
@@ -196,16 +157,6 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
   </div>
 
   <aside class="iw-client-detail-aside">
-    <section class="iw-client-detail-panel">
-      <h2>Service progress</h2>
-      <ol class="iw-client-timeline">
-        <?php if (!$logs): ?><li><span>Order created</span><small><?= e((string) ($job['created_at'] ?? '')) ?></small></li><?php endif; ?>
-        <?php foreach ($logs as $log): ?>
-          <li><strong><?= e(ucwords(str_replace('_',' ',(string) ($log['new_status'] ?? 'pending')))) ?></strong>
-            <small><?= e((string) ($log['created_at'] ?? '')) ?></small></li>
-        <?php endforeach; ?>
-      </ol>
-    </section>
     <section class="iw-client-detail-panel iw-client-support-panel">
       <i class="bi bi-headset"></i>
       <h2>Need assistance?</h2>
@@ -213,3 +164,21 @@ $missingRequired = count(array_filter($visibleIntake, static fn(array $s): bool 
     </section>
   </aside>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var review=document.getElementById('iwOrderReview'), details=document.getElementById('iwReviewDetails');
+  if(review&&details){
+    var choices=review.querySelectorAll('input[name="rating"]');
+    var reveal=function(){details.hidden=!review.querySelector('input[name="rating"]:checked');};
+    choices.forEach(function(choice){choice.addEventListener('change',reveal);});reveal();
+  }
+  var query=new URLSearchParams(window.location.search);
+  if(query.get('review')==='1'&&review)review.scrollIntoView({block:'start'});
+  var id=query.get('preview_file');
+  if(id&&/^\d+$/.test(id)){
+    var link=document.querySelector('[data-job-file-id="'+id+'"]');
+    if(link){link.scrollIntoView({block:'center'});link.click();}
+  }
+});
+</script>

@@ -58,6 +58,16 @@ function iworks_order_intent_clear(): void
 /** Called after password, OTP, account creation and Google OAuth login. */
 function iworks_post_login_destination(?array $user): string
 {
+    $resume=$_SESSION['iw_job_resume']??null;
+    unset($_SESSION['iw_job_resume']);
+    if (is_array($resume) && (int)($resume['id']??0)>0 && (int)($resume['at']??0)>time()-3600
+        && ($user['role']??'')==='client') {
+        // The destination route rechecks ownership; never redirect to user-supplied URLs.
+        $params=['id'=>(int)$resume['id']];
+        if (!empty($resume['preview_file'])) $params['preview_file']=(int)$resume['preview_file'];
+        if (!empty($resume['review'])) $params['review']=1;
+        return url('job',$params);
+    }
     $slug = iworks_order_intent_peek();
     if ($slug === 'trademark' && (string) ($user['role'] ?? '') === 'client') {
         return url('trademark');

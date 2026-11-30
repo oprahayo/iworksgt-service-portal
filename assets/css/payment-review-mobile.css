@@ -224,3 +224,10 @@
   }
   .iw-payments-page .iw-payment-review-form button{grid-column:auto}
 }
+
+/* A single accessible review dialog replaces crowded inline forms. */
+.iw-payments-page .iw-payment-open-review{white-space:nowrap}
+.iw-payments-page #iwPaymentReviewModal .iw-payment-review-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.iw-payments-page #iwPaymentReviewModal .iw-payment-review-form label{font-size:13px;font-weight:600}
+.iw-payments-page #iwPaymentReviewModal .iw-payment-review-form button{min-height:42px}
+.iw-payments-page #iwPaymentReviewModal .modal-body{overflow-wrap:anywhere}

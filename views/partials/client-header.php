@@ -11,6 +11,8 @@ $clientLogo = logo_path();
   <meta name="robots" content="noindex,nofollow">
   <title><?= e($title ?: 'iWorks — Client Workspace') ?></title>
   <?php require __DIR__ . '/favicon-head.php'; ?>
+  <link rel="manifest" href="/portal.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/branding/iworks-favicon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,18 +21,20 @@ $clientLogo = logo_path();
   <link rel="stylesheet" href="assets/css/app.css">
   <link rel="stylesheet" href="assets/css/client-portal.css?v=20261112d">
   <link rel="stylesheet" href="assets/css/emoji-rating.css?v=20261113-live1">
-  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261113-cac1">
+  <link rel="stylesheet" href="assets/css/cac-registration.css?v=20261130-service2">
   <link rel="stylesheet" href="assets/css/brand-color-pass.css?v=20261113-live1">
   <?php if ($clientRoute === 'jobs'): ?>
     <link rel="stylesheet" href="assets/css/customer-focused-checkout.css?v=20261113-catalog2">
   <?php endif; ?>
   <link rel="stylesheet" href="assets/css/iworks-responsive-logo.css?v=20261113-logo1">
   <?php require __DIR__ . '/portal-transition-head.php'; ?>
+  <style id="iwPortalMobileLayout"><?php if(is_readable(__DIR__.'/../../assets/css/portal-mobile-workspace.css')) readfile(__DIR__.'/../../assets/css/portal-mobile-workspace.css'); ?></style>
+  <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
 <body class="portal-authenticated iw-client-page <?= e($pageBodyClass ?? '') ?>">
 <?php require __DIR__ . '/portal-transition-overlay.php'; ?>
 <div class="portal-layout iw-client-layout">
-  <aside class="portal-sidebar iw-client-sidebar" id="portalSidebar">
+  <aside class="portal-sidebar iw-client-sidebar" id="portalSidebar" aria-label="Customer navigation">
     <div class="iw-client-side-brand">
       <a href="<?= e(url('dashboard')) ?>" aria-label="iWorks customer home">
         <img class="iw-client-logo iw-compact-logo" src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>?v=20261113-logo1" alt="" width="49" height="28" decoding="async">
@@ -53,13 +57,14 @@ $clientLogo = logo_path();
   <div class="portal-main iw-client-main">
     <header class="portal-topbar iw-client-topbar">
       <div class="iw-client-topbar-left">
-        <button type="button" id="sidebarOpenBtn" aria-label="Open customer menu" class="iw-client-menu-btn"><i class="bi bi-list"></i></button>
-        <a class="iw-client-top-home" href="<?= e(public_url('home')) ?>"><i class="bi bi-arrow-up-left"></i> Main website</a>
+        <button type="button" id="sidebarOpenBtn" aria-label="Open customer menu" aria-controls="portalSidebar" aria-expanded="false" class="iw-client-menu-btn"><i class="bi bi-list"></i></button>
+        <a class="iw-client-top-home" href="<?= e(public_url('home')) ?>" aria-label="View website"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Main website</span></a>
       </div>
       <div class="iw-client-topbar-right">
-        <span class="iw-client-avatar" aria-hidden="true"><?= e(strtoupper(substr(trim((string) ($user['full_name'] ?? 'C')), 0, 1))) ?></span>
-        <span class="iw-client-account-name"><?= e((string) ($user['full_name'] ?? 'Customer')) ?></span>
-        <a href="logout.php" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></a>
+        <a class="iw-client-notification" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" aria-label="Notifications">
+          <i class="bi bi-bell" aria-hidden="true"></i><span id="topbarUnreadBadge" class="badge rounded-pill text-bg-danger <?= ($unreadCount??0)>0?'':'d-none' ?>" data-unread="<?= (int)($unreadCount??0) ?>" data-latest="<?= (int)($latestNotificationId??0) ?>"><?= (int)($unreadCount??0) ?></span>
+        </a>
+        <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
     <main class="portal-content iw-client-content" id="main-content">

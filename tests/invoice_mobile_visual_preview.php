@@ -63,7 +63,7 @@ if(($_GET['mode']??'invoice')==='payments'){
     'id'=>1,'invoice_number'=>'INV-20261116-5845','job_code'=>'JOB-20261116-6F8A',
     'client_name'=>'Example Client','method_name'=>'Paystack',
     'reference'=>'PAYSTACK-20261116140301-010C4A','amount'=>43000,
-    'invoice_currency'=>'NGN','status'=>'confirmed','proof_path'=>null,
+    'invoice_currency'=>'NGN','status'=>'submitted','proof_path'=>'synthetic-proof.pdf',
     'created_at'=>'2026-11-16 14:03:02','reviewer_name'=>'iWORKS SUPPORT',
     'note'=>'Gateway checkout initiated.',
   ]];
@@ -71,6 +71,7 @@ if(($_GET['mode']??'invoice')==='payments'){
   <!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Payments — visual QA</title><base href="/">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/payment-review-mobile.css">
   <style>
@@ -83,6 +84,7 @@ if(($_GET['mode']??'invoice')==='payments'){
     .mobile-filter-panel{display:none}.mobile-filter-toggle{display:none}
   </style></head><body>
   <?php require dirname(__DIR__).'/views/payments.php'; ?>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   </body></html>
   <?php
   exit;

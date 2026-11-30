@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // No network, database, or personal information is used by these tests.
 $storedReview = null;
-$fakeJob = ['id' => 4, 'client_id' => 15, 'status' => 'closed', 'job_code' => 'JOB-4'];
+$fakeJob = ['id' => 4, 'client_id' => 15, 'status' => 'closed', 'payment_status'=>'paid', 'job_code' => 'JOB-4'];
 $lastQuery = '';
 function is_configured(): bool { return true; }
 function schema_table_exists(string $table): bool { return true; }
@@ -41,7 +41,8 @@ expect_review(job_review_emoji(2) === '😠', 'Lowest emoji should be the unhapp
 expect_review(validate_job_review_input(4,'',false)['rating'] === 8, 'Four emoji selection must map to eight stored points.');
 $fakeJob['status'] = 'in_progress';
 expect_rejected(static fn() => submit_job_review(4, $client, 5, 'Professional assistance and prompt delivery.', true), 'Unfinished order must not accept ratings.');
-$fakeJob['status'] = 'closed';
+$fakeJob['status'] = 'delivered';
+expect_review(iw_job_review_can_request(['role'=>'admin','id'=>1],$fakeJob),'Delivered order can request review.');
 expect_rejected(static fn() => submit_job_review(4, ['id'=>16, 'role'=>'client'], 5, 'Professional assistance and prompt delivery.', true), 'Other clients cannot rate a job.');
 expect_rejected(static fn() => submit_job_review(4, ['id'=>15, 'role'=>'admin'], 5, 'Professional assistance and prompt delivery.', true), 'Staff cannot post a client review.');
 submit_job_review(4, $client, 5, 'Professional assistance and prompt delivery.', true);
@@ -56,4 +57,11 @@ expect_review(str_contains($lastQuery, 'INNER JOIN jobs'), 'Only genuine jobs ca
 $jobView = file_get_contents(dirname(__DIR__) . '/views/job.php');
 expect_review(str_contains($jobView, 'form_action" value="submit_order_review"'), 'Completed order should display a feedback form.');
 expect_review(str_contains($jobView, 'publish_consent'), 'Publication consent must be explicit.');
+expect_review(iw_job_review_can_request(['role'=>'agent','id'=>2],['status'=>'closed','payment_status'=>'paid','agent_id'=>2]), 'Assigned staff can request feedback.');
+expect_review(!iw_job_review_can_request(['role'=>'agent','id'=>3],['status'=>'closed','payment_status'=>'paid','agent_id'=>2]), 'Unassigned staff cannot request feedback.');
+expect_review(!iw_job_review_can_request(['role'=>'admin','id'=>1],['status'=>'closed','payment_status'=>'unpaid']), 'Unpaid orders cannot be reviewed.');
+expect_review(iw_job_review_reminder_allowed(0,null,time()), 'First invitation is allowed.');
+expect_review(!iw_job_review_reminder_allowed(1,date('Y-m-d H:i:s',time()-60),time()), 'Recent duplicate is blocked.');
+expect_review(!iw_job_review_reminder_allowed(4,date('Y-m-d H:i:s',time()-300000),time()), 'Reminder cap.');
+expect_review(iw_job_review_reminder_allowed(2,date('Y-m-d H:i:s',time()-180000),time()), 'Later reminder allowed.');
 echo "job_review_workflow_test passed\n";

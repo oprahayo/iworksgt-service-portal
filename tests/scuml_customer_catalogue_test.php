@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 /** Public catalogue + checkout regression for one SCUML service. */
+$settings=[];
+function setting(string $key,string $default=''):string{global $settings;return $settings[$key]??$default;}
 require_once dirname(__DIR__).'/app/customer_service_policy.php';
 $ok=static function(bool $valid,string $why):void{
     if (!$valid) throw new RuntimeException($why);
@@ -37,9 +39,9 @@ $ok(!iworks_customer_can_standard_checkout($oldBn)
     'Old split offers must not accept any new standard checkout.');
 $_SERVER['HTTP_CF_IPCOUNTRY']='US';
 $abroad=iworks_customer_published_service($canonical);
-$ok(is_array($abroad) && ($abroad['_iworks_checkout_mode']??'')==='standard'
-    && (float)$abroad['price']===40000.00
-    && (string)$abroad['currency']==='NGN',
-    'One canonical product must not become a fabricated foreign market price tier.');
+$ok(is_array($abroad) && ($abroad['_iworks_checkout_mode']??'')==='consultation','Unconfigured international tariff requires quotation.');
+$settings['service_usd_scuml-document-support']='99';
+$abroad=iworks_customer_published_service($canonical);
+$ok(($abroad['_iworks_checkout_mode']??'')==='standard' && (float)$abroad['price']===99.0 && $abroad['currency']==='USD','International tariff must be independent.');
 unset($_SERVER['HTTP_CF_IPCOUNTRY']);
 echo "scuml_customer_catalogue_test passed\n";

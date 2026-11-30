@@ -111,8 +111,8 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     if (!$job || (int) ($job['client_id'] ?? 0) !== $clientId) {
         throw new RuntimeException('This order does not belong to your account.');
     }
-    if ((string) ($job['status'] ?? '') !== 'closed') {
-        throw new RuntimeException('Reviews are available after an order is completed and closed.');
+    if (!in_array((string)($job['status']??''),['delivered','closed'],true) || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid') {
+        throw new RuntimeException('Reviews are available after a paid order has been delivered.');
     }
     if (job_review_for_order($jobId)) {
         throw new RuntimeException('You have already reviewed this order.');
@@ -133,6 +133,70 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
     );
 }
 
+/** The initial review invitation and subsequent reminders share one durable job log.
+ * A row lock prevents concurrent duplicate reminders. No reminders after a review.
+ */
+function iw_job_review_can_request(array $actor,array $job):bool {
+    return in_array(($job['status']??''),['delivered','closed'],true)
+        && ($job['payment_status_effective']??$job['payment_status']??'')==='paid'
+        && (($actor['role']??'')==='admin'
+            || (($actor['role']??'')==='agent' && (int)($job['agent_id']??0)===(int)($actor['id']??0)));
+}
+function iw_job_review_reminder_allowed(int $count,?string $last,int $now):bool {
+    return $count<4 && ($count===0 || ($last!==null && strtotime($last)!==false && $now-strtotime($last)>=172800));
+}
+function iw_job_review_request(int $jobId,int $actorId,?array $manualActor=null):bool {
+    $pdo=db();$own=!$pdo->inTransaction();if($own)$pdo->beginTransaction();
+    try {
+        db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$jobId]);
+        $job=get_job($jobId);
+        if (!$job || !in_array(($job['status']??''),['delivered','closed'],true) || ($job['payment_status_effective']??$job['payment_status']??'')!=='paid'
+            || ($manualActor!==null && !iw_job_review_can_request($manualActor,$job))) {
+            if($manualActor!==null)throw new RuntimeException('Only authorised staff may request feedback for a paid delivered order.');
+            if($own)$pdo->commit();return false;
+        }
+        if (!schema_table_exists('job_reviews') || job_review_for_order($jobId)) {
+            if($manualActor!==null)throw new RuntimeException('Review already submitted or review storage is unavailable.');
+            if($own)$pdo->commit();return false;
+        }
+        $marker='Review invitation sent.';
+        $history=db_one("SELECT COUNT(*) AS total,MAX(created_at) AS last_sent FROM job_comments WHERE job_id=:id AND comment_type='system' AND comment=:marker",['id'=>$jobId,'marker'=>$marker]);
+        $count=(int)($history['total']??0);
+        if (($manualActor===null && $count>0) || !iw_job_review_reminder_allowed($count,$history['last_sent']??null,time())) {
+            if($manualActor!==null)throw new RuntimeException('Review request already sent recently or reminder limit reached (48 hours, up to three reminders).');
+            if($own)$pdo->commit();return false;
+        }
+        $service=(string)($job['service_name']??'your service');
+        $message='Thank you for choosing iWorks for '.$service.'. How satisfied were you? Tap an emoji and optionally share feedback.';
+        $target=url('job',['id'=>$jobId,'review'=>1]);
+        $link=portal_absolute_url($target);
+        create_notification((int)$job['client_id'],'How was your iWorks experience?',$message,$target,
+            ['plain'=>$message."\n\nRate your service: ".$link,'html'=>'<p>'.e($message).'</p><p><a href="'.e($link).'">Rate your service</a></p>']);
+        add_system_job_comment($jobId,$actorId,$marker,false);
+        if($own)$pdo->commit();return true;
+    } catch(Throwable $e){if($own&&$pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function iw_job_delivery_notification(array $job):void {
+    $id=(int)$job['id'];$client=(int)$job['client_id'];
+    $service=(string)($job['service_name']??'Your service');
+    $page=url('job',['id'=>$id]);
+    $links=[];$htmlLinks=[];
+    foreach(list_job_files($id) as $file){
+        if(!in_array($file['uploader_role']??'',['admin','agent','finance'],true))continue;
+        $fileId=(int)($file['id']??0);if($fileId<=0)continue;
+        $name=str_replace(["\r","\n"],' ',(string)$file['file_name']);
+        $link=portal_absolute_url(url('job',['id'=>$id,'preview_file'=>$fileId]));
+        $links[]=$name.': '.$link;
+        $htmlLinks[]='<li><a href="'.e($link).'">'.e($name).'</a></li>';
+    }
+    $message=$service.' has been delivered. Your completed work is available in your secure iWorks portal.';
+    $plain=$message."\n\nOpen your service: ".portal_absolute_url($page);
+    if($links)$plain.="\n\nDelivered documents (sign in to preview or download):\n".implode("\n",$links);
+    $html='<p>'.e($message).'</p><p><a href="'.e(portal_absolute_url($page)).'">Open your service</a></p>';
+    if($htmlLinks)$html.='<p>Delivered documents (sign in to preview or download):</p><ul>'.implode('',$htmlLinks).'</ul>';
+    create_notification($client,'Your iWorks service has been delivered',$message,$page,['plain'=>$plain,'html'=>$html]);
+}
+
 function list_public_job_reviews(int $limit = 4): array
 {
     if (!is_configured() || !schema_table_exists('job_reviews')) {
@@ -144,7 +208,7 @@ function list_public_job_reviews(int $limit = 4): array
          FROM job_reviews r
          INNER JOIN jobs j ON j.id = r.job_id AND j.client_id = r.client_id
          INNER JOIN services s ON s.id = j.service_id
-         WHERE r.is_public = 1 AND j.status = 'closed'
+         WHERE r.is_public = 1 AND j.status = 'closed' AND j.payment_status = 'paid'
            AND LENGTH(TRIM(COALESCE(r.feedback, ''))) >= 15
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT " . $limit

@@ -57,7 +57,7 @@ $socialIcons = [
 <?php else: ?>
 </main>
 
-<footer class="site-footer mt-4 py-4 border-top bg-white">
+<footer class="site-footer mt-4 py-4 border-top bg-white<?= !empty($iwGuestAccountPage)?' auth-page-footer':'' ?>">
   <div class="container d-flex flex-column flex-lg-row justify-content-between gap-2">
     <div class="small text-muted">&copy; <?= date('Y') ?> <?= e(footer_text()) ?>. All rights reserved.</div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -73,15 +73,19 @@ $socialIcons = [
 <?php endif; ?>
 <?php endif; ?>
 
-<div class="modal fade file-preview-modal" id="globalFilePreviewModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
+<div class="modal fade file-preview-modal" id="globalFilePreviewModal" tabindex="-1" aria-hidden="true" aria-labelledby="iwFilePreviewTitle">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-lg-down">
     <div class="modal-content">
       <div class="modal-header">
-        <div class="d-flex flex-column">
-          <h5 class="modal-title mb-0">File preview</h5>
+        <div class="iw-preview-heading d-flex flex-column">
+          <h5 class="modal-title mb-0" id="iwFilePreviewTitle">File preview</h5>
           <small class="text-muted" id="filePreviewMetaLabel">Preparing preview...</small>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close preview"></button>
+        <div class="iw-preview-actions">
+          <a class="btn btn-sm btn-outline-secondary d-none" id="filePreviewOpenBtn" href="#" data-no-preview target="_blank" rel="noopener noreferrer" aria-label="Open original file" title="Open original"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          <a class="btn btn-sm btn-outline-primary" id="filePreviewDownloadBtn" href="#" download aria-label="Download file" title="Download"><i class="bi bi-download" aria-hidden="true"></i><span>Download</span></a>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close preview"></button>
+        </div>
       </div>
       <div class="modal-body">
         <div class="file-preview-loader" id="filePreviewLoader">
@@ -95,7 +99,7 @@ $socialIcons = [
 
         <div class="file-preview-stage d-none" id="filePreviewStage">
           <img class="file-preview-image d-none" id="filePreviewImage" alt="File preview image">
-          <iframe class="file-preview-pdf d-none" id="filePreviewPdf" title="PDF preview" loading="lazy"></iframe>
+          <iframe class="file-preview-pdf d-none" id="filePreviewPdf" title="PDF preview"></iframe>
           <video class="file-preview-video d-none" id="filePreviewVideo" controls preload="metadata" playsinline></video>
           <audio class="file-preview-audio d-none" id="filePreviewAudio" controls preload="metadata"></audio>
           <iframe class="file-preview-frame d-none" id="filePreviewFrame" title="File preview" loading="lazy"></iframe>
@@ -107,10 +111,7 @@ $socialIcons = [
           </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <a class="btn btn-outline-primary" id="filePreviewDownloadBtn" href="#" download>Download</a>
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-      </div>
+ 
     </div>
   </div>
 </div>
@@ -161,6 +162,8 @@ $socialIcons = [
   var nameEl = document.getElementById('filePreviewName');
   var infoEl = document.getElementById('filePreviewInfo');
   var downloadBtn = document.getElementById('filePreviewDownloadBtn');
+  var openOriginalBtn = document.getElementById('filePreviewOpenBtn');
+  var previewTrigger = null;
   var activeToken = 0;
   var metaAbort = null;
   var previewLoadTimer = null;
@@ -276,7 +279,7 @@ $socialIcons = [
     }
 
     return {
-      downloadUrl: linkUrl.toString(),
+      downloadUrl: isPreview ? linkUrl.toString().replace(/\/preview\.php(?=\?|$)/i, '/download.php') : linkUrl.toString(),
       previewUrl: previewUrl.toString(),
       metaUrl: metaUrl ? metaUrl.toString() : null,
       fallbackName: (anchor.getAttribute('data-file-name') || anchor.textContent || '').trim() || safeNameFromHref(linkUrl),
@@ -294,10 +297,14 @@ $socialIcons = [
       previewLoadTimer = null;
     }
     stage.classList.add('d-none');
+    openOriginalBtn.classList.add('d-none');
+    openOriginalBtn.removeAttribute('href');
     loader.classList.remove('d-none');
     imageEl.classList.add('d-none');
     imageEl.removeAttribute('src');
     pdfEl.classList.add('d-none');
+    pdfEl.onload = null;
+    pdfEl.onerror = null;
     pdfEl.setAttribute('src', 'about:blank');
     videoEl.classList.add('d-none');
     videoEl.pause();
@@ -364,36 +371,17 @@ $socialIcons = [
   }
 
   function loadPdf(target, token, fileName, mime, sizeText) {
-    startPreviewTimeout(token, fileName, mime, sizeText);
-    var revealed = false;
-    var revealPdfStage = function () {
-      if (revealed || token !== activeToken) return;
-      revealed = true;
-      if (token !== activeToken) return;
-      if (previewLoadTimer) {
-        window.clearTimeout(previewLoadTimer);
-        previewLoadTimer = null;
-      }
-      stage.classList.remove('d-none');
-      loader.classList.add('d-none');
-      pdfEl.classList.remove('d-none');
-      pdfEl.onload = null;
-      pdfEl.onerror = null;
-    };
-
-    pdfEl.onload = function () {
-      revealPdfStage();
-    };
+    // Native iframe viewers need a visible box before navigation, particularly on mobile.
+    stage.classList.remove('d-none');
+    loader.classList.add('d-none');
+    pdfEl.classList.remove('d-none');
+    pdfEl.onload = null;
     pdfEl.onerror = function () {
       if (token !== activeToken) return;
-      showFallback(fileName, mime, sizeText, 'PDF could not be rendered in this browser. Use download.');
-      pdfEl.onload = null;
+      pdfEl.classList.add('d-none');
+      showFallback(fileName, mime, sizeText, 'Open the original file or download it if your browser cannot preview PDFs.');
       pdfEl.onerror = null;
     };
-
-    // Some browsers do not consistently fire iframe onload for inline PDFs.
-    window.setTimeout(revealPdfStage, 500);
-
     var pdfUrl = target.previewUrl;
     pdfUrl += (pdfUrl.indexOf('#') === -1 ? '#' : '&') + 'toolbar=1&navpanes=0&scrollbar=1&view=FitH';
     pdfEl.src = pdfUrl;
@@ -495,23 +483,6 @@ $socialIcons = [
     });
   }
 
-  function buildOfficeEmbedUrl(target) {
-    if (window.location.protocol !== 'https:') {
-      return '';
-    }
-    var host = String(window.location.hostname || '').toLowerCase();
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return '';
-    }
-    var publicUrl = '';
-    try {
-      publicUrl = new URL(target.previewUrl, window.location.href).toString();
-    } catch (err) {
-      return '';
-    }
-    return 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(publicUrl);
-  }
-
   function applyMeta(meta, target) {
     var fileName = (meta && meta.name) ? String(meta.name) : target.fallbackName;
     var mime = (meta && meta.mime) ? String(meta.mime) : '';
@@ -520,6 +491,12 @@ $socialIcons = [
     var large = Number(meta && meta.size ? meta.size : 0) > (8 * 1024 * 1024);
 
     metaLabel.textContent = fileName + ' • ' + sizeText;
+    metaLabel.title = fileName;
+    if (kind === 'pdf' || (kind === 'image' && mime !== 'image/svg+xml' && !/\.svg$/i.test(fileName))) {
+      // Only link directly to the same-origin authorised original, never a third-party viewer.
+      openOriginalBtn.href = target.previewUrl;
+      openOriginalBtn.classList.remove('d-none');
+    }
     loaderSub.textContent = large ? ('Large file • ' + sizeText) : sizeText;
 
     if (kind === 'image') {
@@ -553,13 +530,8 @@ $socialIcons = [
     }
     if (kind === 'office') {
       loaderTitle.textContent = 'Opening office preview...';
-      var officeUrl = buildOfficeEmbedUrl(target);
-      if (officeUrl) {
-        loadFrame(officeUrl, activeToken, fileName, mime, sizeText);
-      } else {
-        loaderSub.textContent = 'Trying browser office preview';
-        loadFrame(target.previewUrl, activeToken, fileName, mime, sizeText);
-      }
+      // Private authenticated documents must never be passed to a third party.
+      showFallback(fileName, mime, sizeText, 'Office document preview is not available securely. Use Download if needed.');
       return;
     }
 
@@ -613,6 +585,8 @@ $socialIcons = [
   modalEl.addEventListener('hidden.bs.modal', function () {
     activeToken += 1;
     resetStage();
+    if (previewTrigger && previewTrigger.isConnected) previewTrigger.focus({preventScroll:true});
+    previewTrigger = null;
   });
 
   document.addEventListener('click', function (event) {
@@ -629,6 +603,7 @@ $socialIcons = [
     if (!target) return;
 
     event.preventDefault();
+    previewTrigger = anchor;
     openPreview(target);
   }, true);
 })();
@@ -663,30 +638,51 @@ $socialIcons = [
     });
   }
 
-  function closeSidebar() {
+  var sidebar = document.getElementById('portalSidebar');
+  var portalMain = document.querySelector('.portal-main');
+  var mobileSidebar = window.matchMedia('(max-width: 991.98px)');
+  function syncSidebar() {
+    if (!sidebar) return;
+    var opened = mobileSidebar.matches && body.classList.contains('sidebar-open');
+    sidebar.inert = mobileSidebar.matches && !opened;
+    if (portalMain) portalMain.inert = opened;
+    if (openBtn) openBtn.setAttribute('aria-expanded', String(opened));
+    if (opened) { sidebar.setAttribute('role','dialog'); sidebar.setAttribute('aria-modal','true'); }
+    else { sidebar.removeAttribute('role'); sidebar.removeAttribute('aria-modal'); }
+  }
+  function closeSidebar(restoreFocus) {
     body.classList.remove('sidebar-open');
+    if (sidebar) sidebar.classList.remove('open');
+    if (overlay) overlay.classList.remove('open');
+    syncSidebar();
+    if (restoreFocus && openBtn && mobileSidebar.matches) openBtn.focus({preventScroll:true});
   }
-
-  if (openBtn) {
-    openBtn.addEventListener('click', function () {
-      body.classList.add('sidebar-open');
-    });
-  }
-
-  if (closeBtn) {
-    closeBtn.addEventListener('click', closeSidebar);
-  }
-
-  if (overlay) {
-    overlay.addEventListener('click', closeSidebar);
-  }
-
-  document.querySelectorAll('.sidebar-link').forEach(function (el) {
-    el.addEventListener('click', function () {
-      if (window.innerWidth < 992) {
-        closeSidebar();
-      }
-    });
+  if (openBtn) openBtn.addEventListener('click', function () {
+    body.classList.add('sidebar-open');
+    syncSidebar();
+    if (closeBtn) closeBtn.focus({preventScroll:true});
+  });
+  if (closeBtn) closeBtn.addEventListener('click', function () { closeSidebar(true); });
+  if (overlay) overlay.addEventListener('click', function () { closeSidebar(true); });
+  if (sidebar) sidebar.querySelectorAll('a[href]').forEach(function (el) {
+    el.addEventListener('click', function () { if (mobileSidebar.matches) closeSidebar(false); });
+  });
+  mobileSidebar.addEventListener('change', function () { closeSidebar(false); });
+  syncSidebar();
+  document.addEventListener('click', function(event){
+    document.querySelectorAll('[data-iw-account-menu][open]').forEach(function(menu){if(!menu.contains(event.target))menu.open=false;});
+  });
+  document.addEventListener('keydown', function(event){
+    if(event.key==='Escape'){
+      if(body.classList.contains('sidebar-open')){closeSidebar(true);return;}
+      document.querySelectorAll('[data-iw-account-menu][open]').forEach(function(menu){menu.open=false;menu.querySelector('summary').focus();});
+    }
+    if(event.key==='Tab'&&sidebar&&body.classList.contains('sidebar-open')){
+      var links=[...sidebar.querySelectorAll('a[href],button:not([disabled])')].filter(el=>el.getClientRects().length);
+      if(!links.length)return;
+      if(event.shiftKey&&document.activeElement===links[0]){event.preventDefault();links[links.length-1].focus();}
+      else if(!event.shiftKey&&document.activeElement===links[links.length-1]){event.preventDefault();links[0].focus();}
+    }
   });
 
   var unreadBadge = document.getElementById('topbarUnreadBadge');
@@ -925,6 +921,13 @@ $socialIcons = [
             var id = parseInt(String(item.id || 0), 10);
             if (!Number.isNaN(id) && id > latestSeen) {
               spawnToast(item);
+              try {
+                if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('iw-foreground-alerts-<?= (int)(current_user()['id']??0) ?>') === '1') {
+                  // Generic lock-screen text, never disclose names, order details or private queries.
+                  var alert = new Notification('iWorks Global update', {body:'Open your portal to view the latest update.',tag:'iworks-update-'+id});
+                  alert.onclick=function(){window.focus();window.location.href=notificationOpenUrl(item);alert.close();};
+                }
+              } catch (_) { /* In-app notification remains available on unsupported mobile browsers. */ }
             }
           });
           latestSeen = latestId;
@@ -1000,7 +1003,7 @@ $socialIcons = [
 })();
 </script>
 <?php if ($user): ?>
-  <script defer src="assets/js/admin-transition.js?v=20261114-pulse2"></script>
+  <script defer src="/assets/js/admin-transition.js?v=single1"></script>
 <?php endif; ?>
 </body>
 </html>

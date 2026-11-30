@@ -1,0 +1,93 @@
+
+/* Shared portal: one navigable account menu and document viewport. */
+.iw-portal-topbar-leading,.iw-portal-topbar-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.iw-portal-topbar-leading{flex:1}
+.iw-portal-topbar-actions{flex:0 0 auto;flex-wrap:nowrap}
+.iw-portal-topbar-leading .topbar-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iw-portal-account{position:relative;min-width:0;flex-shrink:0}
+.iw-portal-account-trigger{display:flex;align-items:center;gap:7px;min-height:40px;padding:7px 10px;border:1px solid #dce2e8;border-radius:8px;background:#fff;color:#344054;list-style:none;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
+.iw-portal-account-trigger::-webkit-details-marker{display:none}
+.iw-portal-account-trigger>i:first-child{font-size:19px}
+.iw-portal-account-name{max-width:145px;overflow:hidden;text-overflow:ellipsis}
+.iw-portal-account-chevron{font-size:11px}
+.iw-portal-account-dropdown{position:absolute;right:0;top:calc(100% + 6px);z-index:1025;width:220px;max-width:calc(100vw - 24px);padding:8px;background:#fff;border:1px solid #dce2e8;border-radius:10px;box-shadow:0 12px 30px #17223120}
+.iw-portal-account-fullname{display:block;font-size:13px;padding:9px 10px;border-bottom:1px solid #edf0f3;overflow-wrap:anywhere}
+.iw-portal-account-dropdown a,.iw-client-topbar .iw-portal-account-dropdown a{display:flex;align-items:center;gap:9px;min-height:42px;width:100%;padding:8px 10px;color:#344054;text-decoration:none;font-size:13px;border-radius:6px;white-space:normal}
+.iw-portal-account-dropdown a:hover{background:#f5f7fa}
+.iw-job-documents{display:grid;gap:0;list-style:none;padding:0;margin:0;min-width:0;width:100%;max-width:100%}
+.iw-job-document{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #e6ebef;min-width:0}
+.iw-job-document-identity{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0}
+.iw-job-document-identity>i{flex:none;font-size:21px;color:#748396}
+.iw-job-document-copy{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.iw-job-document-copy strong{display:block;font-size:14px;line-height:1.45}
+.iw-job-document-copy small{display:block;font-size:12px;color:#697586;margin-top:3px;overflow-wrap:anywhere}
+.iw-job-document-actions{display:flex;align-items:center;gap:7px;flex:none}
+.iw-job-document-actions form{margin:0}
+.iw-job-document-actions .btn{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.iw-job-document-empty{padding:14px;text-align:center;font-size:13px}
+#jobFileUploadForm,#jobFileAttachmentInput,#jobUploadSelectedList{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#jobUploadSelectedList *{min-width:0;overflow-wrap:anywhere}
+.file-preview-modal .modal-header{gap:8px;flex-wrap:nowrap;flex-shrink:0}
+.file-preview-modal .iw-preview-heading{min-width:0;flex:1}
+.file-preview-modal #filePreviewMetaLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-preview-modal .iw-preview-actions{display:flex;align-items:center;gap:7px;flex:none}
+.file-preview-modal .iw-preview-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
+.file-preview-modal .iw-preview-actions .btn-close{margin:0;flex:none;padding:10px;box-sizing:content-box}
+@media(max-width:991.98px){
+ body.portal-authenticated.sidebar-open{overflow:hidden!important;overscroll-behavior:none}
+ body.portal-authenticated .portal-sidebar,body.portal-authenticated:not(.role-client) .portal-sidebar,body.portal-authenticated .iw-client-layout .iw-client-sidebar{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:100dvh!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:12px;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translateX(-100%);visibility:hidden;z-index:1045;box-shadow:none;background:#fff;border:0}
+ body.portal-authenticated.sidebar-open .portal-sidebar{transform:translateX(0)!important;visibility:visible}
+ body.portal-authenticated .portal-sidebar .sidebar-head,body.portal-authenticated .portal-sidebar .iw-client-side-brand{flex:0 0 auto;position:sticky;top:0;background:#fff;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 4px 12px}
+ body.portal-authenticated .portal-sidebar .iw-ops-sidebar-role{grid-column:1;grid-row:2;padding:0}
+ body.portal-authenticated .portal-sidebar #sidebarCloseBtn{grid-column:2;grid-row:1/3;display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;min-width:44px}
+ body.portal-authenticated .portal-sidebar .sidebar-nav,body.portal-authenticated .portal-sidebar .iw-client-menu{flex:1 0 auto!important;overflow:visible!important;min-height:0;display:flex;flex-direction:column}
+ body.portal-authenticated .portal-sidebar .sidebar-bottom,body.portal-authenticated .portal-sidebar .iw-client-side-foot{flex:0 0 auto;margin-top:4px;padding-top:12px}
+ body.portal-authenticated .portal-sidebar .sidebar-link{min-height:44px;flex-shrink:0}
+ body.portal-authenticated .portal-sidebar .sidebar-label{display:inline!important}
+ body.portal-authenticated .portal-sidebar .sidebar-brand-full{opacity:1!important;transform:none!important;pointer-events:auto!important}
+ body.portal-authenticated .portal-sidebar .sidebar-brand-mini{display:none!important}
+ body.portal-authenticated .sidebar-overlay{display:none!important}
+ body.portal-authenticated:not(.role-client) .portal-topbar:not(.ac-student-topbar),body.portal-authenticated .iw-client-topbar{position:sticky;top:0;display:flex!important;flex-wrap:nowrap!important;align-items:center;justify-content:space-between;gap:6px!important;padding:8px 10px!important;min-height:58px;height:auto;backdrop-filter:none;background:#fff}
+ .iw-portal-topbar-leading{gap:6px}
+ .iw-portal-topbar-leading .topbar-title{max-width:none!important;flex:1;font-size:14px;line-height:1.3}
+ .iw-portal-topbar-actions,.iw-client-topbar-right,.iw-client-topbar-left{gap:6px;flex-wrap:nowrap;min-width:0}
+ .iw-client-topbar-left{flex:1}
+ .iw-client-topbar-right{flex:0 0 auto}
+ .iw-portal-topbar-leading #sidebarOpenBtn,.iw-portal-topbar-actions>.btn,.iw-client-topbar .iw-client-menu-btn,.iw-client-topbar .iw-client-top-home,.iw-client-topbar .iw-client-notification,.iw-portal-account-trigger{display:inline-flex!important;justify-content:center;align-items:center;flex:none;min-width:40px;height:40px;min-height:40px;padding:7px!important;position:relative}
+ .iw-portal-topbar-actions .iw-ops-preview-link span,.iw-client-topbar .iw-client-top-home span,.iw-portal-account-name{display:none!important}
+ .iw-portal-account-trigger{gap:4px}
+ .iw-portal-account-dropdown{top:calc(100% + 6px)}
+ .iw-portal-topbar-actions #topbarUnreadBadge,.iw-client-topbar #topbarUnreadBadge{position:absolute!important;top:0!important;right:0!important;left:auto!important;transform:translate(15%,-15%)!important;font-size:9px;display:inline-block}
+ .iw-portal-topbar-actions #topbarUnreadBadge.d-none,.iw-client-topbar #topbarUnreadBadge.d-none{display:none!important}
+ .file-preview-modal .modal-dialog{width:100%!important;max-width:none!important;height:100vh!important;height:100dvh!important;min-height:0!important;margin:0!important}
+ .file-preview-modal .modal-content{display:flex!important;flex-direction:column!important;height:100%;max-height:100dvh;min-height:0;border:0!important;border-radius:0!important}
+ .file-preview-modal .modal-header{padding:max(9px,env(safe-area-inset-top)) 10px 9px!important;min-height:52px}
+ .file-preview-modal .modal-title{font-size:15px}
+ .file-preview-modal #filePreviewMetaLabel{font-size:11px}
+ .file-preview-modal .iw-preview-actions .btn{min-width:40px;padding:7px}
+ .file-preview-modal .iw-preview-actions .btn span{display:none}
+ .file-preview-modal .modal-body{flex:1 1 0;min-height:0!important;padding:0!important;overflow:hidden!important;display:flex;flex-direction:column;background:#f3f5f7}
+ .file-preview-modal .file-preview-stage{flex:1 1 0;min-height:0!important;max-height:none!important;height:100%;width:100%;overflow:auto;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+ .file-preview-modal .file-preview-loader{flex:1;min-height:0}
+ .file-preview-modal .file-preview-image,.file-preview-modal .file-preview-pdf,.file-preview-modal .file-preview-video,.file-preview-modal .file-preview-frame,.file-preview-modal .file-preview-text{width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;max-width:100%;border:0!important;border-radius:0!important;margin:0}
+ .file-preview-modal .file-preview-image{object-fit:contain}
+ .file-preview-modal .file-preview-text{white-space:pre-wrap;overflow-wrap:anywhere;align-self:stretch}
+ .file-preview-modal .file-preview-fallback{max-width:100%;padding:18px;overflow-wrap:anywhere}
+}
+@media(max-width:575px){
+ .iw-job-document{align-items:flex-start;flex-direction:column;gap:8px;padding:12px 0}
+ .iw-job-document-identity{width:100%}
+ .iw-job-document-actions{padding-left:31px;max-width:100%;flex-wrap:wrap}
+ .iw-job-document-actions .btn{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){.portal-sidebar{transition:none!important}}
+
+/* Keep the compact menu and preview controls usable with zoom/long names. */
+.iw-portal-account-trigger:focus-visible,.iw-portal-account-dropdown a:focus-visible{outline:2px solid #c74f0b;outline-offset:2px}
+@media(max-width:991.98px){
+ .file-preview-modal #filePreviewOpenBtn{white-space:nowrap}
+ .file-preview-modal #filePreviewOpenBtn::after{content:'Open';font-size:12px}
+ .iw-portal-account-trigger{max-width:76px}
+ .iw-portal-account-dropdown{max-width:min(220px,calc(100vw - 20px))}
+ .iw-client-topbar .iw-client-topbar-right #topbarUnreadBadge:not(.d-none){display:inline-block!important}
+}

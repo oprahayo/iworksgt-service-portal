@@ -1,3 +1,4 @@
+<?php require __DIR__.'/partials/communications-nav.php'; ?>
 <?php $currentUser = current_user(); ?>
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <div><span class="iw-ops-eyebrow">COMMUNICATION</span><h1 class="h4 mb-0">Team messages</h1></div>
@@ -11,9 +12,9 @@
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="form_action" value="start_chat">
       <div class="col-md-8">
-        <label class="form-label mb-1">Start chat with agent</label>
+        <label class="form-label mb-1">Start chat with staff</label>
         <select class="form-select" name="agent_id" required>
-          <option value="">Select agent</option>
+          <option value="">Select staff member</option>
           <?php foreach ($adminAgentOptions as $agent): ?>
             <option value="<?= (int) $agent['id'] ?>"><?= e($agent['full_name']) ?> (<?= e($agent['email']) ?>)</option>
           <?php endforeach; ?>
@@ -36,7 +37,7 @@
             <?php
               $isActive = $activeThread && (int) $activeThread['id'] === (int) $thread['id'];
               $isAdminViewer = role_has_admin_access((string) ($currentUser['role'] ?? ''));
-              $label = $isAdminViewer ? ($thread['agent_name'] ?? 'Agent') : ($thread['admin_name'] ?? 'Admin');
+              $label = $isAdminViewer ? ($thread['agent_name'] ?? 'Staff') : ($thread['admin_name'] ?? 'Admin');
               $online = $isAdminViewer
                 ? is_user_online((string) ($thread['agent_last_seen_at'] ?? ''))
                 : is_user_online((string) ($thread['admin_last_seen_at'] ?? ''));

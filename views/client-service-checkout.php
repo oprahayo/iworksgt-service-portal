@@ -19,6 +19,7 @@ if ($checkoutCurrency !== $nativeCurrency) {
 $checkoutTaxPercent = max(0.0, min(100.0, (float)($checkoutService['tax_percent'] ?? 0)));
 $checkoutTax = round($checkoutPrice * $checkoutTaxPercent / 100, 2);
 $checkoutTotal = round($checkoutPrice + $checkoutTax, 2);
+$requiredDetails=iw_service_checkout_requirements($checkoutId);
 ?>
 <main class="iw-focused-checkout" id="main-content">
   <div class="iw-focused-checkout-heading">
@@ -52,13 +53,21 @@ $checkoutTotal = round($checkoutPrice + $checkoutTax, 2);
         <div><dt>Tax (<?= e(number_format($checkoutTaxPercent,2)) ?>%)</dt><dd><?= e(money($checkoutTax,$checkoutCurrency)) ?></dd></div>
         <div class="iw-focused-grand"><dt>Estimated total</dt><dd><?= e(money($checkoutTotal,$checkoutCurrency)) ?></dd></div>
       </dl>
-      <form method="post" action="<?= e(url('jobs')) ?>" id="iwFocusedOrderForm">
+      <?php if($requiredDetails['manual']): ?>
+      <p>This service needs a reviewed application and required documents before payment.</p><a class="iw-focused-submit" href="<?= e(public_url('contact')) ?>">Contact iWorks</a>
+      <?php else: ?><form method="post" action="<?= e(url('jobs')) ?>" id="iwFocusedOrderForm">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="form_action" value="create_job">
         <input type="hidden" name="service_id" value="<?= $checkoutId ?>">
         <input type="hidden" name="title" value="<?= e($checkoutName) ?>">
-        <label for="iwFocusedRequirements">Your requirements <span class="iw-focused-optional">(optional)</span></label>
-        <textarea name="description" id="iwFocusedRequirements" rows="4" maxlength="4000" placeholder="Tell us what you need, timelines and any important context."></textarea>
+        <label for="iwFocusedRequirements">Your requirements (required)</label>
+        <textarea name="description" id="iwFocusedRequirements" rows="4" minlength="3" maxlength="4000" required placeholder="Tell us what you need, timelines and any important context."></textarea>
+        <?php foreach($requiredDetails['fields'] as $key=>$field): ?>
+          <label for="<?= e($key) ?>"><?= e((string)$field['label']) ?><?= $field['required']?' *':'' ?></label>
+          <?php if(in_array($field['type'],['select','radio'],true)): ?><select id="<?= e($key) ?>" name="service_answers[<?= e($key) ?>]" <?= $field['required']?'required':'' ?>><option value="">Choose</option><?php foreach($field['options'] as $option): ?><option value="<?= e($option) ?>"><?= e($option) ?></option><?php endforeach; ?></select>
+          <?php elseif($field['type']==='textarea'): ?><textarea id="<?= e($key) ?>" name="service_answers[<?= e($key) ?>]" maxlength="2000" rows="3" <?= $field['required']?'required':'' ?>></textarea>
+          <?php else: ?><input id="<?= e($key) ?>" name="service_answers[<?= e($key) ?>]" type="<?= e($field['type']==='phone'?'tel':$field['type']) ?>" maxlength="2000" <?= $field['required']?'required':'' ?>><?php endif; ?>
+        <?php endforeach; ?>
         <input type="hidden" name="pay_currency" value="<?= e($checkoutCurrency) ?>">
         <p class="iw-focused-fx-note">Billing currency: <strong><?= e($checkoutCurrency) ?></strong>, based on your account country of residence. The invoice is calculated on the server; confirm the final amount before payment. Contact support if your registered residence has changed.</p>
         <label for="iwFocusedPayMethod">Preferred payment method</label>
@@ -70,7 +79,7 @@ $checkoutTotal = round($checkoutPrice + $checkoutTax, 2);
         <p class="iw-focused-fx-note">By continuing, you request this service under our <a href="<?= e(public_url('terms')) ?>">Terms &amp; Conditions</a> and acknowledge the <a href="<?= e(public_url('privacy')) ?>">Privacy Policy</a>. Any applicable official filing fees and refund terms will be shown in your final quotation or invoice.</p>
         <button type="submit" class="iw-focused-submit">Continue to invoice <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
         <a class="iw-focused-cancel" href="<?= e(url('dashboard')) ?>">Choose another service</a>
-      </form>
+      </form><?php endif; ?>
     </aside>
   </div>
 </main>

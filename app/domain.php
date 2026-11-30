@@ -1194,11 +1194,11 @@ function default_portal_faq_items(): array
         ],
         [
             'q' => 'When does processing start after I make payment?',
-            'a' => "1. Your invoice must show as Paid or Confirmed.\n2. The system creates or activates the job in your portal.\n3. If the service requires an intake form, you will be prompted to complete it.\n4. Once the required details are complete, an agent or admin starts processing.\n5. Status updates then move from Pending to Processing and onward.",
+            'a' => "1. Submit the service information and documents before payment.\n2. Once payment is confirmed, your order joins the service pool.\n3. A staff member or administrator takes responsibility for the order.\n4. Follow progress and any requests for clarification inside your service.\n5. Review the completed work when it is delivered.",
         ],
         [
             'q' => 'How do I submit my business documents and requirements?',
-            'a' => "1. Open your job from the dashboard.\n2. Complete any required intake form attached to that service.\n3. Use the file upload area to drag in or choose your documents.\n4. Review the staged files and remove anything you do not want to send.\n5. Submit the uploaded files so the assigned team can review them.",
+            'a' => "1. Provide the required information and documents while ordering, before payment.\n2. To send an additional document, open the service from your dashboard.\n3. Use Documents to drag in or choose the requested files.\n4. Review the staged files and remove anything you do not want to send.\n5. Submit the files so the assigned team can review them.",
         ],
         [
             'q' => 'How do I track the status of my service request?',
@@ -1206,14 +1206,14 @@ function default_portal_faq_items(): array
         ],
         [
             'q' => 'What happens if more information or corrections are needed?',
-            'a' => "1. The admin or assigned agent will request an update.\n2. You will receive a notification and see the note inside your job or form.\n3. Reopen the form or job request that needs correction.\n4. Update the missing details or upload the requested documents.\n5. Resubmit so processing can continue without delay.",
+            'a' => "1. The admin or assigned staff member will request an update.\n2. You will receive a notification and see the note inside your job or form.\n3. Reopen the form or job request that needs correction.\n4. Update the missing details or upload the requested documents.\n5. Resubmit so processing can continue without delay.",
         ],
         [
             'q' => 'Can I pay in NGN or USD, and how is the payment method selected?',
             'a' => "1. Choose your preferred pay currency where the service allows it.\n2. The portal shows the supported payment methods for that currency.\n3. NGN-based orders typically show local gateway or transfer options.\n4. USD-based orders typically show the international payment options configured by admin.\n5. After payment is successful, your invoice and job update automatically.",
         ],
         [
-            'q' => 'How do I communicate with support, admin, or the assigned agent?',
+            'q' => 'How do I communicate with support, admin, or the assigned staff member?',
             'a' => "1. Open the job or support area in your portal.\n2. Use the comment or messaging section to send your question.\n3. Press Enter to send, or Shift+Enter for a new line where supported.\n4. Attach files if your message needs supporting documents.\n5. You will receive notifications when there is a reply or status change.",
         ],
         [
@@ -1342,12 +1342,12 @@ function default_page_layout_track(): array
             'data' => [
                 'kicker' => 'Order tracking',
                 'headline' => 'Track your order progress in seconds.',
-                'subheadline' => 'Enter your Job ID with the email or phone used for the order to see a quick status summary.',
+                'subheadline' => 'Enter your job ID to see its status. Older references also require your order email or phone.',
                 'primaryCta' => ['label' => 'Login', 'href' => portal_url('login')],
                 'secondaryCta' => ['label' => 'Browse Services', 'href' => public_url('services')],
                 'proofItems' => [
-                    ['title' => 'Quick status summary', 'text' => 'View job and payment progress without opening the full portal.'],
-                    ['title' => 'Secure access check', 'text' => 'Tracking works only when the contact matches the order record.'],
+                    ['title' => 'Quick status summary', 'text' => 'View a limited job status without opening the full portal.'],
+                    ['title' => 'Secure access check', 'text' => 'Older references require matching contact details; private information always requires sign-in.'],
                     ['title' => 'Continue in portal', 'text' => 'Use login for full files, comments, and delivery details.'],
                 ],
                 'imageId' => null,
@@ -1357,7 +1357,7 @@ function default_page_layout_track(): array
             'type' => 'rich_text',
             'data' => [
                 'title' => 'How tracking works',
-                'htmlOrDelta' => '<p>Tracking returns your latest status and payment summary. Sign in to view files, comments, and full job details.</p>',
+                'htmlOrDelta' => '<p>Tracking returns your latest service status. Sign in to view files, comments, and full job details.</p>',
             ],
         ],
         [
@@ -1491,7 +1491,7 @@ function default_page_layout_privacy(): array
             'type' => 'rich_text',
             'data' => [
                 'title' => 'Data Privacy',
-                'htmlOrDelta' => '<h3>1. Information we collect</h3><p>We collect account details, contact information, service order data, submitted documents, communication records, and payment-related references needed to deliver requested services.</p><h3>2. How we use your information</h3><p>Your information is used to process orders, verify requirements, communicate updates, provide support, improve service quality, and meet legal obligations.</p><h3>3. File and document handling</h3><p>Uploaded files are stored in secured locations and are only accessible to authorized roles involved in your job workflow (client, assigned agent, and admin as applicable).</p><h3>4. Payment and security</h3><p>Payment processing may involve third-party gateways. Sensitive payment credentials are handled by configured payment providers according to their security standards.</p><h3>5. Sharing of information</h3><p>We do not sell personal data. Information is shared only when required for service delivery, legal compliance, fraud prevention, or with trusted processing partners.</p><h3>6. Retention</h3><p>We retain records for operational, compliance, and audit purposes for as long as reasonably necessary, or as required by law.</p><h3>7. Your rights</h3><p>You may request corrections to inaccurate account data and update profile/contact records through the portal or support channels.</p><h3>8. Cookies and website support</h3><p>We use session tools for authentication, security and website support. When you start a support chat, we keep the messages, their timestamps, a masked network address and, when available, an approximate country hint. If you choose to remember the conversation, a secure browser cookie lets you reopen it for up to 30 days. Optional settings let you receive an email when support replies while you are offline and share the current public page with staff while the chat is active. We do not collect your precise GPS location, street address or a full website browsing trail through this chat feature. You can decline these optional settings and still use support.</p><h3>9. Policy updates</h3><p>This policy may be updated periodically. The latest version is always published on this page.</p><h3>10. Contact</h3><p>For privacy concerns or requests, please contact iWorks Global support through the Contact page.</p>',
+                'htmlOrDelta' => '<h3>1. Information we collect</h3><p>We collect account details, contact information, service order data, submitted documents, communication records, and payment-related references needed to deliver requested services.</p><h3>2. How we use your information</h3><p>Your information is used to process orders, verify requirements, communicate updates, provide support, improve service quality, and meet legal obligations.</p><h3>3. File and document handling</h3><p>Uploaded files are stored in secured locations and are only accessible to authorized roles involved in your job workflow (client, assigned staff member, and admin as applicable).</p><h3>4. Payment and security</h3><p>Payment processing may involve third-party gateways. Sensitive payment credentials are handled by configured payment providers according to their security standards.</p><h3>5. Sharing of information</h3><p>We do not sell personal data. Information is shared only when required for service delivery, legal compliance, fraud prevention, or with trusted processing partners.</p><h3>6. Retention</h3><p>We retain records for operational, compliance, and audit purposes for as long as reasonably necessary, or as required by law.</p><h3>7. Your rights</h3><p>You may request corrections to inaccurate account data and update profile/contact records through the portal or support channels.</p><h3>8. Cookies and website support</h3><p>We use session tools for authentication, security and website support. When you start a support chat, we keep the messages, their timestamps, a masked network address and, when available, an approximate country hint. If you choose to remember the conversation, a secure browser cookie lets you reopen it for up to 30 days. Optional settings let you receive an email when support replies while you are offline and share the current public page with staff while the chat is active. We do not collect your precise GPS location, street address or a full website browsing trail through this chat feature. You can decline these optional settings and still use support.</p><h3>9. Policy updates</h3><p>This policy may be updated periodically. The latest version is always published on this page.</p><h3>10. Contact</h3><p>For privacy concerns or requests, please contact iWorks Global support through the Contact page.</p>',
             ],
         ],
         [
@@ -2229,7 +2229,7 @@ function save_website_lead(array $input): int
     );
 
     $leadId = db_last_id();
-    $targetUrl = url('frontend', ['slug' => 'contact']);
+    $targetUrl = url('website_inbox', ['lead_id' => $leadId]);
     notify_roles(
         ['admin', 'agent'],
         'New website quote/enquiry',
@@ -2443,6 +2443,10 @@ function save_blog_post(array $input, int $userId, bool $isAdmin, ?array $upload
     }
 
     $featuredImageId = (int) ($input['featured_image_id'] ?? 0);
+    if ($featuredImageId > 0 && !$isAdmin && $featuredImageId !== (int)($existing['featured_image_id']??0)) {
+        $asset = get_media_asset($featuredImageId);
+        if (!$asset || (int)($asset['user_id']??0) !== $userId) throw new RuntimeException('Choose an image from your own media library.');
+    }
     if (is_array($uploadFile) && (($uploadFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)) {
         $featuredImageId = store_media_asset($userId, $uploadFile);
     }
@@ -2698,15 +2702,13 @@ function rollback_page_revision(string $slug, int $revisionId, int $userId): voi
     invalidate_page_cache($slug);
 }
 
-function list_media_assets(int $limit = 200): array
+function list_media_assets(int $limit = 200, ?int $ownerId = null): array
 {
     $limit = max(1, min(500, $limit));
-    if (schema_table_exists('media_library')) {
-        $rows = db_all('SELECT * FROM media_library ORDER BY created_at DESC, id DESC LIMIT ' . $limit);
-        return array_map('normalize_media_asset_record', $rows);
-    }
-    $rows = db_all('SELECT * FROM media_assets ORDER BY created_at DESC, id DESC LIMIT ' . $limit);
-    return array_map('normalize_media_asset_record', $rows);
+    $table = schema_table_exists('media_library') ? 'media_library' : 'media_assets';
+    $where = $ownerId === null ? '' : ' WHERE user_id = :owner';
+    $params = $ownerId === null ? [] : ['owner'=>$ownerId];
+    return array_map('normalize_media_asset_record', db_all('SELECT * FROM '.$table.$where.' ORDER BY created_at DESC, id DESC LIMIT '.$limit,$params));
 }
 
 function normalize_media_asset_record(?array $asset): ?array
@@ -3010,35 +3012,28 @@ function get_service_by_slug(string $slug): ?array
     return $service ? service_marketing_payload($service) : null;
 }
 
-function find_public_job_track(string $jobCode, string $identifier): ?array
+function iw_public_track_strong_code(string $code):bool {
+    return preg_match('/^JOB-[A-F0-9]{24}$/D',strtoupper(trim($code)))===1;
+}
+function iw_public_track_contact_matches(string $identifier,string $email,string $phone):bool {
+    $identifier=trim($identifier);$email=trim($email);
+    if(filter_var($identifier,FILTER_VALIDATE_EMAIL))return $email!==''&&strcasecmp($identifier,$email)===0;
+    if(!preg_match('/^[+0-9().\s-]{7,35}$/D',$identifier))return false;
+    $digits=preg_replace('/\D+/','',$identifier);
+    $stored=preg_replace('/\D+/','',$phone);
+    if(strlen($digits)<7||strlen($stored)<7)return false;
+    return hash_equals($stored,$digits);
+}
+function find_public_job_track(string $jobCode, string $identifier=''): ?array
 {
-    $identifier = strtolower(trim($identifier));
-    if ($identifier === '') {
-        return null;
-    }
-
-    $job = db_one(
-        'SELECT j.*, s.name AS service_name, c.full_name AS client_name, c.email AS client_email, c.phone AS client_phone
-         FROM jobs j
-         JOIN services s ON s.id = j.service_id
-         JOIN users c ON c.id = j.client_id
-         WHERE j.job_code = :job_code
-         LIMIT 1',
-        ['job_code' => strtoupper(trim($jobCode))]
-    );
-
-    if (!$job) {
-        return null;
-    }
-
-    $matchEmail = strtolower((string) ($job['client_email'] ?? '')) === $identifier;
-    $matchPhone = preg_replace('/\D+/', '', (string) ($job['client_phone'] ?? '')) === preg_replace('/\D+/', '', $identifier);
-
-    if (!$matchEmail && !$matchPhone) {
-        return null;
-    }
-
-    return $job;
+    $code=strtoupper(trim($jobCode));
+    if(!preg_match('/^[A-Z0-9-]{5,80}$/D',$code))return null;
+    $strong=iw_public_track_strong_code($code);
+    if(!$strong&&trim($identifier)==='')return null;
+    $job=db_one('SELECT j.job_code,j.status,c.email AS client_email,c.phone AS client_phone FROM jobs j JOIN users c ON c.id=j.client_id WHERE j.job_code=:job_code LIMIT 1',['job_code'=>$code]);
+    if(!$job||(!$strong&&!iw_public_track_contact_matches($identifier,(string)($job['client_email']??''),(string)($job['client_phone']??''))))return null;
+    $labels=['pending'=>'Received','in_progress'=>'Processing','waiting_client'=>'Action required','revision_requested'=>'Processing','delivered'=>'Delivered','closed'=>'Completed','cancelled'=>'Cancelled'];
+    return ['job_code'=>(string)$job['job_code'],'status'=>$labels[$job['status']]??'Received'];
 }
 
 function crypto_supported_assets(): array
@@ -3659,6 +3654,8 @@ function ensure_system_custom_service(): int
 
 function save_service(array $input, ?int $id = null): int
 {
+    $existingService = $id === null ? null : get_service($id);
+    if ($id !== null && !$existingService) throw new RuntimeException('Service not found.');
     $currency = strtoupper(trim($input['currency'] ?? default_currency()));
     if (!in_array($currency, currency_options(), true)) {
         $currency = default_currency();
@@ -3666,7 +3663,7 @@ function save_service(array $input, ?int $id = null): int
 
     $payload = [
         'name' => trim($input['name']),
-        'slug' => slugify($input['name']),
+        'slug' => $existingService['slug'] ?? slugify($input['name']),
         'description' => sanitize_limited_html((string) ($input['description'] ?? '')),
         'short_description' => trim((string) ($input['short_description'] ?? '')),
         'price' => (float) ($input['price'] ?? 0),
@@ -3727,7 +3724,7 @@ function save_service(array $input, ?int $id = null): int
         $payload + ['id' => $id]
     );
 
-    sync_service_intake_forms(
+    if (array_key_exists('intake_form_ids',$input)) sync_service_intake_forms(
         $id,
         is_array($input['intake_form_ids'] ?? null) ? $input['intake_form_ids'] : [],
         is_array($input['intake_required'] ?? null) ? $input['intake_required'] : [],
@@ -4643,12 +4640,7 @@ function maybe_auto_close_delivered_jobs(): void
             true
         );
         maybe_accrue_commission($jobId);
-        create_notification(
-            (int) $job['client_id'],
-            'Your order is complete — leave a review',
-            'Order ' . (string) ($job['job_code'] ?? '') . ' has been closed. Rate the experience on your order page.',
-            url('job', ['id' => $jobId])
-        );
+        iw_job_review_request($jobId,$actorId);
     }
 }
 
@@ -4800,7 +4792,7 @@ function list_accessible_jobs(array $user, array $filters = []): array
 
 function job_code(): string
 {
-    return 'JOB-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+    return 'JOB-' . strtoupper(bin2hex(random_bytes(12)));
 }
 
 function invoice_number(): string
@@ -5265,7 +5257,7 @@ function can_access_job(array $user, array $job): bool
 
     if ($user['role'] === 'agent') {
         // Missing ownership/management fields must never imply a job is in
-        // the unassigned agent pool. The same policy gates pages and files.
+        // the unassigned staff member pool. The same policy gates pages and files.
         if (!array_key_exists('agent_id', $job)
             || !array_key_exists('managed_by_admin_id', $job)
             || !array_key_exists('payment_status', $job)) {
@@ -5291,7 +5283,7 @@ function assign_job_agent(int $jobId, int $agentId, int $changedBy): void
     }
 
     if ($job['payment_status'] !== 'paid') {
-        throw new RuntimeException('Agent cannot be assigned before payment is confirmed.');
+        throw new RuntimeException('Staff cannot be assigned before payment is confirmed.');
     }
 
     db_execute(
@@ -5304,10 +5296,10 @@ function assign_job_agent(int $jobId, int $agentId, int $changedBy): void
     );
     sync_intake_submission_agent_from_job($jobId);
 
-    add_system_job_comment($jobId, $changedBy, 'Agent assignment updated.');
+    add_system_job_comment($jobId, $changedBy, 'Staff assignment updated.');
 
     create_notification($agentId, 'New assigned job', 'A new paid job has been assigned to you.', url('job', ['id' => $jobId]));
-    create_notification((int) $job['client_id'], 'Agent assigned', 'An agent has been assigned to your order.', url('job', ['id' => $jobId]));
+    create_notification((int) $job['client_id'], 'Staff assigned', 'A staff member has been assigned to your order.', url('job', ['id' => $jobId]));
 
     maybe_accrue_commission($jobId);
 }
@@ -5319,6 +5311,7 @@ function assign_job_to_admin(int $jobId, int $adminId): void
         throw new RuntimeException('Job not found.');
     }
 
+    if (($job['payment_status_effective']??$job['payment_status'])!=='paid') throw new RuntimeException('Payment must be confirmed before assigning processing.');
     $admin = find_user_by_id($adminId);
     if (!$admin || (string) ($admin['role'] ?? '') !== 'admin') {
         throw new RuntimeException('Admin account not found.');
@@ -5371,10 +5364,10 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
 
     if ($actorRole === 'agent') {
         if ((int) ($job['agent_id'] ?? 0) !== $changedBy) {
-            throw new RuntimeException('Only the assigned agent can update this job.');
+            throw new RuntimeException('Only the assigned staff member can update this job.');
         }
         if (!in_array($newStatus, agent_job_status_options(), true)) {
-            throw new RuntimeException('Agents can only move jobs through active delivery states.');
+            throw new RuntimeException('Staff can only move jobs through active delivery states.');
         }
         if (in_array((string) $job['status'], ['closed', 'cancelled'], true)) {
             throw new RuntimeException('Closed or cancelled jobs can only be reopened by admin.');
@@ -5398,6 +5391,16 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
         throw new RuntimeException('You cannot update this job status.');
     }
 
+    if (in_array($newStatus,['delivered','closed'],true) && !in_array($job['status'],['delivered','closed'],true)) {
+        $proof=db_one("SELECT f.id FROM job_files f JOIN users u ON u.id=f.user_id WHERE f.job_id=:job AND u.role IN ('admin','agent') LIMIT 1",['job'=>$jobId]);
+        if(!$proof)throw new RuntimeException('Upload staff delivery proof in Documents before completing this service.');
+    }
+    if (in_array($newStatus,['delivered','closed'],true) && !in_array($job['status'],['delivered','closed'],true) && iworks_cac_owns_job_intake($jobId)) {
+        require_once __DIR__.'/cac_progress.php';
+        $registrationEvents=iw_cac_progress_get($jobId);
+        $lastRegistrationEvent=$registrationEvents?end($registrationEvents):[];
+        if (($lastRegistrationEvent['code']??'')!=='documents_ready') throw new RuntimeException('Record verified registration approval and documents ready before delivery.');
+    }
     $deliveredAt = $job['delivered_at'] ?? null;
     $deliveredBy = $job['delivered_by'] ?? null;
     $acceptedAt = $job['accepted_at'] ?? null;
@@ -5450,19 +5453,11 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
     ]));
     foreach ($targets as $targetId) {
         if ($targetId === (int) $job['client_id'] && $newStatus === 'closed') {
-            create_notification(
-                $targetId,
-                'Your order is complete — leave a review',
-                'Order ' . (string) ($job['job_code'] ?? '') . ' is complete. Please rate your experience on its order page.',
-                url('job', ['id' => $jobId])
-            );
+            if ($job['status'] !== 'delivered') iw_job_delivery_notification($job);
+            iw_job_review_request($jobId,$changedBy);
         } elseif ($targetId === (int) $job['client_id'] && $newStatus === 'delivered') {
-            create_notification(
-                $targetId,
-                'Your order has been delivered',
-                'Your work is ready. Check your order to accept delivery or request a revision.',
-                url('job', ['id' => $jobId])
-            );
+            iw_job_delivery_notification($job);
+            iw_job_review_request($jobId,$changedBy);
         } else {
             create_notification($targetId, 'Job status updated', 'Status changed to ' . str_replace('_', ' ', $newStatus) . '.', url('job', ['id' => $jobId]));
         }
@@ -5471,7 +5466,7 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
     if ($statusNote === null || trim($statusNote) === '') {
         $statusNote = 'Job status updated to ' . ucwords(str_replace('_', ' ', $newStatus)) . '.';
     }
-    add_system_job_comment($jobId, $changedBy, trim($statusNote));
+    add_system_job_comment($jobId, $changedBy, trim($statusNote),!in_array($newStatus,['delivered','closed'],true));
 
     maybe_accrue_commission($jobId);
 }
@@ -5672,6 +5667,7 @@ function add_job_comment_internal(int $jobId, int $userId, string $comment, stri
     $targets = array_unique(array_filter([
         (int) $job['client_id'],
         $job['agent_id'] ? (int) $job['agent_id'] : null,
+        !empty($job['managed_by_admin_id']) ? (int)$job['managed_by_admin_id'] : null,
     ]));
 
     foreach ($targets as $targetId) {
@@ -5868,6 +5864,7 @@ function list_job_intake_submissions(int $jobId): array
 
 function list_job_intake_submissions_for_user(int $jobId, array $user): array
 {
+    if (($user['role'] ?? '') === 'client' && iworks_cac_owns_job_intake($jobId)) return [];
     $all = list_job_intake_submissions($jobId);
     $out = [];
     foreach ($all as $submission) {
@@ -5879,46 +5876,17 @@ function list_job_intake_submissions_for_user(int $jobId, array $user): array
     return $out;
 }
 
+/** Guided CAC applications already contain the registration intake and documents. */
+function iworks_cac_owns_job_intake(int $jobId): bool
+{
+    if ($jobId < 1 || !schema_table_exists('cac_filing_applications')) return false;
+    return (bool)db_one("SELECT c.id FROM cac_filing_applications c JOIN jobs j ON j.id=c.job_id AND j.client_id=c.client_id WHERE c.job_id=:job AND c.kind IN ('business','company') AND c.status<>'draft' LIMIT 1",['job'=>$jobId]);
+}
+
 function intake_job_completion_summary(int $jobId): array
 {
-    $rows = list_job_intake_submissions($jobId);
-    if (!$rows) {
-        return [
-            'required_total' => 0,
-            'submitted_total' => 0,
-            'pending_total' => 0,
-            'all_submitted' => true,
-        ];
-    }
-
-    $requiredTotal = 0;
-    $submittedTotal = 0;
-
-    foreach ($rows as $row) {
-        $required = true;
-        $pivot = db_one(
-            'SELECT is_required FROM service_intake_forms WHERE service_id = :service_id AND intake_form_id = :intake_form_id LIMIT 1',
-            ['service_id' => (int) $row['service_id'], 'intake_form_id' => (int) $row['intake_form_id']]
-        );
-        if ($pivot && (int) ($pivot['is_required'] ?? 1) !== 1) {
-            $required = false;
-        }
-        if (!$required) {
-            continue;
-        }
-
-        $requiredTotal++;
-        if ((string) ($row['status'] ?? 'draft') === 'submitted') {
-            $submittedTotal++;
-        }
-    }
-
-    return [
-        'required_total' => $requiredTotal,
-        'submitted_total' => $submittedTotal,
-        'pending_total' => max(0, $requiredTotal - $submittedTotal),
-        'all_submitted' => $requiredTotal === 0 ? true : $submittedTotal >= $requiredTotal,
-    ];
+    // Retired forms are historical records, not processing gates.
+    return ['required_total'=>0,'submitted_total'=>0,'pending_total'=>0,'all_submitted'=>true];
 }
 
 function create_intake_submission_draft(array $job, array $serviceForm, int $actorUserId): int
@@ -5985,89 +5953,7 @@ function sync_intake_submission_agent_from_job(int $jobId): void
 
 function maybe_prepare_job_intake_requirements(int $jobId, int $actorUserId, string $trigger = 'job_created'): void
 {
-    $job = get_job($jobId);
-    if (!$job) {
-        return;
-    }
-
-    $serviceForms = list_intake_forms_for_service((int) $job['service_id'], true);
-    if (!$serviceForms) {
-        return;
-    }
-
-    $requiredForms = [];
-    foreach ($serviceForms as $serviceForm) {
-        if ((int) ($serviceForm['is_required'] ?? 1) === 1) {
-            $requiredForms[] = $serviceForm;
-        }
-    }
-    if (!$requiredForms) {
-        return;
-    }
-
-    $createdCount = 0;
-    foreach ($requiredForms as $serviceForm) {
-        $existing = db_one(
-            'SELECT id FROM intake_submissions WHERE job_id = :job_id AND intake_form_id = :intake_form_id LIMIT 1',
-            [
-                'job_id' => $jobId,
-                'intake_form_id' => (int) $serviceForm['intake_form_id'],
-            ]
-        );
-
-        if ($existing) {
-            continue;
-        }
-
-        create_intake_submission_draft($job, $serviceForm, $actorUserId);
-        $createdCount++;
-    }
-
-    if ($createdCount <= 0) {
-        sync_intake_submission_agent_from_job($jobId);
-        return;
-    }
-
-    sync_intake_submission_agent_from_job($jobId);
-
-    $submissionRows = list_job_intake_submissions($jobId);
-    $submissionLinks = [];
-    foreach ($submissionRows as $submissionRow) {
-        $pivot = db_one(
-            'SELECT is_required FROM service_intake_forms WHERE service_id = :service_id AND intake_form_id = :intake_form_id LIMIT 1',
-            [
-                'service_id' => (int) ($submissionRow['service_id'] ?? 0),
-                'intake_form_id' => (int) ($submissionRow['intake_form_id'] ?? 0),
-            ]
-        );
-        if ($pivot && (int) ($pivot['is_required'] ?? 1) !== 1) {
-            continue;
-        }
-
-        $submissionLinks[] = '- ' . (string) ($submissionRow['form_title'] ?? 'Intake form')
-            . ': ' . portal_absolute_url(url('intake_submission', ['id' => (int) $submissionRow['id']]));
-    }
-
-    $message = 'Action required: Please complete the intake form(s) to enable processing.';
-    if ($submissionLinks !== []) {
-        $message .= "\n" . implode("\n", $submissionLinks);
-    }
-
-    add_system_job_comment($jobId, $actorUserId, $message, true);
-
-    create_notification(
-        (int) $job['client_id'],
-        'Intake form required',
-        'Please complete the required intake form(s) for job ' . (string) $job['job_code'] . '.',
-        url('job', ['id' => $jobId])
-    );
-
-    notify_roles(
-        ['admin', 'finance'],
-        'Intake forms ready',
-        'Required intake forms are now available for job ' . (string) $job['job_code'] . '.',
-        url('job', ['id' => $jobId])
-    );
+    // Legacy hook retained for callers. Requirements are now collected before payment.
 }
 
 function sanitize_intake_answer_value(mixed $value): mixed
@@ -6828,7 +6714,7 @@ function intake_client_can_edit(array $submission): bool
 function list_job_files(int $jobId): array
 {
     return db_all(
-        'SELECT f.*, u.full_name
+        'SELECT f.*, u.full_name, u.role AS uploader_role
          FROM job_files f
          JOIN users u ON u.id = f.user_id
          WHERE f.job_id = :job_id
@@ -6885,6 +6771,11 @@ function delete_job_file(int $jobId, int $fileId, int $actorUserId): void
         throw new RuntimeException('File not found.');
     }
 
+    if (in_array($job['status'],['delivered','closed'],true)) throw new RuntimeException('Reopen this service before changing delivered documents.');
+    if (iworks_cac_owns_job_intake($jobId)) {
+        require_once __DIR__.'/cac_progress.php';
+        if (iw_cac_progress_file_referenced($jobId,$fileId)) throw new RuntimeException('This file is evidence for a registration update and cannot be removed.');
+    }
     db_execute('DELETE FROM job_files WHERE id = :id AND job_id = :job_id', [
         'id' => $fileId,
         'job_id' => $jobId,
@@ -7899,7 +7790,7 @@ function counts_for_dashboard(array $user): array
     return [
         'clients' => (int) (db_one("SELECT COUNT(*) AS c FROM users WHERE role = 'client' AND deleted_at IS NULL")['c'] ?? 0),
         'agents' => (int) (db_one("SELECT COUNT(*) AS c FROM users WHERE role = 'agent' AND deleted_at IS NULL")['c'] ?? 0),
-        'jobs_open' => (int) (db_one("SELECT COUNT(*) AS c FROM jobs WHERE status NOT IN ('closed', 'cancelled')")['c'] ?? 0),
+        'jobs_open' => (int) (db_one("SELECT COUNT(*) AS c FROM jobs WHERE payment_status='paid' AND status NOT IN ('closed', 'cancelled')")['c'] ?? 0),
     ];
 }
 
@@ -7957,7 +7848,7 @@ function portal_next_step_hint(array $user, string $currentPage): ?array
 
         return [
             'title' => 'Team Collaboration',
-            'message' => 'Use Community to ask questions and share delivery tips with other agents.',
+            'message' => 'Use Community to ask questions and share delivery tips with other staff.',
             'url' => url('community'),
             'button' => 'Open community',
         ];
@@ -8480,6 +8371,16 @@ function start_gateway_checkout(int $invoiceId, int $clientId, int $methodId): s
             $payload['customer_email'] = (string) $client['email'];
         }
 
+        // Stripe converts presentment currency, not the frozen integration amount.
+        // Limit the explicit override to new guided CAC sessions; do not change unrelated products.
+        if ($currency==='USD' && setting('cac_stripe_adaptive_pricing','0')==='1'
+            && iworks_cac_owns_job_intake((int)$invoice['job_id'])) {
+            $payload['adaptive_pricing[enabled]']='true';
+            // The current localized release uses immediate card payments only.
+            // Do not introduce delayed local bank debit methods without
+            // a separate pending-payment lifecycle and reconciliation test.
+            $payload['payment_method_types[0]']='card';
+        }
         $resp = gateway_form_post('https://api.stripe.com/v1/checkout/sessions', $payload, $secretKey);
         $checkoutUrl = (string) ($resp['url'] ?? '');
         $sessionId = (string) ($resp['id'] ?? '');
@@ -8946,6 +8847,12 @@ function handle_gateway_webhook(string $provider, string $rawPayload, array $hea
         $reference = trim((string) ($payload['data']['reference'] ?? ''));
         if ($reference === '') {
             return ['success' => false, 'status_code' => 400, 'message' => 'Missing Paystack reference.'];
+        }
+
+        if (preg_match('/^IWGA-[a-f0-9]{32}$/D', $reference)) {
+            require_once __DIR__ . '/academy.php';
+            $confirmed = academy_confirm($reference);
+            return ['success' => $confirmed, 'status_code' => $confirmed ? 200 : 503, 'message' => $confirmed ? 'Academy payment confirmed.' : 'Academy payment verification pending.'];
         }
 
         $payment = find_gateway_payment_by_reference_any($provider, $reference);
@@ -9502,6 +9409,11 @@ function create_notification(int $userId, string $title, string $message, string
             throw new RuntimeException('Notification could not be recorded.');
         }
 
+        // Background delivery is optional and must never interrupt the existing portal/email workflow.
+        if (is_file(__DIR__.'/mobile_push.php')) {
+            try { require_once __DIR__.'/mobile_push.php'; iw_push_enqueue($notificationId,$userId); }
+            catch(Throwable $pushError) { error_log('Mobile push queue unavailable.'); }
+        }
         if (email_notifications_enabled()) {
             $user = find_user_by_id($userId);
             if ($user && !empty($user['email'])) {
@@ -9565,10 +9477,28 @@ function unread_notification_count(int $userId): int
 
 function list_notifications_for_user(int $userId, int $limit = 50): array
 {
-    return db_all(
+    $rows = db_all(
         'SELECT * FROM notifications WHERE user_id = :user_id ORDER BY created_at DESC LIMIT ' . (int) $limit,
         ['user_id' => $userId]
     );
+    // Old notifications are retained but no longer tell guided CAC customers
+    // to complete forms which the wizard already captured.
+    $checked=[];
+    foreach($rows as &$row){
+        $obsolete=($row['title']??'')==='Intake form required'
+            || (($row['title']??'')==='Job update' && str_starts_with((string)($row['message']??''),'Action required: Please complete the intake form(s) to enable processing.'));
+        if(!$obsolete)continue;
+        $params=[];parse_str((string)parse_url((string)($row['target_url']??''),PHP_URL_QUERY),$params);
+        $jid=(int)($params['id']??0);
+        if(($params['page']??'')!=='job'||$jid<1)continue;
+        if(!array_key_exists($jid,$checked))$checked[$jid]=iworks_cac_owns_job_intake($jid);
+        if($checked[$jid]){
+            $row['title']='Registration information received';
+            $row['message']='Your guided CAC application already contains the required registration information. Open your order to view progress.';
+        }
+    }
+    unset($row);
+    return $rows;
 }
 
 function get_notification_for_user(int $notificationId, int $userId): ?array
@@ -9863,7 +9793,7 @@ function admin_create_manageable_user(array $input, int $adminId): int
 {
     $role = strtolower(trim((string) ($input['role'] ?? 'client')));
     if (!in_array($role, ['client', 'agent', 'author'], true)) {
-        throw new RuntimeException('Role must be client, agent or author.');
+        throw new RuntimeException('Role must be client, staff or author.');
     }
 
     $email = strtolower(trim((string) ($input['email'] ?? '')));
@@ -10501,7 +10431,7 @@ function create_withdrawal_request(int $agentId, float $amount, string $note = '
         ]
     );
 
-    notify_roles(['admin', 'finance'], 'New withdrawal request', 'An agent requested a commission withdrawal.', url('withdrawals'));
+    notify_roles(['admin', 'finance'], 'New withdrawal request', 'A staff member requested a commission withdrawal.', url('withdrawals'));
 }
 
 function update_withdrawal_request_status(int $requestId, string $status, int $reviewedBy, string $adminNote = ''): void

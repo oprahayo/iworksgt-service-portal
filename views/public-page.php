@@ -1622,7 +1622,7 @@ if (!function_exists('render_public_block')) {
             </div>
             <div class="col-md-5">
               <label class="form-label">Email or Phone</label>
-              <input class="form-control" name="identifier" placeholder="you@example.com or +234..." required>
+              <input class="form-control" name="identifier" placeholder="Older job IDs: email or phone">
             </div>
             <div class="col-md-3 d-grid">
               <label class="form-label">&nbsp;</label>
@@ -1633,9 +1633,9 @@ if (!function_exists('render_public_block')) {
           <?php if (!empty($publicTrackResult)): ?>
             <div class="track-result mt-3">
               <div><strong>Job:</strong> <?= e((string) ($publicTrackResult['job_code'] ?? '')) ?></div>
-              <div><strong>Service:</strong> <?= e((string) ($publicTrackResult['service_name'] ?? '')) ?></div>
+              
               <div><strong>Status:</strong> <?= e((string) ucfirst((string) ($publicTrackResult['status'] ?? 'pending'))) ?></div>
-              <div><strong>Payment:</strong> <?= e((string) ucfirst((string) ($publicTrackResult['payment_status'] ?? 'unpaid'))) ?></div>
+              
               <div class="mt-2"><a href="<?= e(portal_url('login')) ?>" class="btn btn-outline-primary btn-sm">Login for full details</a></div>
             </div>
           <?php endif; ?>

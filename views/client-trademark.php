@@ -16,6 +16,7 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
     <p>Complete the details, review your application and choose how to pay.</p></div>
   <?php if ($tmId > 0): ?><span class="iw-tm-ref">TM-<?= $tmId ?></span><?php endif; ?>
 </div>
+<?php if($trademarkPricingError!==''): ?><p class="alert alert-info"><?= e($trademarkPricingError) ?></p><?php endif; ?>
 <div class="iw-tm-grid">
   <aside class="iw-tm-aside" aria-label="Application progress">
     <ol class="iw-tm-steps">
@@ -25,9 +26,8 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
     </ol>
     <div class="iw-tm-price-box" aria-live="polite">
       <span>Price per class</span>
-      <strong>$<?= e(number_format($trademarkUnit, 2)) ?></strong>
+      <strong><?= $trademarkPricingError!==''?'Quote required':e(money($trademarkUnit,$trademarkQuote['currency'])) ?></strong>
       <div class="iw-tm-summary-row"><small>Selected classes</small><b id="tmCount"><?= $tmClassCount ?></b></div>
-      <div class="iw-tm-summary-row"><small>Total (USD)</small><b id="tmUsdTotal">$<?= e(number_format((float) $trademarkQuote['usd_total'], 2)) ?></b></div>
       <div class="iw-tm-summary-row"><small>Payable</small><b id="tmPayTotal"><?= e($trademarkQuote['currency']) ?> <?= e(number_format((float) $trademarkQuote['total'], 2)) ?></b></div>
       <p>Each class is billed separately. Your total is the price per class multiplied by the number of classes selected.</p>
     </div>
@@ -75,7 +75,7 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
       <section class="iw-tm-panel">
         <div class="iw-tm-panel-head"><span class="iw-tm-section-number">02</span><div><h2>Goods and services classes</h2><p>Select every Nice Classification class that covers your trademark.</p></div></div>
         <div class="iw-tm-class-top">
-          <p><strong>$<?= e(number_format($trademarkUnit, 2)) ?> per class</strong> · Selecting 3 classes costs <strong>$<?= e(number_format($trademarkUnit * 3, 2)) ?></strong> before currency conversion.</p>
+          <p><strong><?= e(money($trademarkUnit,$trademarkQuote['currency'])) ?> per class</strong> · The total uses the fixed price for your account country.</p>
           <a href="https://www.wipo.int/en/web/classification-nice/" target="_blank" rel="noopener noreferrer">See WIPO's classification guidance <i class="bi bi-box-arrow-up-right"></i></a>
         </div>
         <label class="iw-tm-search-label" for="tmSearch">Search classes</label>
@@ -86,7 +86,7 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
               <input type="checkbox" name="classes[]" value="<?= $number ?>" <?= in_array($number, $tmClasses, true) ? 'checked' : '' ?>>
               <span class="iw-tm-class-num"><?= $number ?></span>
               <span class="iw-tm-class-label"><?= e($label) ?></span>
-              <span class="iw-tm-class-amount">$<?= e(number_format($trademarkUnit, 2)) ?></span>
+              <span class="iw-tm-class-amount"><?= e(money($trademarkUnit,$trademarkQuote['currency'])) ?></span>
             </label>
           <?php endforeach; ?>
         </div>
@@ -101,12 +101,9 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
             <input id="tmOwnerEmail" name="owner_email" type="email" maxlength="190" value="<?= e((string) ($trademarkData['owner_email'] ?? ($user['email'] ?? ''))) ?>" placeholder="owner@example.com"></div>
           <div class="iw-tm-field"><label for="tmOwnerPhone">Phone number <span>*</span></label>
             <input id="tmOwnerPhone" name="owner_phone" type="tel" maxlength="50" value="<?= e((string) ($trademarkData['owner_phone'] ?? ($user['phone'] ?? ''))) ?>" placeholder="+234…"></div>
-          <div class="iw-tm-field"><label for="tmCurrency">Payment currency</label>
-            <select id="tmCurrency" name="currency">
-              <option value="USD" <?= ($trademarkData['currency'] ?? 'USD') === 'USD' ? 'selected' : '' ?>>USD — US dollars</option>
-              <option value="NGN" <?= ($trademarkData['currency'] ?? 'USD') === 'NGN' ? 'selected' : '' ?>>NGN — Nigerian naira</option>
-            </select>
-            <small>Naira is calculated using the rate set in iWorks billing settings.</small>
+          <div class="iw-tm-field"><label for="tmCurrency">Billing currency</label>
+            <input id="tmCurrency" name="currency" value="<?= e($trademarkQuote['currency']) ?>" readonly>
+            <small>Determined by your saved country of residence.</small>
           </div>
           <div class="iw-tm-field iw-tm-field-full"><label for="tmOwnerAddress">Full address <span>*</span></label>
             <textarea id="tmOwnerAddress" name="owner_address" rows="2" maxlength="500" placeholder="Street, city, region and country"><?= e((string) ($trademarkData['owner_address'] ?? '')) ?></textarea></div>
@@ -120,14 +117,13 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
     <script>
     (function(){
       const list=document.getElementById('tmClassList'),search=document.getElementById('tmSearch'),currency=document.getElementById('tmCurrency');
-      const unit=<?= json_encode((float) $trademarkUnit) ?>,fx=<?= json_encode((float) $trademarkFxRate) ?>;
+      const unit=<?= json_encode((float) $trademarkUnit) ?>;
       function update(){
         const count=list.querySelectorAll('input:checked').length;
         const usd=count*unit;
         const cur=currency.value;
         document.getElementById('tmCount').textContent=String(count);
-        document.getElementById('tmUsdTotal').textContent='$'+usd.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-        document.getElementById('tmPayTotal').textContent=cur+' '+(cur==='NGN'?usd*fx:usd).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+        document.getElementById('tmPayTotal').textContent=cur+' '+usd.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
       }
       list.addEventListener('change',update);currency.addEventListener('change',update);
       search.addEventListener('input',function(){const q=search.value.toLowerCase().trim();list.querySelectorAll('.iw-tm-class-option').forEach(function(item){item.hidden=!item.dataset.label.includes(q);});});
@@ -153,18 +149,18 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
         </dl>
       </div>
       <div class="iw-tm-review-total">
-        <div><strong><?= $tmClassCount ?> <?= $tmClassCount === 1 ? 'class' : 'classes' ?> × $<?= e(number_format($trademarkUnit, 2)) ?></strong>
-        <small>USD <?= e(number_format((float) $trademarkQuote['usd_total'], 2)) ?><?= $trademarkQuote['currency'] === 'NGN' ? ' · Conversion rate ₦' . number_format($trademarkFxRate, 2) . ' / USD' : '' ?></small></div>
+        <div><strong><?= $tmClassCount ?> <?= $tmClassCount === 1 ? 'class' : 'classes' ?> × <?= e(money($trademarkUnit,$trademarkQuote['currency'])) ?></strong>
+        <small>Fixed price for your billing country</small></div>
         <strong><?= e($trademarkQuote['currency']) ?> <?= e(number_format((float) $trademarkQuote['total'], 2)) ?></strong>
       </div>
-      <p class="iw-tm-help">Submitting creates an unpaid invoice, not a completed filing. Payment and any required document checks happen afterward.</p>
+      <p class="iw-tm-help">Submitting creates an unpaid invoice, not a completed filing. Your submitted details and documents stay with the order. Processing begins after payment.</p>
       <form method="post" action="<?= e(url('trademark', ['id'=>$tmId])) ?>">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="id" value="<?= $tmId ?>">
-        <input type="hidden" name="form_action" value="submit_for_payment">
+        <input type="hidden" name="form_action" value="submit_for_payment"><input type="hidden" name="quote_acknowledgement" value="<?= e(trademark_quote_acknowledgement($trademarkQuote)) ?>">
         <div class="iw-tm-form-actions">
           <a class="iw-client-button iw-client-button-soft" href="<?= e(url('trademark', ['id'=>$tmId])) ?>"><i class="bi bi-arrow-left"></i> Back to edit</a>
-          <button type="submit" class="iw-client-button">Confirm and continue to payment <i class="bi bi-arrow-right"></i></button>
+          <button type="submit" class="iw-client-button" <?= $trademarkPricingError!==''?'disabled':'' ?>>Confirm and continue to payment <i class="bi bi-arrow-right"></i></button>
         </div>
       </form>
     </section>
@@ -173,7 +169,7 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
     <section class="iw-tm-panel iw-tm-payment">
       <div class="iw-tm-panel-head"><span class="iw-tm-section-number">03</span><div><h2><?= $tmPaid ? 'Payment received' : 'Choose how to pay' ?></h2><p>Your application details are saved. <?= $tmPaid ? 'You can track progress in My Orders.' : 'Pay securely through an available gateway.' ?></p></div></div>
       <div class="iw-tm-review-total">
-        <div><strong><?= e($tmMark) ?></strong><small><?= $tmClassCount ?> <?= $tmClassCount === 1 ? 'class' : 'classes' ?> · USD <?= e(number_format((float) ($trademarkApplication['price_usd'] ?? 0), 2)) ?></small></div>
+        <div><strong><?= e($tmMark) ?></strong><small><?= $tmClassCount ?> <?= $tmClassCount === 1 ? 'class' : 'classes' ?></small></div>
         <strong><?= e($tmStoredCurrency) ?> <?= e(number_format($tmStoredTotal, 2)) ?></strong>
       </div>
       <?php if ($tmPaid): ?>
@@ -194,7 +190,7 @@ $tmMark = (string) ($trademarkData['mark_name'] ?? '');
           </div>
         <?php endif; ?>
         <a class="iw-client-button iw-client-button-soft iw-tm-invoice-link" href="<?= e('invoice.php?id=' . (int) ($trademarkApplication['invoice_id'] ?? 0)) ?>">Open invoice and all payment options <i class="bi bi-arrow-up-right"></i></a>
-        <p class="iw-tm-help">USD and NGN are available according to your selected currency and configured provider. Card details are entered with the payment provider and are not stored by iWorks.</p>
+        <p class="iw-tm-help">Payment options follow the currency on your invoice. Card details are entered with the payment provider and are not stored by iWorks.</p>
       <?php endif; ?>
       <div class="iw-tm-form-actions"><a href="<?= e(url('applications')) ?>" class="iw-client-button iw-client-button-soft">Back to my applications</a></div>
     </section>

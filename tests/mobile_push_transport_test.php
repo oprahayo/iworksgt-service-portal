@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'||count($argv)!==2)exit(2);
+require $argv[1];
+require __DIR__.'/../app/mobile_push.php';
+use Minishlink\WebPush\VAPID;
+use Minishlink\WebPush\WebPush;
+use Minishlink\WebPush\Subscription;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Response;
+function check_transport(bool $ok,string $message):void{if(!$ok)throw new RuntimeException($message);}
+$server=VAPID::createVapidKeys();$device=VAPID::createVapidKeys();
+$auth=rtrim(strtr(base64_encode(random_bytes(16)),'+/','-_'),'=');
+$sub=Subscription::create(iw_push_validate(['endpoint'=>'https://web.push.apple.com/test-only','keys'=>['p256dh'=>$device['publicKey'],'auth'=>$auth]]));
+check_transport($sub->getContentEncoding()==='aes128gcm','Modern browser encryption required');
+$history=[];
+$stack=HandlerStack::create(new MockHandler([new Response(201),new Response(410)]));
+$stack->push(Middleware::history($history));
+$client=new Client(['handler'=>$stack,'allow_redirects'=>false]);
+$push=new WebPush(['VAPID'=>['subject'=>'https://portal.iworksgt.com','publicKey'=>$server['publicKey'],'privateKey'=>$server['privateKey']]],['TTL'=>300,'urgency'=>'normal','topic'=>'iworks-update'],$client);
+$report=$push->sendOneNotification($sub,iw_push_payload());
+check_transport($report->isSuccess(),'Simulated provider acceptance');
+$req=$history[0]['request'];
+check_transport($req->getHeaderLine('Content-Encoding')==='aes128gcm','Wire encryption header');
+check_transport(str_contains(strtolower($req->getHeaderLine('Authorization')),'vapid'),'VAPID authentication');
+check_transport(!str_contains((string)$req->getBody(),'iWorks Global'),'Payload encrypted on wire');
+$report=$push->sendOneNotification($sub,iw_push_payload());
+check_transport($report->isSubscriptionExpired(),'Expired subscription handled');
+echo "PASS actual WebPush 11 transport: encrypted request, VAPID, mocked acceptance and expired subscription. No network send.\n";

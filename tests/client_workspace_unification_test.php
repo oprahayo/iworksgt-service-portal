@@ -79,7 +79,7 @@ check_client(str_contains($router, "require __DIR__ . '/views/client-job.php'"),
 check_client(str_contains($router, "require __DIR__ . '/views/client-profile.php'"), 'Profile must use clean client view.');
 check_client(str_contains($job, 'add_comment') && str_contains($job, 'upload_file')
     && str_contains($job, 'accept_delivery') && str_contains($job, 'submit_order_review'), 'Customer order view must retain essential actions.');
-check_client(str_contains($job, 'Older trademark intake record'), 'Legacy intake must remain accessible for review.');
+check_client(!str_contains($job, 'Older trademark intake record') && str_contains(file_get_contents($root.'/views/job.php'),'Historical application records'), 'Historical records remain available to administrators, never repeated by customers.');
 check_client(str_contains($domain, 'skip_duplicate_intake'), 'New trademark wizard orders must not create duplicate intake.');
 check_client(str_contains($trademark, "['skip_duplicate_intake' => true]"), 'Only trusted wizard checkout should skip duplicate intake.');
 check_client(str_contains($invoice, 'iw-wave-billing-layout') && str_contains($invoice, 'id="invoicePaymentForm"') && str_contains($invoice, 'iworks_client_safe_payment_error'), 'Invoice must have new checkout and safe errors.');
