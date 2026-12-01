@@ -1,0 +1,29 @@
+name: Business Hub foundation
+on:
+  pull_request:
+    paths:
+      - 'app/business_hub.php'
+      - 'scripts/migrate_business_hub.php'
+      - 'tests/business_hub_status_test.php'
+      - 'business-hub.php'
+      - 'views/business-hub.php'
+      - '.github/workflows/business-hub-foundation.yml'
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2','8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_mysql
+      - run: |
+          php -l app/business_hub.php
+          php -l scripts/migrate_business_hub.php
+          php -l tests/business_hub_status_test.php
+          php tests/business_hub_status_test.php
