@@ -177,3 +177,96 @@ function iw_bh_schema(): void {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     if (!iw_bh_schema_ready()) throw new RuntimeException('Business Hub tables not ready.');
 }
+
+/** Resolve a private storage directory outside the cPanel public_html tree.
+ * Non-cPanel installations must configure files.business_hub_private_dir.
+ */
+function iw_bh_storage(bool $create=false): string {
+    $project=realpath(dirname(__DIR__));
+    if (!$project) throw new RuntimeException('Private storage unavailable.');
+    $public=null;
+    for ($p=$project; dirname($p)!==$p; $p=dirname($p)) {
+        if (basename($p)==='public_html') { $public=$p; break; }
+    }
+    $configured=(string)(app_config()['files']['business_hub_private_dir'] ?? '');
+    if ($configured==='') {
+        if (!$public) throw new RuntimeException('Private storage needs configuration.');
+        $configured=dirname($public).'/iworks-private/business-hub';
+    }
+    if (!str_starts_with($configured,'/') || preg_match('~(?:^|/)\.\.?(/|$)~',$configured)) {
+        throw new RuntimeException('Invalid private storage configuration.');
+    }
+    $docroot=realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $forbidden=array_filter([$project,$public,$docroot ?: null]);
+    foreach ($forbidden as $dir) {
+        if ($configured===$dir || str_starts_with($configured,$dir.'/')) throw new RuntimeException('Private storage must be outside the website.');
+    }
+    if (!is_dir($configured) && $create && !mkdir($configured,0700,true) && !is_dir($configured)) {
+        throw new RuntimeException('Private storage unavailable.');
+    }
+    $real=realpath($configured);
+    if (!$real || !is_dir($real) || is_link($configured)) throw new RuntimeException('Private storage unavailable.');
+    foreach ($forbidden as $dir) {
+        if ($real===$dir || str_starts_with($real,$dir.'/')) throw new RuntimeException('Private storage must be outside the website.');
+    }
+    if ($create && !chmod($real,0700)) throw new RuntimeException('Private storage permissions unavailable.');
+    return $real;
+}
+
+function iw_bh_document_kinds(): array {
+    return ['certificate'=>'Registration certificate','status_report'=>'CAC status report','memorandum'=>'Memorandum and articles','annual_return'=>'Annual return evidence','other'=>'Other corporate document'];
+}
+
+function iw_bh_documents(array $user,int $id): array {
+    if (!iw_bh_company($user,$id)) throw new RuntimeException('Business not found.',404);
+    return db_all('SELECT d.id,d.kind,d.original_name,d.byte_size,d.created_at,d.obligation_id FROM bh_documents d
+        JOIN bh_companies c ON c.id=d.company_id WHERE c.id=:id AND c.client_id=:client ORDER BY d.id DESC',
+        ['id'=>$id,'client'=>iw_bh_require_client($user)]);
+}
+
+function iw_bh_upload_document(array $user,int $id,string $kind,array $file): void {
+    $client=iw_bh_require_client($user);
+    if (!iw_bh_company($user,$id)) throw new RuntimeException('Business not found.',404);
+    if (!isset(iw_bh_document_kinds()[$kind])) throw new InvalidArgumentException('Select a document type.');
+    $tmp=(string)($file['tmp_name'] ?? '');
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK || !is_uploaded_file($tmp)) {
+        throw new InvalidArgumentException('Select a valid document.');
+    }
+    $size=filesize($tmp);
+    if (!$size || $size>min(max_upload_size(),10*1024*1024)) throw new InvalidArgumentException('Documents must be 10 MB or smaller.');
+    $mime=(new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+    $ext=['application/pdf'=>'pdf','image/jpeg'=>'jpg','image/png'=>'png'][$mime] ?? null;
+    if (!$ext || ($ext!=='pdf' && @getimagesize($tmp)===false)) {
+        throw new InvalidArgumentException('Upload a PDF, PNG or JPEG document.');
+    }
+    $root=iw_bh_storage(true);
+    $key=bin2hex(random_bytes(24)).'.'.$ext;
+    $path=$root.'/'.$key;
+    // Keep only a safe display filename; never trust it for paths or headers.
+    $name=pathinfo(basename((string)($file['name'] ?? 'document')),PATHINFO_FILENAME);
+    $name=trim(preg_replace('/[^A-Za-z0-9 _.-]/','_',$name) ?? '', ' .');
+    $name=substr($name ?: 'document',0,160).'.'.$ext;
+    if (!move_uploaded_file($tmp,$path)) throw new RuntimeException('Could not save document.');
+    try {
+        if (!chmod($path,0600)) throw new RuntimeException('Could not protect document.');
+        db_execute('INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size)
+            VALUES (:id,:actor,:kind,:storage,:name,:mime,:size)',
+            ['id'=>$id,'actor'=>$client,'kind'=>$kind,'storage'=>$key,'name'=>$name,'mime'=>$mime,'size'=>$size]);
+    } catch (Throwable $e) { @unlink($path); throw $e; }
+}
+
+function iw_bh_resolve_document(array $user,int $id): array {
+    $client=iw_bh_require_client($user);
+    $row=db_one('SELECT d.* FROM bh_documents d JOIN bh_companies c ON c.id=d.company_id
+        WHERE d.id=:id AND c.client_id=:client LIMIT 1',['id'=>$id,'client'=>$client]);
+    if (!$row || !preg_match('/^[a-f0-9]{48}\.(pdf|jpg|png)$/D',(string)$row['storage_key'])) {
+        throw new RuntimeException('Document not found.',404);
+    }
+    $root=iw_bh_storage();
+    $path=realpath($root.'/'.$row['storage_key']);
+    if (!$path || !str_starts_with($path,$root.'/') || !is_file($path)
+        || !in_array($row['mime'],['application/pdf','image/jpeg','image/png'],true)) {
+        throw new RuntimeException('Document not found.',404);
+    }
+    return ['path'=>$path,'name'=>(string)$row['original_name'],'mime'=>(string)$row['mime']];
+}

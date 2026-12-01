@@ -26,4 +26,9 @@ jobs:
           php -l app/business_hub.php
           php -l scripts/migrate_business_hub.php
           php -l tests/business_hub_status_test.php
+          php -l business-hub.php
+          php -l views/business-hub.php
+          php -l app/file_access.php
+          php -l views/partials/client-header.php
+          php -l views/client-dashboard.php
           php tests/business_hub_status_test.php

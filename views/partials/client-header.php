@@ -43,6 +43,7 @@ $clientLogo = logo_path();
       <button class="iw-client-nav-close" id="sidebarCloseBtn" aria-label="Close menu" type="button"><i class="bi bi-x-lg"></i></button>
     </div>
     <nav class="iw-client-menu" aria-label="Customer navigation">
+      <a class="<?= $clientRoute === 'business_hub' ? 'active' : '' ?>" href="business-hub.php"><i class="bi bi-buildings"></i> Business Hub</a>
       <a class="<?= $clientRoute === 'dashboard' ? 'active' : '' ?>" href="<?= e(url('dashboard')) ?>"><i class="bi bi-plus-square"></i> New application</a>
       <a class="<?= in_array($clientRoute, ['applications','trademark','job','jobs'], true) ? 'active' : '' ?>" href="<?= e(url('applications')) ?>"><i class="bi bi-folder2-open"></i> My services</a>
       <a class="<?= in_array($clientRoute, ['invoices','card_vault'], true) ? 'active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="bi bi-receipt"></i> Billing</a>
