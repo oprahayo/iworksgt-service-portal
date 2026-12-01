@@ -856,11 +856,65 @@ function clear_pending_otp(): void
     unset($_COOKIE[otp_recovery_cookie_name()]);
 }
 
+/** Fixed-window request limit: the current bucket expires at the next hour. */
+function otp_request_wait_seconds(int $userId): int
+{
+    $actor = $userId . '|' . iworks_auth_ip();
+    if (iworks_auth_limit_allows('otp_request', $actor, 6, 3600)) return 0;
+    $key = iworks_auth_bucket('otp_request', $actor, 3600);
+    return max(1, (int) $key['window_started_at'] + 3600 - time());
+}
+
+/** Called only after successful password authentication. Do not invalidate an
+ * already usable challenge simply because a user returned to sign-in. */
+function resume_password_otp(array $user, string $purpose, bool $remember): string
+{
+    $id=(int)$user['id'];
+    $record=db_one('SELECT id FROM otp_codes WHERE user_id=:id AND purpose=:purpose AND consumed_at IS NULL AND expires_at>:now AND failed_attempts<5 ORDER BY id DESC LIMIT 1',['id'=>$id,'purpose'=>$purpose,'now'=>now()]);
+    if($record || otp_request_wait_seconds($id)>0){
+        set_pending_otp($id,$purpose,$remember);
+        return $record?'existing':'limited';
+    }
+    start_otp_challenge($id,$purpose,$remember);
+    return 'sent';
+}
+
+/** Administrator-assisted delivery, not verification or a login bypass.
+ * Only the registered inbox receives the fresh OTP. The customer must still
+ * prove possession; no session or device cookie is issued for the admin. */
+function admin_resend_user_otp(int $targetId, string $adminPassword): void
+{
+    $actor=current_user();
+    if(!$actor || ($actor['role']??'')!=='admin' || !is_email_verified($actor)) throw new RuntimeException('Administrator verification required.');
+    $reauth=authenticate_with_password((string)$actor['email'],$adminPassword);
+    if(!$reauth || (int)$reauth['id']!==(int)$actor['id'] || ($reauth['role']??'')!=='admin')throw new RuntimeException('Confirm your administrator password.');
+    $target=find_user_by_id($targetId);
+    if(!$target || !in_array($target['role']??'',['client','student'],true) || ($target['status']??'')!=='active' || ($target['account_state']??'')!=='active')throw new RuntimeException('Active customer or student account required.');
+    if(!email_enabled())throw new RuntimeException('Email delivery is unavailable. Check mail settings.');
+    $lock='iw_otp_support_'.$targetId;
+    if((int)db_one('SELECT GET_LOCK(:name,3) AS acquired',['name'=>$lock])['acquired']!==1)throw new RuntimeException('Recovery is already being processed.');
+    try{
+        $admin=(string)$actor['id'];$targetKey=(string)$targetId;
+        if(!iworks_auth_limit_allows('otp_support_target',$targetKey,1,3600)||!iworks_auth_limit_allows('otp_support_admin',$admin,10,3600))throw new RuntimeException('Support recovery limit reached. Try again after the hourly window resets.');
+        iworks_auth_limit_record('otp_support_target',$targetKey,3600);
+        iworks_auth_limit_record('otp_support_admin',$admin,3600);
+        $purpose=is_email_verified($target)?'login':'verify_email';
+        $code=create_otp_code($targetId,$purpose);
+        supersede_pending_otp_deliveries($targetId,$purpose);
+        $sent=send_otp_email($target,$purpose,$code);
+        if(!$sent){
+            if(!queue_otp_delivery($target,$purpose,$code))throw new RuntimeException('Recovery email could not be sent.');
+            otp_queue_dispatch_kick();
+        }
+        error_log('iWorks OTP support reissue: admin_id='.(int)$actor['id'].' target_id='.$targetId.' purpose='.$purpose.' transport='.($sent?'sent':'queued'));
+    }finally{db_one('SELECT RELEASE_LOCK(:name) AS released',['name'=>$lock]);}
+}
+
 function start_otp_challenge(int $userId, string $purpose, bool $remember = false): void
 {
     $actor = $userId . '|' . iworks_auth_ip();
     if (!iworks_auth_limit_allows('otp_request', $actor, 6, 3600)) {
-        throw new RuntimeException('Too many verification requests. Try again later.');
+        throw new RuntimeException('Too many verification requests. Use your latest valid code or try again in '.max(1,(int)ceil(otp_request_wait_seconds($userId)/60)).' minute(s).');
     }
     iworks_auth_limit_record('otp_request', $actor, 3600);
     $user = find_user_by_id($userId);

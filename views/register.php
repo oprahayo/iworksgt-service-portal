@@ -46,6 +46,7 @@ $oldStateValue = (string) old_input('state_region');
     </fieldset>
     <p class="iw-auth-small">Select your actual country of residence. It determines which verified billing market may be used; a network-location estimate is not proof of residence. Your email may need a verification code before the account is ready.</p>
     <p class="iw-auth-small">By creating an account, you agree to the <a href="<?= e(public_url('terms')) ?>" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and acknowledge our <a href="<?= e(public_url('privacy')) ?>" target="_blank" rel="noopener noreferrer">Privacy Policy</a>. Review the relevant service fees and cancellation terms before payment.</p>
+    <input type="hidden" name="remember_30days" value="0"><label class="iw-auth-remember"><input type="checkbox" name="remember_30days" value="1" <?= checked_if((string)($_POST['remember_30days']??'1')==='1') ?>> Trust this private device for 30 days</label>
     <div class="iw-register-controls">
       <button class="iw-auth-back" id="iwRegisterBack" type="button" hidden><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>
       <button class="iw-auth-submit iw-auth-next" id="iwRegisterNext" type="button" hidden>Continue <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
