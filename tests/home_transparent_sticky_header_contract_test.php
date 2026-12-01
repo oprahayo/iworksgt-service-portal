@@ -39,4 +39,11 @@ $assert(str_contains($deploy,'check_remediation_release.php') &&
         str_contains($deploy,'--check|--apply FULL_SHA') &&
         !str_contains($deploy,'mysqldump') && !str_contains($deploy,'DROP TABLE'),
         'Deploy through pinned source, mandatory preflight and private rollback, with no SQL writes.');
+$assert(str_contains($header, 'viewport-fit=cover') && str_contains($header, 'id="iw-home-edge-to-edge"'),
+    'Home must opt in to an edge-to-edge viewport.');
+$assert(str_contains($header, 'padding-top: env(safe-area-inset-top, 0px)') &&
+    str_contains($header, '100dvh - 65px - env(safe-area-inset-top, 0px)'),
+    'Header, hero and mobile menu must respect the iOS safe area.');
+$assert(str_contains($header, 'env(safe-area-inset-bottom, 0px)'),
+    'Viewport extension must not cover floating controls with the home indicator.');
 echo "home_transparent_sticky_header_contract_test passed\n";

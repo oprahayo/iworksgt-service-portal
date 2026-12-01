@@ -103,7 +103,7 @@ $isLaunchHome = $currentPublicSlug === 'home';
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1<?= $isLaunchHome ? ', viewport-fit=cover' : '' ?>">
   <title><?= e($publicTitle) ?></title>
   <meta name="description" content="<?= e($metaDescription) ?>">
   <?php if (!$seoIndexable): ?>
@@ -115,7 +115,7 @@ $isLaunchHome = $currentPublicSlug === 'home';
   <?php if ($seoTagsText !== ''): ?>
     <meta name="keywords" content="<?= e($seoTagsText) ?>">
   <?php endif; ?>
-  <meta name="theme-color" content="<?= e(brand_primary_color()) ?>">
+  <meta name="theme-color" content="<?= e($isLaunchHome ? '#fff5eb' : brand_primary_color()) ?>">
   <meta property="og:title" content="<?= e($publicTitle) ?>">
   <meta property="og:description" content="<?= e($metaDescription) ?>">
   <meta property="og:type" content="<?= $seoPageType === 'blog_post' ? 'article' : 'website' ?>">
@@ -277,6 +277,49 @@ $isLaunchHome = $currentPublicSlug === 'home';
     }
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   </style>
+  <?php if ($isLaunchHome): ?>
+  <style id="iw-home-edge-to-edge">
+    /* Keep the hero canvas behind the status bar; only content is inset. */
+    @media (max-width:1199.98px) {
+      body.page-public-home .public-navbar {
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+      }
+      body.page-public-home .iw-clean-home .iw-clean-hero {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      body.page-public-home .iw-clean-home .iw-clean-hero-inner,
+      body.page-public-home .iw-home-brand-ribbon {
+        padding-left: max(20px, env(safe-area-inset-left, 0px));
+        padding-right: max(20px, env(safe-area-inset-right, 0px));
+      }
+      body.page-public-home .public-navbar .navbar-collapse {
+        max-height: calc(100dvh - 65px - env(safe-area-inset-top, 0px));
+      }
+      body.page-public-home {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      body.page-public-home .iw-assist-launcher {
+        bottom: calc(clamp(18px, 3vw, 34px) + env(safe-area-inset-bottom, 0px));
+      }
+      body.page-public-home .iw-assist-nudge {
+        bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+      }
+      body.page-public-home .iw-assist-chat {
+        bottom: calc(clamp(89px, 8vw, 106px) + env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 112px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      }
+      body.page-public-home .iw-assist-unread-count {
+        bottom: calc(clamp(73px, 7.2vw, 93px) + env(safe-area-inset-bottom, 0px));
+      }
+      body.page-public-home .iw-assist-book {
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+  </style>
+  <?php endif; ?>
 </head>
 <body class="<?= e($bodyClass) ?>">
   <?php if ($headerAnnouncement !== '' && !$isLaunchHome): ?>
