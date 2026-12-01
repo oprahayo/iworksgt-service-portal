@@ -6,8 +6,9 @@ MODE="${1:---check}"
 BASE=c8dea90e19f4dab6e9a0922cd33743bbce94177f
 LEGACY_REVIEW_BASE=deec8e6e61eb053ee3e32ea274ee780a9681b1c7
 MERGE_HELPER=58614e3fbba122502acd2a86fb2943cba6838d5f
-REVIEW_REFS=("$BASE" 9ff87ed8eb760dd11f5acb318d5c0391dc762e48 "$LEGACY_REVIEW_BASE" 8ca5743af403fa5c25503aa19349d99027ae1160 7e4b3e00d08ce5d12b224108bfbeee06cd431333)
-RELEASE=cb0c103dea6cea8f6a88824a79067713dd1e2831
+REVIEW_REFS=("$BASE" cb0c103dea6cea8f6a88824a79067713dd1e2831 9ff87ed8eb760dd11f5acb318d5c0391dc762e48 "$LEGACY_REVIEW_BASE" 8ca5743af403fa5c25503aa19349d99027ae1160 7e4b3e00d08ce5d12b224108bfbeee06cd431333)
+PREVIOUS_COMBINED=cb0c103dea6cea8f6a88824a79067713dd1e2831
+RELEASE=8a4ad8c78e718704fb1a5366f271c7caa5a14ed1
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PHP_BIN="${IWORKS_PHP_BIN:-php}"
 if [[ -z "${IWORKS_PHP_BIN:-}" ]]; then
@@ -96,6 +97,9 @@ for f in "${FILES[@]}"; do
     elif [[ "$f" == views/client-job.php ]] && grep -Fq "if (\$state === 'closed'):" "$PORTAL/$f" && ! grep -Fq "in_array(\$state,['delivered','closed'],true) && \$payment==='paid'" "$PORTAL/$f"; then
       file_base="$LEGACY_REVIEW_BASE"
     fi
+    # Accept a previous complete combined delivery release as another verified baseline.
+    download "$PREVIOUS_COMBINED" "$f" "$WORK/previous/$f"
+    if cmp -s "$PORTAL/$f" "$WORK/previous/$f"; then file_base="$PREVIOUS_COMBINED"; fi
     download "$file_base" "$f" "$WORK/base/$f"
     if cmp -s "$PORTAL/$f" "$WORK/base/$f"; then
       cp "$WORK/release/$f" "$WORK/stage/$f"
