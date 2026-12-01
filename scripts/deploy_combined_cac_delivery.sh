@@ -6,9 +6,11 @@ MODE="${1:---check}"
 BASE=c8dea90e19f4dab6e9a0922cd33743bbce94177f
 LEGACY_REVIEW_BASE=deec8e6e61eb053ee3e32ea274ee780a9681b1c7
 MERGE_HELPER=58614e3fbba122502acd2a86fb2943cba6838d5f
-REVIEW_REFS=("$BASE" cb0c103dea6cea8f6a88824a79067713dd1e2831 9ff87ed8eb760dd11f5acb318d5c0391dc762e48 "$LEGACY_REVIEW_BASE" 8ca5743af403fa5c25503aa19349d99027ae1160 7e4b3e00d08ce5d12b224108bfbeee06cd431333)
+REVIEW_REFS=("$BASE" 8a4ad8c78e718704fb1a5366f271c7caa5a14ed1 cb0c103dea6cea8f6a88824a79067713dd1e2831 9ff87ed8eb760dd11f5acb318d5c0391dc762e48 "$LEGACY_REVIEW_BASE" 8ca5743af403fa5c25503aa19349d99027ae1160 7e4b3e00d08ce5d12b224108bfbeee06cd431333)
 PREVIOUS_COMBINED=cb0c103dea6cea8f6a88824a79067713dd1e2831
-RELEASE=8a4ad8c78e718704fb1a5366f271c7caa5a14ed1
+THREE_CHOICE_BASE=8a4ad8c78e718704fb1a5366f271c7caa5a14ed1
+CAC_LIVE_BASE=dc835f5e0db8b3bc0cd996a78155e9b0e82414e6
+RELEASE=dd11e32d8c61737531b7b46e88cb7f359b4be52f
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PHP_BIN="${IWORKS_PHP_BIN:-php}"
 if [[ -z "${IWORKS_PHP_BIN:-}" ]]; then
@@ -97,9 +99,22 @@ for f in "${FILES[@]}"; do
     elif [[ "$f" == views/client-job.php ]] && grep -Fq "if (\$state === 'closed'):" "$PORTAL/$f" && ! grep -Fq "in_array(\$state,['delivered','closed'],true) && \$payment==='paid'" "$PORTAL/$f"; then
       file_base="$LEGACY_REVIEW_BASE"
     fi
-    # Accept a previous complete combined delivery release as another verified baseline.
-    download "$PREVIOUS_COMBINED" "$f" "$WORK/previous/$f"
-    if cmp -s "$PORTAL/$f" "$WORK/previous/$f"; then file_base="$PREVIOUS_COMBINED"; fi
+    # The reported CAC conflict was positively identified by Git blob
+    # 1e35b4d2dcbd4fa67cd8a873915080afde386eb1 at CAC_LIVE_BASE.
+    # Choose exact historical matches before attempting any textual merge.
+    candidates=("$file_base" "$THREE_CHOICE_BASE" "$PREVIOUS_COMBINED" "$BASE" "$LEGACY_REVIEW_BASE")
+    case "$f" in
+      views/partials/cac-progress.php|app/cac_progress.php|app/domain.php|index.php|views/job.php|views/client-job.php)
+        candidates+=("$CAC_LIVE_BASE" e32000e4ba6cbaa7fab2bfca85d7be29af83173e 7e4b3e00d08ce5d12b224108bfbeee06cd431333);;
+    esac
+    for candidate in "${candidates[@]}"; do
+      download "$candidate" "$f" "$WORK/known/$candidate/$f"
+      if cmp -s "$PORTAL/$f" "$WORK/known/$candidate/$f"; then
+        file_base="$candidate"
+        echo "Matched exact installed revision: $f ($candidate)"
+        break
+      fi
+    done
     download "$file_base" "$f" "$WORK/base/$f"
     if cmp -s "$PORTAL/$f" "$WORK/base/$f"; then
       cp "$WORK/release/$f" "$WORK/stage/$f"
@@ -127,6 +142,11 @@ grep -Fq 'iw_job_delivery_notification($job)' "$WORK/stage/app/domain.php"
 grep -Fq 'Copy review link' "$WORK/stage/views/job.php"
 grep -Fq 'Deliver documents &amp; close job' "$WORK/stage/views/partials/cac-progress.php"
 grep -Fq 'iw_job_resume' "$PORTAL/app/order_intent.php"
+grep -Fq 'function iw_job_review_quick_feedback(' "$WORK/stage/app/job_reviews.php"
+grep -Fq 'iw_job_review_quick_feedback(' "$WORK/stage/index.php"
+grep -Fq 'feedback_reasons[]' "$WORK/stage/views/job.php"
+grep -Fq 'feedback_reasons[]' "$WORK/stage/views/client-job.php"
+if grep -Fq 'name="publish_consent"' "$WORK/stage/views/job.php" "$WORK/stage/views/client-job.php"; then echo 'BLOCK stale publication checkbox'; exit 3; fi
 download "$RELEASE" tests/job_review_workflow_test.php "$WORK/stage/tests/job_review_workflow_test.php"
 "$PHP_BIN" "$WORK/stage/tests/job_review_workflow_test.php"
 # The new feature needs transactional existing tables; do not create or alter any.
