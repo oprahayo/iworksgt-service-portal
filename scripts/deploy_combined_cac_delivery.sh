@@ -5,6 +5,8 @@ MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=c8dea90e19f4dab6e9a0922cd33743bbce94177f
 LEGACY_REVIEW_BASE=deec8e6e61eb053ee3e32ea274ee780a9681b1c7
+MERGE_HELPER=58614e3fbba122502acd2a86fb2943cba6838d5f
+REVIEW_REFS=("$BASE" 9ff87ed8eb760dd11f5acb318d5c0391dc762e48 "$LEGACY_REVIEW_BASE" 8ca5743af403fa5c25503aa19349d99027ae1160 7e4b3e00d08ce5d12b224108bfbeee06cd431333)
 RELEASE=cb0c103dea6cea8f6a88824a79067713dd1e2831
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PHP_BIN="${IWORKS_PHP_BIN:-php}"
@@ -13,7 +15,7 @@ if [[ -z "${IWORKS_PHP_BIN:-}" ]]; then
     if [[ -x "$candidate" ]] && "$candidate" -r 'exit(extension_loaded("pdo_mysql")&&extension_loaded("mbstring")?0:1);'; then PHP_BIN="$candidate"; break; fi
   done
 fi
-for tool in curl git tar cmp readlink mktemp "$PHP_BIN"; do command -v "$tool" >/dev/null || { echo "Missing command: $tool"; exit 2; }; done
+for tool in curl git tar cmp readlink mktemp diff patch "$PHP_BIN"; do command -v "$tool" >/dev/null || { echo "Missing command: $tool"; exit 2; }; done
 PUBLIC="$(readlink -f "$HOME/public_html")"
 PORTAL="$(readlink -f "${2:-$HOME/public_html/portal.iworksgt.com}")"
 case "$PORTAL" in "$PUBLIC"/*) ;; *) echo 'Invalid portal path'; exit 2;; esac
@@ -56,41 +58,57 @@ download() {
   [[ -s "$dest" ]]
 }
 echo "Preparing combined registration delivery release $RELEASE"
-# Existing production may be on the previous delivery-review release.
-REVIEW_BASE="$BASE"
-if ! grep -Fq "function iw_job_review_request_state(" "$PORTAL/app/job_reviews.php"; then REVIEW_BASE="$LEGACY_REVIEW_BASE"; fi
+# Select baselines independently: a previous scoped installation may have
+# upgraded only some review functions or views, while retaining local edits.
+download "$MERGE_HELPER" scripts/merge_delivery_review_functions.php "$WORK/merge.php"
+"$PHP_BIN" -l "$WORK/merge.php" >/dev/null
+merge_exact_context() {
+  local f="$1" baseline="$2" target="$3" staged="$4"
+  if git merge-file -p "$PORTAL/$f" "$baseline" "$target" > "$staged"; then return 0; fi
+  local code=0
+  diff -u --label "$f" --label "$f" "$baseline" "$target" > "$WORK/change.diff" || code=$?
+  [[ "$code" == 1 ]] || return 1
+  cp -p "$PORTAL/$f" "$staged"
+  patch --batch --forward --fuzz=0 --reject-file=- "$staged" "$WORK/change.diff" > "$WORK/patch.log" 2>&1
+}
 for f in "${FILES[@]}"; do
   download "$RELEASE" "$f" "$WORK/release/$f"
   mkdir -p "$WORK/stage/$(dirname "$f")"
-  if [[ "$f" != "$NEW" ]]; then
-    file_base="$BASE"
-    case "$f" in app/job_reviews.php|views/job.php|views/client-job.php) file_base="$REVIEW_BASE";; esac
-    download "$file_base" "$f" "$WORK/base/$f"
-    [[ -f "$PORTAL/$f" && ! -L "$PORTAL/$f" ]] || { echo "BLOCK missing or linked file: $f"; exit 3; }
-    cp -p "$PORTAL/$f" "$WORK/base-live-$(echo "$f" | tr / _)"
-    if cmp -s "$PORTAL/$f" "$WORK/release/$f"; then
-      cp "$WORK/release/$f" "$WORK/stage/$f"
-    elif cmp -s "$PORTAL/$f" "$WORK/base/$f"; then
-      cp "$WORK/release/$f" "$WORK/stage/$f"
-    else
-      if ! git merge-file -p "$PORTAL/$f" "$WORK/base/$f" "$WORK/release/$f" > "$WORK/stage/$f"; then
-        echo "BLOCK conflicting local changes: $f. Nothing installed."
-        exit 3
-      fi
-      echo "Preserved nonconflicting local changes: $f"
-    fi
-    PRESENT+=("$f")
-  else
-    if [[ -e "$PORTAL/$f" || -L "$PORTAL/$f" ]]; then
-      [[ ! -L "$PORTAL/$f" ]] && cmp -s "$PORTAL/$f" "$WORK/release/$f" || { echo "BLOCK existing custom file: $f"; exit 3; }
-      PRESENT+=("$f")
-      cp -p "$PORTAL/$f" "$WORK/base-live-$(echo "$f" | tr / _)"
-    else
-      ADDED+=("$f")
-    fi
+  [[ -f "$PORTAL/$f" && ! -L "$PORTAL/$f" ]] || { echo "BLOCK missing or linked file: $f"; exit 3; }
+  cp -p "$PORTAL/$f" "$WORK/base-live-$(echo "$f" | tr / _)"
+  if cmp -s "$PORTAL/$f" "$WORK/release/$f"; then
     cp "$WORK/release/$f" "$WORK/stage/$f"
+  elif [[ "$f" == app/job_reviews.php ]]; then
+    known=()
+    for ref in "${REVIEW_REFS[@]}"; do
+      download "$ref" "$f" "$WORK/known/$ref/$f"
+      known+=("$WORK/known/$ref/$f")
+    done
+    "$PHP_BIN" "$WORK/merge.php" "$PORTAL/$f" "$WORK/release/$f" "$WORK/stage/$f" "${known[@]}" || {
+      echo "BLOCK review compatibility requires manual reconciliation. Live source blob: $(git hash-object "$PORTAL/$f"). Nothing installed."; exit 3;
+    }
+  else
+    file_base="$BASE"
+    # Identify the legacy view by its existing review markup, independently
+    # of whether the review library itself was partially upgraded.
+    if [[ "$f" == views/job.php ]] && grep -Fq '$reviewInvites=' "$PORTAL/$f" && ! grep -Fq 'id="iwStaffReview"' "$PORTAL/$f"; then
+      file_base="$LEGACY_REVIEW_BASE"
+    elif [[ "$f" == views/client-job.php ]] && grep -Fq "if (\$state === 'closed'):" "$PORTAL/$f" && ! grep -Fq "in_array(\$state,['delivered','closed'],true) && \$payment==='paid'" "$PORTAL/$f"; then
+      file_base="$LEGACY_REVIEW_BASE"
+    fi
+    download "$file_base" "$f" "$WORK/base/$f"
+    if cmp -s "$PORTAL/$f" "$WORK/base/$f"; then
+      cp "$WORK/release/$f" "$WORK/stage/$f"
+    elif merge_exact_context "$f" "$WORK/base/$f" "$WORK/release/$f" "$WORK/stage/$f"; then
+      echo "Preserved nonconflicting local changes: $f"
+    else
+      echo "BLOCK conflicting local changes: $f. Live source blob: $(git hash-object "$PORTAL/$f"). Nothing installed."
+      exit 3
+    fi
   fi
+  PRESENT+=("$f")
   "$PHP_BIN" -l "$WORK/stage/$f" >/dev/null
+  echo "PASS staged: $f"
 done
 grep -Fq "require_once __DIR__ . '/job_reviews.php'" "$PORTAL/app/bootstrap.php" || { echo 'BLOCK missing review bootstrap integration'; exit 3; }
 # Verify merged source still has delivery proof, payment and authorization checks.
@@ -99,6 +117,11 @@ grep -Fq 'function iw_job_review_moderate(' "$WORK/stage/app/job_reviews.php"
 grep -Fq 'Deliver documents &amp; close job' "$WORK/stage/views/partials/cac-progress.php"
 grep -Fq 'Upload staff delivery proof in Documents' "$WORK/stage/app/domain.php"
 grep -Fq 'moderate_order_review' "$WORK/stage/index.php"
+grep -Fq 'request_order_review' "$WORK/stage/index.php"
+grep -Fq 'iw_job_review_request($jobId,$changedBy)' "$WORK/stage/app/domain.php"
+grep -Fq 'iw_job_delivery_notification($job)' "$WORK/stage/app/domain.php"
+grep -Fq 'Copy review link' "$WORK/stage/views/job.php"
+grep -Fq 'Deliver documents &amp; close job' "$WORK/stage/views/partials/cac-progress.php"
 grep -Fq 'iw_job_resume' "$PORTAL/app/order_intent.php"
 download "$RELEASE" tests/job_review_workflow_test.php "$WORK/stage/tests/job_review_workflow_test.php"
 "$PHP_BIN" "$WORK/stage/tests/job_review_workflow_test.php"
