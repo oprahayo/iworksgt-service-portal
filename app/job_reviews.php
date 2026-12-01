@@ -54,10 +54,34 @@ function job_review_display_name(string $name): string
     return trim($first . ($firstLetter !== '' ? ' ' . $firstLetter . '.' : ''));
 }
 
+function iw_job_review_reason_options(int $rating):array
+{
+    return match($rating){
+        1=>['delay'=>'Took too long','communication'=>'Poor communication','unclear'=>'Process was unclear','quality'=>'Not what I expected','other'=>'Something else'],
+        3=>['speed'=>'Faster delivery','updates'=>'Better updates','clarity'=>'Clearer process','support'=>'More support','other'=>'Something else'],
+        5=>['fast'=>'Fast delivery','communication'=>'Good communication','easy'=>'Easy process','quality'=>'Great service','other'=>'Something else'],
+        default=>[],
+    };
+}
+function iw_job_review_quick_feedback(int $rating,array $reasons,string $feedback):string
+{
+    $options=iw_job_review_reason_options($rating);
+    if(!$options)throw new RuntimeException('Choose Sad, Neutral or Happy.');
+    if(count($reasons)>3)throw new RuntimeException('Select up to three reasons.');
+    $labels=[];
+    foreach($reasons as $reason){
+        if(!is_string($reason)||!isset($options[$reason])||isset($labels[$reason]))throw new RuntimeException('Choose valid, distinct reasons for your rating.');
+        $labels[$reason]=$options[$reason];
+    }
+    $note=trim(strip_tags($feedback));
+    if((function_exists('mb_strlen')?mb_strlen($note,'UTF-8'):strlen($note))>1100)throw new RuntimeException('Keep additional feedback under 1,100 characters.');
+    return ($labels?'Reasons: '.implode('; ',$labels):'').($labels&&$note?"\n\n":'').$note;
+}
+
 function validate_job_review_input(int $rating, string $feedback, bool $public): array
 {
     if ($rating < 1 || $rating > 5) {
-        throw new RuntimeException('Choose one of the five satisfaction emojis.');
+        throw new RuntimeException('Choose Sad, Neutral or Happy.');
     }
     $feedback = trim(strip_tags($feedback));
     $length = function_exists('mb_strlen') ? mb_strlen($feedback, 'UTF-8') : strlen($feedback);
@@ -71,7 +95,7 @@ function validate_job_review_input(int $rating, string $feedback, bool $public):
         throw new RuntimeException('Remove email addresses and website links before publishing your feedback.');
     }
     // Preserve the historical ten-point database scale without rewriting existing reviews.
-    // New 1..5 face selections are stored as 2,4,6,8,10. Public views map back to 1..5.
+    // Three visible choices submit 1,3,5 (stored 2,6,10). Older forms may still submit 2 or 4.
     return ['rating' => $rating * 2, 'feedback' => $feedback, 'is_public' => $public ? 1 : 0];
 }
 
@@ -83,13 +107,13 @@ function job_review_five_point_score(int $storedRating): int
 
 function job_review_emoji(int $storedRating): string
 {
-    $options = [1=>'😠', 2=>'🙁', 3=>'😐', 4=>'🙂', 5=>'😍'];
+    $options = [1=>'🙁', 2=>'🙁', 3=>'😐', 4=>'🙂', 5=>'🙂'];
     return $options[job_review_five_point_score($storedRating)];
 }
 
 function job_review_label(int $storedRating): string
 {
-    $options = [1=>'Very unhappy', 2=>'Unhappy', 3=>'Okay', 4=>'Happy', 5=>'Excellent'];
+    $options = [1=>'Sad', 2=>'Sad', 3=>'Neutral', 4=>'Happy', 5=>'Happy'];
     return $options[job_review_five_point_score($storedRating)];
 }
 
@@ -137,7 +161,7 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
         ]
     );
     if($publish)add_system_job_comment($jobId,$clientId,'Review publication: pending',false);
-    notify_roles(['admin'],'New customer review','A customer submitted feedback for order '.(string)$job['job_code'].'. Open the job to view the review and decide on publication.',url('job',['id'=>$jobId]).'#iwStaffReview');
+    notify_roles(['admin'],'New customer review','A customer submitted feedback for order '.(string)$job['job_code'].'. Open the job to view the feedback.',url('job',['id'=>$jobId]).'#iwStaffReview');
     if ($own) $pdo->commit();
     } catch (Throwable $e) {
         if ($own && $pdo->inTransaction()) $pdo->rollBack();

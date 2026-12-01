@@ -60,9 +60,9 @@ expect_rejected(static fn() => validate_job_review_input(6, 'Excellent experienc
 expect_rejected(static fn() => validate_job_review_input(4, 'Too short', true), 'Public comments must be substantial.');
 expect_rejected(static fn() => validate_job_review_input(4, 'Contact me on hello@example.com for details', true), 'Public emails should be disallowed.');
 expect_review(validate_job_review_input(3, '', false)['is_public'] === 0, 'Private score-only feedback should be valid.');
-expect_review(job_review_five_point_score(9) === 5 && job_review_label(9) === 'Excellent', 'Historical 9/10 ratings must map to 5/5 without migration.');
-expect_review(job_review_emoji(2) === '😠', 'Lowest emoji should be the unhappy face.');
-expect_review(validate_job_review_input(4,'',false)['rating'] === 8, 'Four emoji selection must map to eight stored points.');
+expect_review(job_review_five_point_score(9) === 5 && job_review_label(9) === 'Happy', 'Historical 9/10 ratings must map to 5/5 without migration.');
+expect_review(job_review_emoji(2) === '🙁', 'Lowest emoji should be the unhappy face.');
+expect_review(validate_job_review_input(4,'',false)['rating'] === 8, 'Older forms remain compatible with historical rating values.');
 $fakeJob['status'] = 'in_progress';
 expect_rejected(static fn() => submit_job_review(4, $client, 5, 'Professional assistance and prompt delivery.', true), 'Unfinished order must not accept ratings.');
 $fakeJob['status'] = 'delivered';
@@ -89,7 +89,7 @@ expect_review(str_contains($lastQuery, 'INNER JOIN jobs'), 'Only genuine jobs ca
 expect_review(str_contains($lastQuery,'Review publication: approved')&&str_contains($lastQuery,'ORDER BY c.id DESC'),'Public query checks most recent moderation decision.');
 $jobView = file_get_contents(dirname(__DIR__) . '/views/job.php');
 expect_review(str_contains($jobView, 'form_action" value="submit_order_review"'), 'Completed order should display a feedback form.');
-expect_review(str_contains($jobView, 'publish_consent'), 'Publication consent must be explicit.');
+expect_review(!str_contains($jobView, 'name="publish_consent"'), 'Quick feedback must not ask about publication.');
 expect_review(iw_job_review_can_request(['role'=>'agent','id'=>2],['status'=>'closed','payment_status'=>'paid','agent_id'=>2]), 'Assigned staff can request feedback.');
 expect_review(!iw_job_review_can_request(['role'=>'agent','id'=>3],['status'=>'closed','payment_status'=>'paid','agent_id'=>2]), 'Unassigned staff cannot request feedback.');
 expect_review(!iw_job_review_can_request(['role'=>'admin','id'=>1],['status'=>'closed','payment_status'=>'unpaid']), 'Unpaid orders cannot be reviewed.');
@@ -128,4 +128,18 @@ expect_rejected(static fn()=>iw_job_review_request(4,1,$admin),'No request after
 expect_review(!db()->inTransaction(),'Transaction released after review request and submission.');
 expect_rejected(static fn()=>iw_job_review_moderate(4,$admin,'publish'),'Admin cannot override private customer consent.');
 expect_review(str_contains($jobView,'Copy review link')&&str_contains($jobView,'request_order_review'),'Compatible existing request action and copy link.');
+foreach(['views/job.php','views/client-job.php'] as $path){
+    $view=file_get_contents(dirname(__DIR__).'/'.$path);
+    expect_review(str_contains($view,"[1=>['emoji-frown','Sad'],3=>['emoji-neutral','Neutral'],5=>['emoji-smile','Happy']]"),'Exactly three visible choices: '.$path);
+    expect_review(str_contains($view,'repeat(3,minmax(0,1fr))'),'Three equal-width options: '.$path);
+    expect_review(str_contains($view,'feedback_reasons[]')&&str_contains($view,'data-iw-reason-section')&&!str_contains($view,'name="publish_consent"'),'Optional mood reasons, no publication question: '.$path);
+}
+expect_review(validate_job_review_input(1,'',false)['rating']===2&&validate_job_review_input(3,'',false)['rating']===6&&validate_job_review_input(5,'',false)['rating']===10,'Three choices preserve existing stored rating scale.');
+expect_review(iw_job_review_quick_feedback(5,['fast','easy'],'')==='Reasons: Fast delivery; Easy process','Reason-only feedback works.');
+expect_review(iw_job_review_quick_feedback(3,[],'')==='','Rating alone works.');
+expect_rejected(static fn()=>iw_job_review_quick_feedback(5,['fast','easy','quality','other'],''),'Maximum three reasons.');
+expect_rejected(static fn()=>iw_job_review_quick_feedback(1,['fast'],''),'Wrong mood reasons rejected.');
+expect_rejected(static fn()=>iw_job_review_quick_feedback(5,['fast','fast'],''),'Duplicate reason rejected.');
+$router=file_get_contents(dirname(__DIR__).'/index.php');
+expect_review(str_contains($router,'!$quickReview')&&str_contains($router,'iw_job_review_quick_feedback('),'Quick feedback is private and validated server-side.');
 echo "job_review_workflow_test passed\n";

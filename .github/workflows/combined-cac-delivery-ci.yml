@@ -1,7 +1,7 @@
 name: Combined CAC delivery and review QA
 on:
   push:
-    branches: ['feature/combined-cac-delivery-moderation', 'academy/sprint-1-certification']
+    branches: ['feature/combined-cac-delivery-moderation', 'academy/sprint-1-certification', 'fix/combined-delivery-deploy-compatibility']
     paths:
       - 'app/cac_progress.php'
       - 'app/domain.php'
@@ -13,6 +13,10 @@ on:
       - 'tests/cac_progress*'
       - 'tests/job_review_workflow_test.php'
       - 'scripts/deploy_combined_cac_delivery.sh'
+      - 'scripts/merge_delivery_review_functions.php'
+      - 'scripts/merge_delivery_job_review_view.php'
+      - 'tests/combined_delivery_job_region_test.php'
+      - 'tests/combined_delivery_review_merge_test.php'
       - '.github/workflows/combined-cac-delivery-ci.yml'
   pull_request:
     branches: ['academy/sprint-1-certification']
@@ -35,6 +39,8 @@ jobs:
           for f in app/cac_progress.php app/domain.php app/job_reviews.php index.php views/job.php views/client-job.php views/partials/cac-progress.php; do php -l "$f"; done
           php tests/cac_progress_contract_test.php
           php tests/job_review_workflow_test.php
+          php tests/combined_delivery_review_merge_test.php
+          php tests/combined_delivery_job_region_test.php
           php tests/public_review_carousel_test.php
           php tests/service_delivery_contract_test.php
           php tests/service_workspace_render_test.php
