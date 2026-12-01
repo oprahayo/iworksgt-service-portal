@@ -27,8 +27,8 @@ $oldStateValue = (string) old_input('state_region');
         <div><label for="iwLastName">Last name *</label><input id="iwLastName" name="last_name" autocomplete="family-name" value="<?= e(old_input('last_name')) ?>" required maxlength="100"></div>
         <div class="iw-auth-full"><label for="iwRegisterEmail">Email *</label><input id="iwRegisterEmail" type="email" name="email" autocomplete="email" value="<?= e(old_input('email')) ?>" required maxlength="190"></div>
         <div class="iw-auth-full"><label for="iwPhone">Phone *</label><input id="iwPhone" type="tel" name="phone" autocomplete="tel" value="<?= e(old_input('phone')) ?>" required maxlength="30" placeholder="+234..."></div>
-        <div><label for="iwPassword">Password *</label><input id="iwPassword" type="password" name="password" autocomplete="new-password" minlength="6" required></div>
-        <div><label for="iwConfirmPassword">Confirm password *</label><input id="iwConfirmPassword" type="password" name="confirm_password" autocomplete="new-password" minlength="6" required></div>
+        <div><label for="iwPassword">Password *</label><input id="iwPassword" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required></div>
+        <div><label for="iwConfirmPassword">Confirm password *</label><input id="iwConfirmPassword" type="password" name="confirm_password" autocomplete="new-password" minlength="12" maxlength="72" required></div>
       </div>
     </fieldset>
 

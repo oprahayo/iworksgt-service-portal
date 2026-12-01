@@ -635,7 +635,7 @@ try {
                         redirect(url('otp'));
                     }
 
-                    if (has_valid_trusted_device((int) $user['id'])) {
+                    if (!auth_requires_fresh_otp($user) && has_valid_trusted_device((int) $user['id'])) {
                         login_user((int) $user['id']);
                         flash('success', 'Welcome back.');
                         redirect(iworks_post_login_destination(current_user()));
@@ -1079,8 +1079,8 @@ try {
 
                 if ($fullName === '' && ($firstName === '' || $lastName === '')) {
                     flash('error', 'Provide first name and last name.');
-                } elseif ($email === '' || strlen($password) < 6) {
-                    flash('error', 'Fill all required fields. Password must be at least 6 characters.');
+                } elseif ($email === '' || !is_string($password) || strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
+                    flash('error', 'Fill all required fields. Password must contain 12 to 72 bytes.');
                 } elseif ($password !== $confirmPassword) {
                     flash('error', 'Password and confirm password do not match.');
                 } elseif ($phone === '' || $country === '' || $stateRegion === '' || $city === '' || $addressLine === '') {

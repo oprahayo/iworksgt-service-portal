@@ -123,6 +123,7 @@ jobs:
           php tests/public_review_carousel_test.php
           php tests/public_layout_finish_test.php
           php tests/google_oauth_contract_test.php
+          php tests/auth_hardening_contract_test.php
           php tests/public_seo_mobile_test.php
           php tests/domain_split_contract_test.php
           php tests/order_resume_contract_test.php

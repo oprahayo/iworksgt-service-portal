@@ -19,7 +19,8 @@ return [
     ],
     'security' => [
         // Set the same value on iworksgt.com and portal for signed login handoff.
-        'sso_shared_secret' => getenv('SSO_SHARED_SECRET') ?: 'change-this-sso-secret',
+        'sso_shared_secret' => getenv('SSO_SHARED_SECRET') ?: '',
+        'otp_queue_key' => getenv('OTP_QUEUE_KEY') ?: '',
     ],
     'files' => [
         'upload_dir' => __DIR__ . '/../storage/uploads',

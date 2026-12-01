@@ -1210,7 +1210,7 @@ function google_client_id(): string
 
 function google_client_secret(): string
 {
-    return trim(setting('google_client_secret', ''));
+    return trim(getenv('GOOGLE_CLIENT_SECRET') ?: setting('google_client_secret', ''));
 }
 
 function google_redirect_uri_override(): string
