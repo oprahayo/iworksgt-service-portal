@@ -649,21 +649,24 @@ try {
                 }
                 $email = trim((string) ($_POST['email'] ?? ''));
                 $password = (string) ($_POST['password'] ?? '');
-                $remember30Days = !empty($_POST['remember_30days']);
+                $remember30Days = (string)($_POST['remember_30days'] ?? '1') === '1';
 
                 $user = authenticate_with_password($email, $password);
                 if (!$user) {
                     flash('error', 'Invalid login details.');
                 } else {
+                    // Keep the existing explicit OTP-screen choice for privileged roles.
+                    if (!in_array($user['role']??'',['client','student'],true)) $remember30Days=false;
                     if (!is_email_verified($user)) {
                         if (!email_enabled()) {
                             flash('error', 'Email verification is currently unavailable. Please contact support.');
                             redirect(url('login'));
                         }
 
-                        start_otp_challenge((int) $user['id'], 'verify_email', $remember30Days);
+                        $otpStart=resume_password_otp($user,'verify_email',$remember30Days);
                         $_SESSION['pending_otp_remember'] = $remember30Days ? '1' : '0';
-                        flash('success', 'Enter the 6-digit OTP sent to your email to verify your account.');
+                        if($otpStart==='limited') flash('error','Request limit reached. Use a valid code or wait for the resend countdown. Contact support if delivery fails.');
+                        else flash('success',$otpStart==='existing'?'Use the latest verification code already sent to your email.':'Enter the verification code sent to your email.');
                         redirect(url('otp'));
                     }
 
@@ -678,9 +681,10 @@ try {
                         redirect(url('login'));
                     }
 
-                    start_otp_challenge((int) $user['id'], 'login', $remember30Days);
+                    $otpStart=resume_password_otp($user,'login',$remember30Days);
                     $_SESSION['pending_otp_remember'] = $remember30Days ? '1' : '0';
-                    flash('success', 'Enter the 6-digit OTP sent to your email.');
+                    if($otpStart==='limited') flash('error','Request limit reached. Use a valid code or wait for the resend countdown. Contact support if delivery fails.');
+                    else flash('success',$otpStart==='existing'?'Use the latest verification code already sent to your email.':'Enter the verification code sent to your email.');
                     redirect(url('otp'));
                 }
             }
@@ -1210,8 +1214,9 @@ try {
                         'role' => 'client',
                     ]);
 
-                    $_SESSION['pending_otp_remember'] = !empty($_POST['remember_30days']) ? '1' : '0';
-                    start_otp_challenge($userId, 'verify_email', !empty($_POST['remember_30days']));
+                    $rememberNew=(string)($_POST['remember_30days']??'1')==='1';
+                    $_SESSION['pending_otp_remember'] = $rememberNew ? '1' : '0';
+                    start_otp_challenge($userId, 'verify_email', $rememberNew);
                     flash('success', 'Account created. Enter the 6-digit OTP sent to your email to continue.');
                     redirect(url('otp'));
                 }
@@ -1326,7 +1331,8 @@ try {
                 ? substr($emailName, 0, 2) . str_repeat('*', max(strlen($emailName) - 2, 2)) . '@' . $emailDomain
                 : str_repeat('*', max(strlen($emailName), 2)) . '@' . $emailDomain;
             $otpPurpose = (string) $pendingOtp['purpose'];
-            $otpResendCooldownRemaining = otp_resend_cooldown_remaining((int) $otpUser['id'], $otpPurpose);
+            $otpRequestWait=otp_request_wait_seconds((int)$otpUser['id']);
+            $otpResendCooldownRemaining = max($otpRequestWait,otp_resend_cooldown_remaining((int) $otpUser['id'], $otpPurpose));
             $otpQueueDispatch = latest_otp_dispatch((int) $otpUser['id'], $otpPurpose);
             $otpFallbackAllowed = otp_delivery_fallback_allowed((int) $otpUser['id'], $otpPurpose);
             $title = 'OTP Verification - ' . app_name();
@@ -2858,6 +2864,7 @@ try {
         case 'users':
             require_roles(['admin']);
             $roleFilter = trim((string) ($_GET['role'] ?? 'all'));
+            $userSearch=mb_substr(trim((string)($_GET['q']??'')),0,190);
             if (!in_array($roleFilter, ['all', 'client', 'agent', 'author'], true)) {
                 $roleFilter = 'all';
             }
@@ -2892,6 +2899,11 @@ try {
                     if ($action === 'delete_user') {
                         soft_delete_user_admin($userId);
                         flash('success', 'User account deleted.');
+                    }
+
+                    if ($action === 'resend_verification') {
+                        admin_resend_user_otp($userId,(string)($_POST['admin_password']??''));
+                        flash('success','Fresh verification code sent or queued to the registered email. The customer must enter it.');
                     }
 
                     if ($action === 'send_reset_link') {
@@ -2930,10 +2942,17 @@ try {
                     flash('error', $e->getMessage());
                 }
 
-                redirect(url('users', ['role' => $roleFilter]));
+                redirect(url('users', ['role' => $roleFilter,'q'=>$userSearch]));
             }
 
             $users = list_manageable_users($roleFilter);
+            if($userSearch!==''){
+                $needle=mb_strtolower($userSearch);
+                $users=array_values(array_filter($users,static function(array $u)use($needle):bool{
+                    foreach(['full_name','first_name','last_name','email','phone','id'] as $field)if(str_contains(mb_strtolower((string)($u[$field]??'')),$needle))return true;
+                    return false;
+                }));
+            }
             $serviceOptions = list_services(true);
             $title = 'Users - ' . app_name();
             require __DIR__ . '/views/partials/header.php';

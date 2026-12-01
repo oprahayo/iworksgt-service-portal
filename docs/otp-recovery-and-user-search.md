@@ -1,0 +1,5 @@
+# Account recovery and user search
+
+Existing fixed hourly six-request limit stays in force. Password-authenticated login resumes a valid outstanding code, or preserves a pending challenge while limited. OTP page shows countdown to the reset. Admin (after password reauthentication) can issue one fresh OTP per active client/student per hourly bucket, with a ten-per-admin hourly cap; only the registered mailbox receives it. Server logs record actor and target IDs, never the code. No verified-email flag, user session, or trusted cookie is issued by support. Registration and ordinary client/student login default to a visibly checked 30-day private-device preference with opt-out. Privileged roles retain explicit selection on the OTP screen. Existing device tokens retain their original expiry. User search preserves role scope; students remain in Academy directory. No schema migration.
+
+Production release must merge these targeted changes against live source and test both login and Academy paths.

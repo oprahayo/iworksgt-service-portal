@@ -88,7 +88,7 @@ try {
             $ip=iworks_auth_ip(); if (!iworks_auth_limit_allows('academy_register_ip',$ip,8,3600)) throw new RuntimeException('Try again later.');
             iworks_auth_limit_record('academy_register_ip',$ip,3600);
             $id=create_user(['full_name'=>$name,'email'=>$email,'phone'=>$phone,'password'=>$password,'role'=>'student']);
-            start_otp_challenge($id,'verify_email',!empty($_POST['remember_30days'])); redirect(portal_url('otp'));
+            start_otp_challenge($id,'verify_email',(string)($_POST['remember_30days']??'1')==='1'); redirect(portal_url('otp'));
             } catch (Throwable $e) {
                 error_log('Academy registration failed: '.get_class($e));
                 flash('error','Unable to register. Check your details, use a matching password of at least 12 characters, or sign in if you already have an account.');
@@ -181,6 +181,11 @@ try {
                     academy_admin_delete_student((int)current_user()['id'],$studentId,(string)($_POST['confirm_delete']??''),(string)($_POST['confirm_email']??''));
                     $success='Student permanently deleted.';
                     $destination=$base.'?action=admin&tab=students';
+                }elseif($mode==='resend_verification'){
+                    $target=find_user_by_id($studentId);
+                    if(!$target||($target['role']??'')!=='student')throw new RuntimeException('Student unavailable.');
+                    admin_resend_user_otp($studentId,(string)($_POST['admin_password']??''));
+                    $success='Fresh verification code sent or queued to the student email. The student must enter it.';
                 }elseif($mode==='edit_student'){
                     $success=academy_admin_edit_student((int)current_user()['id'],$studentId,(string)($_POST['name']??''),(string)($_POST['phone']??''),(string)($_POST['reason']??''))?'Student profile updated.':'No profile changes required.';
                 }elseif($mode==='edit_duration'){

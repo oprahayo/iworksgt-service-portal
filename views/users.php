@@ -7,21 +7,28 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
   <h1 class="h4 mb-0">Manage Users</h1>
   <div class="d-flex flex-wrap gap-2">
     <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#addUserModal">Add user</button>
-    <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>">
+    <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>">
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="form_action" value="send_reset_links_all">
       <input type="hidden" name="user_id" value="0">
       <button class="btn btn-sm btn-outline-secondary" type="submit">Send Reset Link To All</button>
     </form>
     <div class="btn-group" role="group" aria-label="Role filter">
-      <a class="btn btn-sm <?= $roleFilter === 'all' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'all'])) ?>">All</a>
-      <a class="btn btn-sm <?= $roleFilter === 'client' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'client'])) ?>">Clients</a>
-      <a class="btn btn-sm <?= $roleFilter === 'agent' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'agent'])) ?>">Staff</a>
-      <a class="btn btn-sm <?= $roleFilter === 'author' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'author'])) ?>">Authors</a>
+      <a class="btn btn-sm <?= $roleFilter === 'all' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'all','q'=>$userSearch??''])) ?>">All</a>
+      <a class="btn btn-sm <?= $roleFilter === 'client' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'client','q'=>$userSearch??''])) ?>">Clients</a>
+      <a class="btn btn-sm <?= $roleFilter === 'agent' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'agent','q'=>$userSearch??''])) ?>">Staff</a>
+      <a class="btn btn-sm <?= $roleFilter === 'author' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= e(url('users', ['role' => 'author','q'=>$userSearch??''])) ?>">Authors</a>
     </div>
   </div>
 </div>
 
+<form class="d-flex flex-wrap gap-2 mb-3 align-items-center" method="get" action="<?= e(url('users')) ?>">
+  <input type="hidden" name="page" value="users"><input type="hidden" name="role" value="<?= e($roleFilter) ?>">
+  <label class="visually-hidden" for="iwUserSearch">Search users</label><input id="iwUserSearch" class="form-control flex-grow-1" style="max-width:420px" type="search" name="q" value="<?= e($userSearch??'') ?>" placeholder="Search name, email, phone or user ID" maxlength="190">
+  <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+  <?php if(!empty($userSearch)): ?><a class="btn btn-outline-secondary" href="<?= e(url('users',['role'=>$roleFilter])) ?>">Clear</a><?php endif; ?>
+  <span class="small text-muted"><?= count($users) ?> result(s)</span><a class="btn btn-sm btn-outline-secondary" href="/academy.php?action=admin&amp;tab=students">Academy students</a>
+</form>
 <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
@@ -29,7 +36,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
         <h2 class="h5 mb-0">Add user account</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>">
+      <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="form_action" value="create_user">
         <input type="hidden" name="user_id" value="0">
@@ -132,7 +139,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
             <small class="text-muted"><?= e($managed['email']) ?></small>
           </td>
           <td data-label="Role"><?= e(role_label((string) $managed['role'])) ?></td>
-          <td data-label="Status"><?= status_badge((string) ($managed['account_state'] ?? 'active')) ?></td>
+          <td data-label="Status"><?= status_badge((string) ($managed['account_state'] ?? 'active')) ?><small class="d-block text-muted"><?= !empty($managed['email_verified_at'])?'Email verified':'Email unverified' ?></small></td>
           <td data-label="Contact">
             <div><?= e((string) ($managed['phone'] ?: '-')) ?></div>
             <small class="text-muted"><?= e(trim((string) (($managed['country'] ?? '') . ' ' . ($managed['city'] ?? ''))) ?: '-') ?></small>
@@ -161,7 +168,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <form id="userEditForm<?= (int) $managed['id'] ?>" method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>" class="row g-2">
+          <form id="userEditForm<?= (int) $managed['id'] ?>" method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>" class="row g-2">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="form_action" value="save_user">
             <input type="hidden" name="user_id" value="<?= (int) $managed['id'] ?>">
@@ -222,7 +229,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
 
           <div class="row g-2">
             <div class="col-lg-6">
-              <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>" class="row g-2">
+              <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>" class="row g-2">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="form_action" value="set_user_state">
                 <input type="hidden" name="user_id" value="<?= (int) $managed['id'] ?>">
@@ -240,21 +247,30 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
               </form>
             </div>
             <div class="col-lg-6 d-flex align-items-end gap-2 flex-wrap">
-              <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>">
+              <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="form_action" value="send_reset_link">
                 <input type="hidden" name="user_id" value="<?= (int) $managed['id'] ?>">
                 <button class="btn btn-sm btn-outline-secondary" type="submit">Send Reset Link</button>
               </form>
+              <?php if(($managed['role']??'')==='client'&&($managed['status']??'')==='active'&&($managed['account_state']??'')==='active'): ?>
+              <details class="w-100"><summary class="btn btn-sm btn-outline-primary">Help with OTP</summary>
+              <form class="mt-2" method="post" action="<?= e(url('users',['role'=>$roleFilter,'q'=>$userSearch??''])) ?>">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="resend_verification"><input type="hidden" name="user_id" value="<?= (int)$managed['id'] ?>">
+                <p class="small">Send a fresh code only to the registered email. This does not mark the account verified.</p>
+                <label class="form-label">Confirm your admin password<input class="form-control form-control-sm" type="password" name="admin_password" autocomplete="current-password" required></label>
+                <button class="btn btn-sm btn-primary" type="submit">Send recovery OTP</button>
+              </form></details>
+              <?php endif; ?>
               <?php if ((string) ($managed['role'] ?? '') === 'agent'): ?>
-                <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>">
+                <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>">
                   <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                   <input type="hidden" name="form_action" value="open_agent_chat">
                   <input type="hidden" name="user_id" value="<?= (int) $managed['id'] ?>">
                   <button class="btn btn-sm btn-outline-primary" type="submit">Direct Message</button>
                 </form>
               <?php endif; ?>
-              <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>" onsubmit="return confirm('Delete this account? This will deactivate login.');">
+              <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>" onsubmit="return confirm('Delete this account? This will deactivate login.');">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="form_action" value="delete_user">
                 <input type="hidden" name="user_id" value="<?= (int) $managed['id'] ?>">
@@ -270,7 +286,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
                 <h3 class="h6 mb-0">Add custom service order</h3>
                 <small class="text-muted">Auto creates invoice in client account</small>
               </div>
-              <form method="post" action="<?= e(url('users', ['role' => $roleFilter])) ?>" class="row g-2 js-custom-service-order-form">
+              <form method="post" action="<?= e(url('users', ['role' => $roleFilter,'q'=>$userSearch??''])) ?>" class="row g-2 js-custom-service-order-form">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="form_action" value="add_custom_service_order">
                 <input type="hidden" name="user_id" value="<?= (int) $managed['id'] ?>">

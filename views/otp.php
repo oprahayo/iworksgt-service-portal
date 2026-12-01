@@ -45,7 +45,8 @@ body.portal-guest .iw-auth-panel.iw-otp-panel{max-width:420px;padding:24px;width
     </div>
     <button class="iw-auth-submit" type="submit">Verify and continue</button>
   </form>
-  <p class="iw-otp-help">Didn't receive a code?</p>
+  <p class="iw-otp-help">Didn't receive a code? Check spam and use the latest email only.</p>
+  <?php if(!empty($otpRequestWait)): ?><p class="iw-otp-status" data-delayed role="status">Request limit reached. You can still enter the latest valid code, or contact support for a fresh code. The resend button becomes available when the limit resets.</p><?php endif; ?>
   <div class="iw-otp-actions">
     <form method="post" action="<?= e(url('otp')) ?>">
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -83,7 +84,7 @@ body.portal-guest .iw-auth-panel.iw-otp-panel{max-width:420px;padding:24px;width
   function tick() {
     var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     resendBtn.disabled = remaining > 0;
-    resendBtn.textContent = remaining > 0 ? 'Resend in ' + remaining + 's' : 'Resend code';
+    resendBtn.textContent = remaining > 0 ? 'Resend in ' + (remaining>=60?Math.floor(remaining/60)+'m '+remaining%60+'s':remaining+'s') : 'Resend code';
     if (remaining > 0) window.setTimeout(tick, 250);
   }
   tick();
