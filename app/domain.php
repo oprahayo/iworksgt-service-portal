@@ -5335,7 +5335,7 @@ function assign_job_to_admin(int $jobId, int $adminId): void
     create_notification((int) $job['client_id'], 'Job assigned to admin', 'Your order is now being handled directly by admin.', url('job', ['id' => $jobId]));
 }
 
-function update_job_status(int $jobId, string $newStatus, int $changedBy, ?string $actorRole = null, ?string $statusNote = null): void
+function update_job_status(int $jobId, string $newStatus, int $changedBy, ?string $actorRole = null, ?string $statusNote = null, bool $cacFinalDelivery = false): void
 {
     $job = get_job($jobId);
     if (!$job) {
@@ -5362,11 +5362,17 @@ function update_job_status(int $jobId, string $newStatus, int $changedBy, ?strin
         $actorRole = strtolower(trim((string) ($actor['role'] ?? '')));
     }
 
+    if ($cacFinalDelivery) {
+        require_once __DIR__.'/cac_progress.php';
+        $events=iw_cac_progress_get($jobId);$final=$events?end($events):[];
+        if($newStatus!=='closed'||!in_array($actorRole,['admin','agent'],true)||!iw_cac_progress_staff(['id'=>$changedBy,'role'=>$actorRole],$job)
+            ||($final['code']??'')!=='documents_ready'||empty($final['combined_delivery'])||!iw_cac_event_file_ids($final))throw new RuntimeException('A verified combined registration delivery is required before closing.');
+    }
     if ($actorRole === 'agent') {
         if ((int) ($job['agent_id'] ?? 0) !== $changedBy) {
             throw new RuntimeException('Only the assigned staff member can update this job.');
         }
-        if (!in_array($newStatus, agent_job_status_options(), true)) {
+        if (!in_array($newStatus, agent_job_status_options(), true) && !$cacFinalDelivery) {
             throw new RuntimeException('Staff can only move jobs through active delivery states.');
         }
         if (in_array((string) $job['status'], ['closed', 'cancelled'], true)) {
@@ -6915,7 +6921,7 @@ function store_uploaded_files(int $jobId, int $userId, array $files): int
     return $uploaded;
 }
 
-function store_uploaded_file(int $jobId, int $userId, array $file, bool $notify = true): void
+function store_uploaded_file(int $jobId, int $userId, array $file, bool $notify = true): int
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         throw new RuntimeException('Upload failed.');
@@ -6949,6 +6955,7 @@ function store_uploaded_file(int $jobId, int $userId, array $file, bool $notify 
 
     $mime = mime_content_type($destination) ?: 'application/octet-stream';
 
+    try {
     db_execute(
         'INSERT INTO job_files (job_id, user_id, file_name, stored_name, file_path, file_size, mime_type, created_at)
          VALUES (:job_id, :user_id, :file_name, :stored_name, :file_path, :file_size, :mime_type, :created_at)',
@@ -6964,6 +6971,10 @@ function store_uploaded_file(int $jobId, int $userId, array $file, bool $notify 
         ]
     );
 
+    $fileId = db_last_id();
+    if ($fileId <= 0) throw new RuntimeException('Could not record uploaded file.');
+    } catch (Throwable $e) { @unlink($destination); throw $e; }
+
     if ($notify) {
         $job = get_job($jobId);
         if ($job) {
@@ -6973,6 +6984,7 @@ function store_uploaded_file(int $jobId, int $userId, array $file, bool $notify 
             }
         }
     }
+    return $fileId;
 }
 
 function find_file(int $fileId): ?array

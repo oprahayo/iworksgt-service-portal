@@ -42,6 +42,39 @@ $clientCanRevise = can_client_request_job_revision($job);
 <?php endif; ?>
 
 <?php if (!empty($cacLinked)): require __DIR__.'/partials/cac-progress.php'; else: require __DIR__.'/partials/service-progress.php'; endif; ?>
+    <?php if (in_array($state,['delivered','closed'],true) && $payment==='paid'): ?>
+      <section class="iw-client-detail-panel" id="iwOrderReview">
+        <h2>How satisfied were you?</h2>
+        <?php if (!empty($clientOrderReview)): ?>
+          <p>You rated this service <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
+          <p><?= nl2br(e((string) ($clientOrderReview['feedback'] ?? ''))) ?></p>
+        <?php else: ?>
+          <form method="post" action="<?= e(url('job',['id'=>(int) $job['id']])) ?>">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="form_action" value="submit_order_review">
+            <fieldset class="iw-review-rating-fieldset">
+              <legend class="iw-client-field-label">How was your experience?</legend>
+              <div class="iw-review-emoji-options" role="radiogroup" aria-label="Choose a satisfaction emoji">
+                <?php foreach ([1=>['😠','Very unhappy'],2=>['🙁','Unhappy'],3=>['😐','Okay'],4=>['🙂','Happy'],5=>['😍','Excellent']] as $rating => $face): ?>
+                  <label class="iw-review-emoji-choice">
+                    <input type="radio" name="rating" value="<?= $rating ?>" required aria-label="<?= e($face[1]) ?>">
+                    <span class="iw-review-emoji-face" aria-hidden="true"><?= $face[0] ?></span>
+                    <span class="iw-review-emoji-caption"><?= e($face[1]) ?></span>
+                  </label>
+                <?php endforeach; ?>
+              </div>
+            </fieldset>
+            <div id="iwReviewDetails">
+            <label class="iw-client-field-label" for="clientFeedback">Tell us about your experience (optional)</label>
+            <p class="iw-client-small-muted">Think about the communication, turnaround, document access, or what we could improve with <?= e((string)$job['service_name']) ?>.</p>
+            <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400" placeholder="What went well? What could be better?"></textarea>
+            <label class="iw-client-consent"><input type="checkbox" name="publish_consent" value="1"> Allow iWorks to publish my feedback with an abbreviated name after admin approval</label>
+            <button class="iw-client-button" type="submit">Submit feedback</button>
+            </div>
+          </form>
+        <?php endif; ?>
+      </section>
+    <?php endif; ?>
 <div class="iw-client-detail-grid">
   <div class="iw-client-detail-main">
     <details class="iw-client-detail-panel iw-service-collapsible"><summary>Submitted service information</summary>
@@ -121,39 +154,7 @@ $clientCanRevise = can_client_request_job_revision($job);
       </section>
     <?php endif; ?>
 
-    <?php if (in_array($state,['delivered','closed'],true) && $payment==='paid'): ?>
-      <section class="iw-client-detail-panel" id="iwOrderReview">
-        <h2>How satisfied were you?</h2>
-        <?php if (!empty($clientOrderReview)): ?>
-          <p>You rated this service <?= job_review_emoji((int)($clientOrderReview['rating'] ?? 0)) ?> <?= e(job_review_label((int)($clientOrderReview['rating'] ?? 0))) ?>.</p>
-          <p><?= nl2br(e((string) ($clientOrderReview['feedback'] ?? ''))) ?></p>
-        <?php else: ?>
-          <form method="post" action="<?= e(url('job',['id'=>(int) $job['id']])) ?>">
-            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <input type="hidden" name="form_action" value="submit_order_review">
-            <fieldset class="iw-review-rating-fieldset">
-              <legend class="iw-client-field-label">How was your experience?</legend>
-              <div class="iw-review-emoji-options" role="radiogroup" aria-label="Choose a satisfaction emoji">
-                <?php foreach ([1=>['😠','Very unhappy'],2=>['🙁','Unhappy'],3=>['😐','Okay'],4=>['🙂','Happy'],5=>['😍','Excellent']] as $rating => $face): ?>
-                  <label class="iw-review-emoji-choice">
-                    <input type="radio" name="rating" value="<?= $rating ?>" required aria-label="<?= e($face[1]) ?>">
-                    <span class="iw-review-emoji-face" aria-hidden="true"><?= $face[0] ?></span>
-                    <span class="iw-review-emoji-caption"><?= e($face[1]) ?></span>
-                  </label>
-                <?php endforeach; ?>
-              </div>
-            </fieldset>
-            <div id="iwReviewDetails">
-            <label class="iw-client-field-label" for="clientFeedback">Tell us about your experience (optional)</label>
-            <p class="iw-client-small-muted">Think about the communication, turnaround, document access, or what we could improve with <?= e((string)$job['service_name']) ?>.</p>
-            <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400" placeholder="What went well? What could be better?"></textarea>
-            <label class="iw-client-consent"><input type="checkbox" name="publish_consent" value="1"> Allow iWorks to publish my feedback with an abbreviated name</label>
-            <button class="iw-client-button" type="submit">Submit feedback</button>
-            </div>
-          </form>
-        <?php endif; ?>
-      </section>
-    <?php endif; ?>
+
   </div>
 
   <aside class="iw-client-detail-aside">

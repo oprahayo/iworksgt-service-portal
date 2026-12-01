@@ -111,7 +111,14 @@ $reviewLink=iw_job_review_link((int)$job['id']);
     <?php if(!empty($clientOrderReview)): ?>
       <p class="fw-semibold mb-1"><?= e(job_review_label((int)$clientOrderReview['rating'])) ?> · <?= job_review_five_point_score((int)$clientOrderReview['rating']) ?>/5</p>
       <?php if(trim((string)($clientOrderReview['feedback']??''))!==''): ?><p class="text-break mb-1"><?= nl2br(e((string)$clientOrderReview['feedback'])) ?></p><?php endif; ?>
-      <small class="text-muted"><?= !empty($clientOrderReview['is_public'])?'Customer consented to public feedback.':'Private customer feedback.' ?> · <?= e((string)($clientOrderReview['created_at']??'')) ?></small>
+      <?php $publication=iw_job_review_publication_state($clientOrderReview); ?>
+      <small class="text-muted"><?= e(match($publication){'private'=>'Private customer feedback','pending'=>'Awaiting admin approval','hidden'=>'Hidden from website',default=>'Approved / eligible for website publication'}) ?> · <?= e((string)($clientOrderReview['created_at']??'')) ?></small>
+      <?php if(($user['role']??'')==='admin'&&$publication!=='private'): ?>
+      <form class="d-flex gap-2 flex-wrap mt-2" method="post" action="<?= e(url('job',['id'=>(int)$job['id']])) ?>">
+        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="moderate_order_review">
+        <?php if($publication!=='published'&&$jobStatus==='closed'): ?><button class="btn btn-sm btn-success" name="decision" value="publish">Publish on website</button><?php endif; ?>
+        <?php if($publication!=='hidden'): ?><button class="btn btn-sm btn-outline-secondary" name="decision" value="hide">Keep off website</button><?php endif; ?>
+      </form><?php endif; ?>
     <?php else: ?>
       <div class="small text-muted mb-2">
         <?php if($lastInvite): ?>Last recorded request: <?= e((string)$lastInvite['created_at']) ?><?= !empty($lastInvite['actor_name'])?' · '.e((string)$lastInvite['actor_name']):'' ?>.
@@ -161,7 +168,7 @@ $reviewLink=iw_job_review_link((int)$job['id']);
       <?php endif; ?>
       <p class="small text-muted mb-0">
         <?= !empty($clientOrderReview['is_public'])
-          ? 'You allowed this review to appear on the iWorks website with an abbreviated name.'
+          ? 'You allowed iWorks to consider this review for publication with an abbreviated name.'
           : 'This feedback is private and will not appear on the public website.' ?>
       </p>
     <?php else: ?>

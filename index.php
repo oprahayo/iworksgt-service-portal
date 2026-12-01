@@ -2428,8 +2428,11 @@ try {
                     }
                     if ($action === 'cac_progress') {
                         require_once __DIR__.'/app/cac_progress.php';
-                        iw_cac_progress_append($user,$jobId,(string)($_POST['event_code']??''),(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0),(string)($_POST['expected_event']??''));
-                        flash('success','Registration update saved.');
+                        $eventCode=(string)($_POST['event_code']??'');
+                        $proofIds=is_array($_POST['proof_ids']??null)?$_POST['proof_ids']:[];
+                        $deliveryUploads=normalize_job_uploaded_files_payload($_FILES['delivery_documents']??null);
+                        iw_cac_progress_append($user,$jobId,$eventCode,(string)($_POST['event_note']??''),(int)($_POST['proof_id']??0),(string)($_POST['expected_event']??''),$proofIds,$deliveryUploads);
+                        flash('success',$eventCode==='documents_ready'?'Registration approved, documents delivered and job closed.':'Registration update saved.');
                     }
                     if ($action === 'add_comment') {
                         $comment = trim($_POST['comment'] ?? '');
@@ -2505,6 +2508,10 @@ try {
 
                     if ($action === 'request_order_review') {
                         if (iw_job_review_request($jobId,(int)$user['id'],$user)) flash('success','Review request sent to the customer.');
+                    }
+                    if ($action === 'moderate_order_review') {
+                        iw_job_review_moderate($jobId,$user,(string)($_POST['decision']??''));
+                        flash('success','Review publication decision saved.');
                     }
                     if ($action === 'submit_order_review') {
                         submit_job_review(

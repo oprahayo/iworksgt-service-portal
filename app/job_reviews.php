@@ -136,6 +136,8 @@ function submit_job_review(int $jobId, array $client, int $rating, string $feedb
             'created_at' => now(),
         ]
     );
+    if($publish)add_system_job_comment($jobId,$clientId,'Review publication: pending',false);
+    notify_roles(['admin'],'New customer review','A customer submitted feedback for order '.(string)$job['job_code'].'. Open the job to view the review and decide on publication.',url('job',['id'=>$jobId]).'#iwStaffReview');
     if ($own) $pdo->commit();
     } catch (Throwable $e) {
         if ($own && $pdo->inTransaction()) $pdo->rollBack();
@@ -228,10 +230,14 @@ function iw_job_delivery_notification(array $job):void {
     $id=(int)$job['id'];$client=(int)$job['client_id'];
     $service=(string)($job['service_name']??'Your service');
     $page=url('job',['id'=>$id]);
-    $links=[];$htmlLinks=[];
+    $links=[];$htmlLinks=[];$finalIds=[];
+    if(iworks_cac_owns_job_intake($id)){
+        require_once __DIR__.'/cac_progress.php';
+        $finalIds=iw_cac_final_document_ids($id);
+    }
     foreach(list_job_files($id) as $file){
         if(!in_array($file['uploader_role']??'',['admin','agent','finance'],true))continue;
-        $fileId=(int)($file['id']??0);if($fileId<=0)continue;
+        $fileId=(int)($file['id']??0);if($fileId<=0||($finalIds&&!in_array($fileId,$finalIds,true)))continue;
         $name=str_replace(["\r","\n"],' ',(string)$file['file_name']);
         $link=portal_absolute_url(url('job',['id'=>$id,'preview_file'=>$fileId]));
         $links[]=$name.': '.$link;
@@ -243,6 +249,28 @@ function iw_job_delivery_notification(array $job):void {
     $html='<p>'.e($message).'</p><p><a href="'.e(portal_absolute_url($page)).'">Open your service</a></p>';
     if($htmlLinks)$html.='<p>Delivered documents (sign in to preview or download):</p><ul>'.implode('',$htmlLinks).'</ul>';
     create_notification($client,'Your iWorks service has been delivered',$message,$page,['plain'=>$plain,'html'=>$html]);
+}
+
+/** Existing is_public is customer consent, not staff approval. New reviews
+ * require an explicit moderation decision; previously published reviews stay
+ * visible until an administrator hides them. */
+function iw_job_review_publication_state(array $review):string {
+    if(empty($review['is_public']))return 'private';
+    $row=db_one("SELECT comment FROM job_comments WHERE job_id=:id AND comment_type='system' AND comment IN ('Review publication: pending','Review publication: approved','Review publication: hidden') ORDER BY id DESC LIMIT 1",['id'=>(int)$review['job_id']]);
+    return match($row['comment']??''){'Review publication: pending'=>'pending','Review publication: hidden'=>'hidden',default=>'published'};
+}
+function iw_job_review_moderate(int $jobId,array $actor,string $decision):void {
+    if(($actor['role']??'')!=='admin'||(int)($actor['id']??0)<1||!in_array($decision,['publish','hide'],true))throw new RuntimeException('Only administrators can moderate reviews.');
+    $pdo=db();$own=!$pdo->inTransaction();if($own)$pdo->beginTransaction();
+    try {
+        db_one('SELECT id FROM jobs WHERE id=:id FOR UPDATE',['id'=>$jobId]);
+        $job=get_job($jobId);$review=job_review_for_order($jobId);
+        if(!$job||!$review||empty($review['is_public']))throw new RuntimeException('The customer has not consented to public feedback.');
+        if($decision==='publish'&&(($job['status']??'')!=='closed'||($job['payment_status_effective']??$job['payment_status']??'')!=='paid'))throw new RuntimeException('Close the paid job before publishing its review.');
+        $state=iw_job_review_publication_state($review);
+        if(($decision==='publish'&&$state!=='published')||($decision==='hide'&&$state!=='hidden'))add_system_job_comment($jobId,(int)$actor['id'],$decision==='publish'?'Review publication: approved':'Review publication: hidden',false);
+        if($own)$pdo->commit();
+    }catch(Throwable $e){if($own&&$pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 
 function list_public_job_reviews(int $limit = 4): array
@@ -257,6 +285,7 @@ function list_public_job_reviews(int $limit = 4): array
          INNER JOIN jobs j ON j.id = r.job_id AND j.client_id = r.client_id
          INNER JOIN services s ON s.id = j.service_id
          WHERE r.is_public = 1 AND j.status = 'closed' AND j.payment_status = 'paid'
+           AND COALESCE((SELECT c.comment FROM job_comments c WHERE c.job_id=r.job_id AND c.comment_type='system' AND c.comment IN ('Review publication: pending','Review publication: approved','Review publication: hidden') ORDER BY c.id DESC LIMIT 1),'Review publication: approved') = 'Review publication: approved'
            AND LENGTH(TRIM(COALESCE(r.feedback, ''))) >= 15
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT " . $limit

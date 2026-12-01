@@ -18,10 +18,12 @@ function db():ReviewTestTransaction {static $pdo;return $pdo??=new ReviewTestTra
 function url(string $page,array $params=[]):string {return 'index.php?'.http_build_query(['page'=>$page]+$params);}
 function portal_absolute_url(string $path):string {return 'https://example.invalid/'.$path;}
 function e(string $value):string {return htmlspecialchars($value,ENT_QUOTES);}
-$sentNotifications=[];
+$sentNotifications=[];$moderationHistory=[];$adminNotices=[];
+function notify_roles(array $roles,string $title,string $message,string $target):void {$GLOBALS['adminNotices'][]=compact('roles','title','message','target');}
 function create_notification(int $userId,string $title,string $message,string $target,array $email=[]):void {$GLOBALS['sentNotifications'][]=compact('userId','title','message','target','email');}
 function add_system_job_comment(int $jobId,int $actorId,string $comment,bool $notify):void {
     if($notify)throw new RuntimeException('Review invitation must not duplicate generic notification.');
+    if(str_starts_with($comment,'Review publication: ')){$GLOBALS['moderationHistory'][]=['comment'=>$comment];return;}
     $GLOBALS['reviewHistory'][]=['comment'=>$comment,'created_at'=>date('Y-m-d H:i:s'),'actor_name'=>'Staff'];
 }
 function is_configured(): bool { return true; }
@@ -30,6 +32,7 @@ function now(): string { return '2026-11-12 11:00:00'; }
 function get_job(int $jobId): ?array { global $fakeJob; return $jobId === 4 ? $fakeJob : null; }
 function db_one(string $sql, array $params = []): ?array {
     global $storedReview,$legacyNotification,$fakeJob;
+    if(str_contains($sql,'SELECT comment FROM job_comments'))return end($GLOBALS['moderationHistory'])?:null;
     if(str_contains($sql,'FROM notifications'))return $legacyNotification;
     if(str_contains($sql,'FROM jobs WHERE id'))return ['id'=>$fakeJob['id']];
     return str_contains($sql, 'FROM job_reviews') ? $storedReview : null;
@@ -70,11 +73,20 @@ submit_job_review(4, $client, 5, 'Professional assistance and prompt delivery.',
 expect_review($storedReview['job_id'] === 4 && $storedReview['client_id'] === 15, 'Review must belong to the completed order and its owner.');
 expect_review($storedReview['rating'] === 10 && $storedReview['is_public'] === 1, 'Score and consent must be saved accurately.');
 expect_review($storedReview['display_name'] === 'Aisha J.', 'Public full surname must not be stored.');
+expect_review(iw_job_review_publication_state($storedReview)==='pending'&&count($adminNotices)===1,'New consenting review requires admin moderation and notification.');
+expect_rejected(static fn()=>iw_job_review_moderate(4,['id'=>21,'role'=>'agent'],'publish'),'Staff cannot publish reviews.');
+expect_rejected(static fn()=>iw_job_review_moderate(4,['id'=>1,'role'=>'admin'],'publish'),'Only closed orders can publish.');
+$fakeJob['status']='closed';
+iw_job_review_moderate(4,['id'=>1,'role'=>'admin'],'publish');
+expect_review(iw_job_review_publication_state($storedReview)==='published','Admin approval publishes consenting review.');
+iw_job_review_moderate(4,['id'=>1,'role'=>'admin'],'hide');
+expect_review(iw_job_review_publication_state($storedReview)==='hidden','Admin can hide public feedback.');
 expect_rejected(static fn() => submit_job_review(4, $client, 5, 'Everything was completed.', true), 'Duplicate reviews must be blocked.');
 list_public_job_reviews(4);
 expect_review(str_contains($lastQuery, 'r.is_public = 1'), 'Public carousel must exclude nonconsented feedback.');
 expect_review(str_contains($lastQuery, "j.status = 'closed'"), 'Public carousel must exclude unfinished orders.');
 expect_review(str_contains($lastQuery, 'INNER JOIN jobs'), 'Only genuine jobs can supply testimonials.');
+expect_review(str_contains($lastQuery,'Review publication: approved')&&str_contains($lastQuery,'ORDER BY c.id DESC'),'Public query checks most recent moderation decision.');
 $jobView = file_get_contents(dirname(__DIR__) . '/views/job.php');
 expect_review(str_contains($jobView, 'form_action" value="submit_order_review"'), 'Completed order should display a feedback form.');
 expect_review(str_contains($jobView, 'publish_consent'), 'Publication consent must be explicit.');
@@ -114,5 +126,6 @@ expect_review(str_contains(iw_job_review_link(4),'review=1#iwOrderReview'),'Dire
 submit_job_review(4,$client,4,'Good work.',false);
 expect_rejected(static fn()=>iw_job_review_request(4,1,$admin),'No request after feedback.');
 expect_review(!db()->inTransaction(),'Transaction released after review request and submission.');
+expect_rejected(static fn()=>iw_job_review_moderate(4,$admin,'publish'),'Admin cannot override private customer consent.');
 expect_review(str_contains($jobView,'Copy review link')&&str_contains($jobView,'request_order_review'),'Compatible existing request action and copy link.');
 echo "job_review_workflow_test passed\n";
