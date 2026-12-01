@@ -12,7 +12,7 @@ foreach(['frontend-basic'=>[10,45],'frontend-advanced'=>[7,27]] as $slug=>[$modu
  $as=db_all('SELECT a.* FROM academy_assessments a JOIN academy_lessons l ON l.id=a.lesson_id JOIN academy_modules m ON m.id=l.module_id WHERE m.course_id=:id',$args);
  if(count($ms)!==$modules||count($ls)!==$lessons||count($as)!==$modules+1)throw new RuntimeException('Incorrect totals');
  foreach(array_merge($ms,$ls,$as) as $row)if((int)$row['published']!==1)throw new RuntimeException('Unpublished material');
- foreach($ls as $l){$body=academy_lesson_render($l['body']);if(!str_contains($body,'ac-lesson-check')||!str_contains($body,'Try it yourself')||!str_contains($body,'Read official guide'))throw new RuntimeException('Missing lesson content');}
+ foreach($ls as $l){$body=academy_lesson_render($l['body']);if(substr_count($body,'ac-lesson-check')<2||!str_contains($body,'ac-lesson-visual')||!str_contains($body,'Step 3: Detailed explanation and worked example')||!str_contains($body,'Step 4: Test, debug and improve')||!str_contains($body,'Try it yourself')||!str_contains($body,'Read official guide'))throw new RuntimeException('Missing lesson content');}
  $quiz=0;$project=0;foreach($as as $a){$qs=json_decode($a['questions_json'],true,512,JSON_THROW_ON_ERROR);if($a['kind']==='quiz'){$quiz++;if(count($qs)!==3)throw new RuntimeException('Invalid quiz');foreach($qs as $q)if(count($q['options'])!==3||!isset($q['options'][$q['answer']]))throw new RuntimeException('Invalid option');}elseif($a['kind']==='assignment')$project++;}
  if($quiz!==$modules||$project!==1)throw new RuntimeException('Invalid assessment totals');
 }
