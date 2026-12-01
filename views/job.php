@@ -179,11 +179,11 @@ $reviewLink=iw_job_review_link((int)$job['id']);
         <input type="hidden" name="form_action" value="submit_order_review">
         <fieldset class="iw-review-rating-fieldset">
           <legend class="small fw-semibold mb-2">Your rating</legend>
-          <div class="iw-review-emoji-options" role="radiogroup" aria-label="Rate this service from very unhappy to excellent">
-            <?php foreach ([1=>['😠','Very unhappy'],2=>['🙁','Unhappy'],3=>['😐','Okay'],4=>['🙂','Happy'],5=>['😍','Excellent']] as $rating => $face): ?>
-              <label class="iw-review-emoji-choice">
+          <div class="iw-review-emoji-options iw-review-three-options" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem" role="radiogroup" aria-label="Choose Sad, Neutral or Happy">
+            <?php foreach ([1=>['emoji-frown','Sad'],3=>['emoji-neutral','Neutral'],5=>['emoji-smile','Happy']] as $rating => $face): ?>
+              <label class="iw-review-emoji-choice" style="min-width:0;width:100%">
                 <input type="radio" name="rating" value="<?= $rating ?>" required aria-label="<?= e($face[1]) ?>">
-                <span class="iw-review-emoji-face" aria-hidden="true"><?= $face[0] ?></span>
+                <span class="iw-review-emoji-face" aria-hidden="true"><i class="bi bi-<?= e($face[0]) ?>"></i></span>
                 <span class="iw-review-emoji-caption"><?= e($face[1]) ?></span>
               </label>
             <?php endforeach; ?>

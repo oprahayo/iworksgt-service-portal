@@ -54,19 +54,18 @@ $clientCanRevise = can_client_request_job_revision($job);
             <input type="hidden" name="form_action" value="submit_order_review">
             <fieldset class="iw-review-rating-fieldset">
               <legend class="iw-client-field-label">How was your experience?</legend>
-              <div class="iw-review-emoji-options" role="radiogroup" aria-label="Choose a satisfaction emoji">
-                <?php foreach ([1=>['😠','Very unhappy'],2=>['🙁','Unhappy'],3=>['😐','Okay'],4=>['🙂','Happy'],5=>['😍','Excellent']] as $rating => $face): ?>
-                  <label class="iw-review-emoji-choice">
+              <div class="iw-review-emoji-options iw-review-three-options" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem" role="radiogroup" aria-label="Choose Sad, Neutral or Happy">
+                <?php foreach ([1=>['emoji-frown','Sad'],3=>['emoji-neutral','Neutral'],5=>['emoji-smile','Happy']] as $rating => $face): ?>
+                  <label class="iw-review-emoji-choice" style="min-width:0;width:100%">
                     <input type="radio" name="rating" value="<?= $rating ?>" required aria-label="<?= e($face[1]) ?>">
-                    <span class="iw-review-emoji-face" aria-hidden="true"><?= $face[0] ?></span>
+                    <span class="iw-review-emoji-face" aria-hidden="true"><i class="bi bi-<?= e($face[0]) ?>"></i></span>
                     <span class="iw-review-emoji-caption"><?= e($face[1]) ?></span>
                   </label>
                 <?php endforeach; ?>
               </div>
             </fieldset>
-            <div id="iwReviewDetails">
+            <div id="iwReviewDetails" class="mt-3">
             <label class="iw-client-field-label" for="clientFeedback">Tell us about your experience (optional)</label>
-            <p class="iw-client-small-muted">Think about the communication, turnaround, document access, or what we could improve with <?= e((string)$job['service_name']) ?>.</p>
             <textarea class="iw-client-textarea" name="feedback" id="clientFeedback" rows="3" maxlength="1400" placeholder="What went well? What could be better?"></textarea>
             <label class="iw-client-consent"><input type="checkbox" name="publish_consent" value="1"> Allow iWorks to publish my feedback with an abbreviated name after admin approval</label>
             <button class="iw-client-button" type="submit">Submit feedback</button>
@@ -169,11 +168,6 @@ $clientCanRevise = can_client_request_job_revision($job);
 <script>
 document.addEventListener('DOMContentLoaded',function(){
   var review=document.getElementById('iwOrderReview'), details=document.getElementById('iwReviewDetails');
-  if(review&&details){
-    var choices=review.querySelectorAll('input[name="rating"]');
-    var reveal=function(){details.hidden=!review.querySelector('input[name="rating"]:checked');};
-    choices.forEach(function(choice){choice.addEventListener('change',reveal);});reveal();
-  }
   var query=new URLSearchParams(window.location.search);
   if(query.get('review')==='1'&&review)review.scrollIntoView({block:'start'});
   var id=query.get('preview_file');
