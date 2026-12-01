@@ -5,7 +5,7 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=bea8a53acda253c67d6d4c49fbad72ef0ad8a110
-RELEASE=a6265b9451339f40c440c3bbd558e079d8f43145
+RELEASE=41e4ab5370d40ee58d1e7a7e803ea7c2d90408ab
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PUBLIC="$(readlink -f "$HOME/public_html")"
 ROOT="$(readlink -f "$PUBLIC/portal.iworksgt.com")"
@@ -82,6 +82,8 @@ grep -Fq 'business-hub.php' "$WORK/stage/views/client-dashboard.php"
 grep -Fq 'business-hub.php' "$WORK/stage/views/partials/client-header.php"
 fetch "$RELEASE" tests/business_hub_status_test.php "$WORK/stage/tests/business_hub_status_test.php"
 "$PHP" "$WORK/stage/tests/business_hub_status_test.php"
+fetch "$RELEASE" tests/business_hub_storage_test.php "$WORK/stage/tests/business_hub_storage_test.php"
+"$PHP" "$WORK/stage/tests/business_hub_storage_test.php"
 "$PHP" -r 'require $argv[1]; if(!is_configured()||!function_exists("schema_table_exists")||!function_exists("iworks_schema_mutation_allowed")||!function_exists("require_roles")||!function_exists("require_csrf")) exit(3); db_one("SELECT id FROM users LIMIT 1"); echo "PASS: existing portal dependencies\n";' "$ROOT/app/bootstrap.php"
 if [[ "$MODE" == --check ]]; then echo 'CHECK PASSED: no portal files or database records changed.'; exit 0; fi
 for tool in mysqldump gzip openssl sha256sum; do command -v "$tool" >/dev/null; done
@@ -118,7 +120,26 @@ install_file(){
 }
 STARTED=1
 install_file app/business_hub.php
-"$PHP" -r 'define("IWORKS_SCHEMA_MIGRATION",true);require $argv[1]."/app/bootstrap.php";require $argv[1]."/app/business_hub.php";iw_bh_storage(true);iw_bh_schema();if(!iw_bh_schema_ready())exit(3);echo "PASS: private storage and additive schema\n";' "$ROOT"
+"$PHP" -r '
+$phase="bootstrap";
+try {
+    define("IWORKS_SCHEMA_MIGRATION",true);
+    require $argv[1]."/app/bootstrap.php";
+    require $argv[1]."/app/business_hub.php";
+    $phase="private storage";
+    iw_bh_storage(true);
+    echo "PASS: private storage outside web root\n";
+    $phase="additive schema";
+    iw_bh_schema();
+    if(!iw_bh_schema_ready()) throw new RuntimeException("Business Hub tables not ready.");
+    echo "PASS: additive schema\n";
+} catch(Throwable $e) {
+    $allowed=["Private storage unavailable.","Private storage needs configuration.","Invalid private storage configuration.","Private storage must be outside the website.","Private storage permissions unavailable.","Controlled migration required.","Business Hub tables not ready."];
+    $detail=in_array($e->getMessage(),$allowed,true)?$e->getMessage():get_class($e);
+    if($e instanceof PDOException && preg_match("/^[A-Z0-9]{5}$/D",(string)$e->getCode())) $detail.=" SQLSTATE ".$e->getCode();
+    fwrite(STDERR,"BLOCK: Business Hub ".$phase." — ".$detail."\n");
+    exit(3);
+}' "$ROOT"
 install_file app/file_access.php
 install_file views/business-hub.php
 install_file business-hub.php
