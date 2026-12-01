@@ -196,7 +196,10 @@ function iw_bh_storage(bool $create=false): string {
     if (!str_starts_with($configured,'/') || preg_match('~(?:^|/)\.\.?(/|$)~',$configured)) {
         throw new RuntimeException('Invalid private storage configuration.');
     }
-    $docroot=realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    // In CLI DOCUMENT_ROOT is usually empty. realpath('') resolves cwd,
+    // incorrectly treating the cPanel home directory as a public web root.
+    $documentRoot=trim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $docroot=PHP_SAPI !== 'cli' && $documentRoot !== '' ? realpath($documentRoot) : false;
     $forbidden=array_filter([$project,$public,$docroot ?: null]);
     foreach ($forbidden as $dir) {
         if ($configured===$dir || str_starts_with($configured,$dir.'/')) throw new RuntimeException('Private storage must be outside the website.');

@@ -6,6 +6,7 @@ on:
       - 'scripts/deploy_business_hub_foundation.sh'
       - 'scripts/migrate_business_hub.php'
       - 'tests/business_hub_status_test.php'
+      - 'tests/business_hub_storage_test.php'
       - 'tests/business_hub_db_test.php'
       - 'business-hub.php'
       - 'views/business-hub.php'
@@ -35,6 +36,7 @@ jobs:
           php -l views/partials/client-header.php
           php -l views/client-dashboard.php
           php tests/business_hub_status_test.php
+          php tests/business_hub_storage_test.php
 
   database:
     runs-on: ubuntu-latest
