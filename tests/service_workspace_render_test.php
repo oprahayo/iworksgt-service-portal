@@ -56,7 +56,7 @@ $html['trademark']=$render('client-trademark.php',get_defined_vars());
 function workspace_assert(bool $condition,string $message):void{if(!$condition)throw new RuntimeException($message);}
 workspace_assert(str_contains($html['media'],'id="iwMediaDetails"')&&str_contains($html['media'],'name="media_files[]"')&&str_contains($html['media'],'value="delete_media"'),'Media library retains authorized upload and detail actions.');
 workspace_assert(!str_contains($html['insights'],'name="body_html"')&&str_contains($html['insight-editor'],'name="body_html"')&&str_contains($html['author-editor'],'data-media-open'),'List and editor are separate and author has a media picker.');
-workspace_assert(str_contains($html['job-delivered'],'Mark completed and close')&&str_contains($html['job-delivered'],'Send review request')&&str_contains($html['job-delivered'],'Work completed'),'Already delivered paid jobs expose completion and feedback actions.');
+workspace_assert(str_contains($html['job-delivered'],'Mark completed and close')&&str_contains($html['job-delivered'],'Request customer review')&&str_contains($html['job-delivered'],'Work completed'),'Already delivered paid jobs expose completion and feedback actions.');
 workspace_assert(str_contains($html['job'],'class="iw-job-documents"')&&str_contains($html['job'],'data-file-preview'),'Job files render as a responsive list with the existing preview links.');
 workspace_assert(role_label('agent')==='Staff','Stored role must be presented as Staff.');
 workspace_assert(str_contains($html['dashboard'],'Recent paid orders')&&!str_contains($html['dashboard'],'Manage iWorks'),'Dashboard must prioritise service work.');

@@ -6,7 +6,10 @@ $root=dirname(__DIR__);
 $read=static fn($p)=>file_get_contents($root.'/'.$p);
 $ok(iw_cac_progress_next('name_rejected')===['names_received'],'Rejected names must wait for customer response');
 $ok(iw_cac_progress_next('cac_query')===['query_received'],'Query must wait for response');
-$ok(iw_cac_progress_next('registered')===['documents_ready'],'Documents follow registration');
+$ok(iw_cac_progress_next('registered')===['documents_ready'],'Legacy approval can deliver documents');
+$ok(iw_cac_progress_next('filing_submitted')===['cac_query','documents_ready'],'Approval and delivery are one step');
+$ok(iw_cac_delivery_minimum('company')===3&&iw_cac_delivery_minimum('business')===1,'Company requires three documents');
+$ok(iw_cac_event_file_ids(['proof_id'=>2,'proof_ids'=>[2,3,4]])===[2,3,4],'All delivery proofs retained');
 $ok(iw_cac_progress_next('documents_ready')===[],'Final event must be final');
 $job=['payment_status'=>'paid','status'=>'pending','agent_id'=>4,'managed_by_admin_id'=>null];
 $ok(iw_cac_progress_staff(['role'=>'agent','id'=>4],$job),'Assigned staff can update');
@@ -19,5 +22,5 @@ $ok(str_contains($domain,"return ['required_total'=>0,'submitted_total'=>0,'pend
 $ok(str_contains($router,'Post-payment forms are retired.'),'Legacy direct customer form routes retired');
 $ok(strpos($form,'Sign on screen (recommended)')<strpos($form,'Upload a signature image instead'),'Signature must be primary');
 $ok(str_contains($read('views/partials/client-header.php'),'topbarUnreadBadge'),'Customer notification bell required');
-$ok(str_contains($read('views/partials/cac-progress.php'),'Publish & notify customer'),'Templated workflow required');
+$ok(str_contains($read('views/partials/cac-progress.php'),'Publish &amp; notify customer'),'Templated workflow required');
 echo "PASS CAC workflow state, role rules, duplicate intake prevention and notifications contract.\n";
