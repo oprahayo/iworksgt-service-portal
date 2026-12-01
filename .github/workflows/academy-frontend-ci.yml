@@ -1,0 +1,74 @@
+name: Frontend curriculum QA
+on:
+  push:
+    branches: ['feature/academy-frontend-curriculum', 'academy/sprint-1-certification']
+    paths:
+      - 'scripts/seed_academy_frontend.php'
+      - 'scripts/deploy_academy_frontend.sh'
+      - 'tests/academy_frontend_seed_test.php'
+      - '.github/workflows/academy-frontend-ci.yml'
+  pull_request:
+    branches: ['academy/sprint-1-certification']
+    paths:
+      - 'scripts/seed_academy_frontend.php'
+      - 'scripts/deploy_academy_frontend.sh'
+      - 'tests/academy_frontend_seed_test.php'
+      - '.github/workflows/academy-frontend-ci.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2','8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_mysql
+          coverage: none
+      - run: |
+          php -l scripts/seed_academy_frontend.php
+          php scripts/seed_academy_frontend.php --check
+          bash -n scripts/deploy_academy_frontend.sh
+  database:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: academy_ci_root
+          MYSQL_DATABASE: academy_ci
+          MYSQL_USER: academy_ci
+          MYSQL_PASSWORD: academy_ci_fixture
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: academy_ci
+      DB_USER: academy_ci
+      DB_PASS: academy_ci_fixture
+      ACADEMY_CI_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+      - run: |
+          MYSQL_PWD="$DB_PASS" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" < database.sql
+          php scripts/migrate_academy.php --backup-confirmed
+          php scripts/migrate_academy_learning.php --backup-confirmed
+          php scripts/migrate_academy_assessments.php --backup-confirmed
+          php scripts/migrate_academy_timed_exams.php --backup-confirmed
+          php scripts/seed_academy_frontend.php "$PWD" --backup-confirmed
+          php scripts/seed_academy_frontend.php "$PWD" --backup-confirmed
+          php tests/academy_frontend_seed_test.php
