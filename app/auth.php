@@ -121,6 +121,19 @@ function find_user_by_email(string $email): ?array
     return db_one('SELECT * FROM users WHERE email = :email AND deleted_at IS NULL LIMIT 1', ['email' => strtolower(trim($email))]);
 }
 
+// Existing passwords remain usable; apply this policy to newly set passwords.
+function validate_new_password(string $password): void
+{
+    if (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
+        throw new RuntimeException('Password must contain 12 to 72 bytes and no null bytes.');
+    }
+}
+
+function auth_requires_fresh_otp(array $user): bool
+{
+    return ($user['role'] ?? '') !== 'client';
+}
+
 function authenticate_with_password(string $email, string $password): ?array
 {
     $actor = iworks_auth_actor($email);
@@ -151,7 +164,7 @@ function login_with_password(string $email, string $password): bool
 {
     $user = authenticate_with_password($email, $password);
 
-    if (!$user) {
+    if (!$user || auth_requires_fresh_otp($user) || !is_email_verified($user) || !has_valid_trusted_device((int) $user['id'])) {
         return false;
     }
 
@@ -372,6 +385,45 @@ function supersede_pending_otp_deliveries(int $userId, string $purpose): void
     );
 }
 
+// A dedicated deployment key protects queued OTP email bodies at rest.
+function otp_queue_key(): ?string
+{
+    $encoded = getenv('OTP_QUEUE_KEY') ?: (string) (app_config()['security']['otp_queue_key'] ?? '');
+    $key = base64_decode($encoded, true);
+    return is_string($key) && strlen($key) === 32 ? $key : null;
+}
+
+function otp_queue_aad(array $row): string
+{
+    return json_encode([(int) $row['user_id'], (string) $row['purpose'], (string) $row['to_email'], (string) $row['subject']], JSON_THROW_ON_ERROR);
+}
+
+function otp_queue_encrypt(string $message, array $row): ?string
+{
+    $key = otp_queue_key();
+    if ($key === null || !function_exists('openssl_encrypt')) { return null; }
+    $iv = random_bytes(12);
+    $tag = '';
+    $cipher = openssl_encrypt($message, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, otp_queue_aad($row), 16);
+    return is_string($cipher) ? 'enc:v1:' . base64_encode($iv . $tag . $cipher) : null;
+}
+
+function otp_queue_decrypt(array $row): ?string
+{
+    $stored = (string) ($row['message'] ?? '');
+    $key = otp_queue_key();
+    if ($key === null || !function_exists('openssl_decrypt') || !str_starts_with($stored, 'enc:v1:')) { return null; }
+    $raw = base64_decode(substr($stored, 7), true);
+    if (!is_string($raw) || strlen($raw) < 29) { return null; }
+    $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16), otp_queue_aad($row));
+    return is_string($plain) ? $plain : null;
+}
+
+function discard_otp_dispatch(int $id): void
+{
+    db_execute("UPDATE otp_dispatch_queue SET status = 'superseded', message = '', otp_code = '', last_error = 'Expired or unavailable delivery; request a new code.', updated_at = :at WHERE id = :id AND status NOT IN ('sent','sent_fallback')", ['at' => now(), 'id' => $id]);
+}
+
 function queue_otp_delivery(array $user, string $purpose, string $code): bool
 {
     if (!otp_queue_table_available()) {
@@ -384,6 +436,11 @@ function queue_otp_delivery(array $user, string $purpose, string $code): bool
     }
 
     $payload = otp_email_payload($user, $purpose, $code);
+    $encrypted = otp_queue_encrypt((string) $payload['message'], [
+        'user_id' => (int) $user['id'], 'purpose' => $purpose,
+        'to_email' => $toEmail, 'subject' => (string) $payload['subject'],
+    ]);
+    if ($encrypted === null) { return false; }
 
     supersede_pending_otp_deliveries((int) $user['id'], $purpose);
 
@@ -400,8 +457,8 @@ function queue_otp_delivery(array $user, string $purpose, string $code): bool
             'purpose' => $purpose,
             'to_email' => $toEmail,
             'subject' => (string) $payload['subject'],
-            'message' => (string) $payload['message'],
-            'otp_code' => $code,
+            'message' => $encrypted,
+            'otp_code' => '',
             'status' => 'queued',
             'attempt_count' => 0,
             'max_attempts' => otp_queue_max_attempts(),
@@ -449,6 +506,10 @@ function process_otp_dispatch_queue(int $limit = 5): array
         return $summary;
     }
 
+    // Remove legacy plaintext and expired queued payloads, including terminal failures.
+    db_execute("UPDATE otp_dispatch_queue SET message = '', otp_code = '', status = 'superseded', updated_at = :at WHERE status NOT IN ('sent','sent_fallback','superseded') AND (message NOT LIKE 'enc:v1:%' OR created_at <= :cutoff)", [
+        'at' => now(), 'cutoff' => date('Y-m-d H:i:s', time() - otp_expiry_minutes() * 60),
+    ]);
     $limit = max(1, min(50, $limit));
     $rows = db_all(
         "SELECT *
@@ -485,10 +546,16 @@ function process_otp_dispatch_queue(int $limit = 5): array
 
         $summary['processed']++;
 
+        $message = otp_queue_decrypt($queued);
+        if ($message === null || strtotime((string) $queued['created_at']) + otp_expiry_minutes() * 60 <= time()) {
+            discard_otp_dispatch((int) $queued['id']);
+            $summary['failed']++;
+            continue;
+        }
         $sent = send_email(
             (string) ($queued['to_email'] ?? ''),
             (string) ($queued['subject'] ?? ''),
-            (string) ($queued['message'] ?? '')
+            $message
         );
 
         if ($sent) {
@@ -598,10 +665,15 @@ function send_latest_otp_via_fallback(int $userId, string $purpose): bool
         return false;
     }
 
+    $message = otp_queue_decrypt($dispatch);
+    if ($message === null || strtotime((string) $dispatch['created_at']) + otp_expiry_minutes() * 60 <= time()) {
+        discard_otp_dispatch((int) $dispatch['id']);
+        return false;
+    }
     $sent = send_email(
         (string) ($dispatch['to_email'] ?? ''),
         (string) ($dispatch['subject'] ?? ''),
-        (string) ($dispatch['message'] ?? '')
+        $message
     );
 
     db_execute(
@@ -941,7 +1013,7 @@ function remember_device_days(): int
 function set_trusted_device_cookie(string $token): void
 {
     $expires = time() + (remember_device_days() * 86400);
-    $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $isSecure = otp_recovery_cookie_secure();
 
     setcookie(trusted_device_cookie_name(), $token, [
         'expires' => $expires,
@@ -1111,9 +1183,7 @@ function reset_password_with_token(string $token, string $newPassword, string $c
     if ($token === '') {
         throw new RuntimeException('Invalid reset token.');
     }
-    if (strlen($newPassword) < 6) {
-        throw new RuntimeException('New password must be at least 6 characters.');
-    }
+    validate_new_password($newPassword);
     if ($newPassword !== $confirmPassword) {
         throw new RuntimeException('New password and confirmation do not match.');
     }
@@ -1191,6 +1261,8 @@ function google_oauth_authorization_url(): string
     $state = bin2hex(random_bytes(24));
     $_SESSION['google_oauth_state'] = $state;
     $_SESSION['google_oauth_state_created_at'] = time();
+    $verifier = bin2hex(random_bytes(32));
+    $_SESSION['google_pkce_verifier'] = $verifier;
 
     $params = [
         'client_id' => google_client_id(),
@@ -1198,11 +1270,18 @@ function google_oauth_authorization_url(): string
         'response_type' => 'code',
         'scope' => 'openid email profile',
         'state' => $state,
+        'code_challenge' => google_pkce_challenge($verifier),
+        'code_challenge_method' => 'S256',
         'access_type' => 'online',
         'prompt' => 'select_account',
     ];
 
     return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
+}
+
+function google_pkce_challenge(string $verifier): string
+{
+    return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
 }
 
 function consume_google_oauth_state(string $state): bool
@@ -1213,10 +1292,12 @@ function consume_google_oauth_state(string $state): bool
     unset($_SESSION['google_oauth_state'], $_SESSION['google_oauth_state_created_at']);
 
     if ($state === '' || $expected === '' || !hash_equals($expected, $state)) {
+        unset($_SESSION['google_pkce_verifier']);
         return false;
     }
 
     if ($createdAt <= 0 || (time() - $createdAt) > 900) {
+        unset($_SESSION['google_pkce_verifier']);
         return false;
     }
 
@@ -1296,7 +1377,14 @@ function exchange_google_code_for_access_token(string $code): string
         throw new RuntimeException('Google authentication code is missing.');
     }
 
+    $verifier = (string) ($_SESSION['google_pkce_verifier'] ?? '');
+    unset($_SESSION['google_pkce_verifier']);
+    if (!preg_match('/^[a-f0-9]{64}$/D', $verifier)) {
+        throw new RuntimeException('Google sign-in expired. Start again.');
+    }
+
     $tokenResponse = google_http_post_form('https://oauth2.googleapis.com/token', [
+        'code_verifier' => $verifier,
         'code' => $code,
         'client_id' => google_client_id(),
         'client_secret' => google_client_secret(),
@@ -1362,6 +1450,9 @@ function find_or_create_google_user(array $profile): array
             throw new RuntimeException('Your account is not active. Contact support.');
         }
 
+        if (auth_requires_fresh_otp($user)) {
+            throw new RuntimeException('Staff accounts must sign in with a password and email verification code.');
+        }
         if (!is_email_verified($user)) {
             mark_email_verified((int) $user['id']);
             $user = find_user_by_id((int) $user['id']);

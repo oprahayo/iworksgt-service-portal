@@ -9838,7 +9838,7 @@ function list_manageable_users(string $role = 'all'): array
     return db_all($sql, $params);
 }
 
-function generate_temporary_password(int $length = 10): string
+function generate_temporary_password(int $length = 16): string
 {
     $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%';
     $max = strlen($alphabet) - 1;
@@ -9876,9 +9876,7 @@ function admin_create_manageable_user(array $input, int $adminId): int
     }
 
     $temporaryPassword = trim((string) ($input['temporary_password'] ?? ''));
-    if (strlen($temporaryPassword) < 8) {
-        throw new RuntimeException('Temporary password must be at least 8 characters.');
-    }
+    validate_new_password($temporaryPassword);
 
     $forceFirstLoginUpdate = !empty($input['force_first_login_update']);
 
@@ -10539,9 +10537,7 @@ function change_user_password(int $userId, string $currentPassword, string $newP
         throw new RuntimeException('Current password is incorrect.');
     }
 
-    if (strlen($newPassword) < 6) {
-        throw new RuntimeException('New password must be at least 6 characters.');
-    }
+    validate_new_password($newPassword);
 
     if ($newPassword !== $confirmPassword) {
         throw new RuntimeException('New password and confirmation do not match.');

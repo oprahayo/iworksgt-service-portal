@@ -10,11 +10,11 @@
           <input type="hidden" name="token" value="<?= e($token) ?>">
           <div class="mb-3">
             <label class="form-label" for="new_password">New password</label>
-            <input class="form-control" id="new_password" name="new_password" type="password" minlength="6" required>
+            <input class="form-control" id="new_password" name="new_password" type="password" minlength="12" maxlength="72" required>
           </div>
           <div class="mb-3">
             <label class="form-label" for="confirm_password">Confirm password</label>
-            <input class="form-control" id="confirm_password" name="confirm_password" type="password" minlength="6" required>
+            <input class="form-control" id="confirm_password" name="confirm_password" type="password" minlength="12" maxlength="72" required>
           </div>
           <button class="btn btn-primary w-100" type="submit">Update password</button>
         </form>

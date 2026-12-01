@@ -800,9 +800,10 @@ if (method_is('POST') && !file_exists($lockFile)) {
         $adminPassword = $_POST['admin_password'] ?? '';
         $adminName = trim($_POST['admin_name'] ?? 'Portal Admin');
 
-        if ($adminEmail === '' || strlen($adminPassword) < 6) {
-            throw new RuntimeException('Provide admin email and password (min 6 chars).');
+        if ($adminEmail === '') {
+            throw new RuntimeException('Provide admin email.');
         }
+        validate_new_password($adminPassword);
 
         $existingAdmin = find_user_by_email($adminEmail);
         if (!$existingAdmin) {
@@ -863,7 +864,7 @@ require __DIR__ . '/views/partials/header.php';
             <div class="col-md-6"><label class="form-label">Admin full name</label><input class="form-control" name="admin_name" required></div>
             <div class="col-md-6"><label class="form-label">Admin phone</label><input class="form-control" name="admin_phone"></div>
             <div class="col-md-6"><label class="form-label">Admin email</label><input class="form-control" name="admin_email" type="email" required></div>
-            <div class="col-md-6"><label class="form-label">Admin password</label><input class="form-control" name="admin_password" type="password" minlength="6" required></div>
+            <div class="col-md-6"><label class="form-label">Admin password</label><input class="form-control" name="admin_password" type="password" minlength="12" maxlength="72" required></div>
           </div>
           <button class="btn btn-primary mt-3" type="submit" <?= !is_configured() ? 'disabled' : '' ?>>Run setup</button>
         </form>

@@ -81,7 +81,7 @@ $forcePasswordResetMode = (int) ($user['must_change_password'] ?? 0) === 1 || !e
             <div class="<?= $forcePasswordResetMode ? 'col-md-6' : 'col-md-4' ?>">
               <label class="form-label">New password</label>
               <div class="input-group">
-                <input class="form-control" id="profile_new_password" type="password" name="new_password" minlength="6" required>
+                <input class="form-control" id="profile_new_password" type="password" name="new_password" minlength="12" maxlength="72" required>
                 <button class="btn btn-outline-secondary profile-password-toggle" type="button" data-target="profile_new_password" aria-label="Show password">
                   <i class="bi bi-eye"></i>
                 </button>
@@ -90,7 +90,7 @@ $forcePasswordResetMode = (int) ($user['must_change_password'] ?? 0) === 1 || !e
             <div class="<?= $forcePasswordResetMode ? 'col-md-6' : 'col-md-4' ?>">
               <label class="form-label">Confirm new password</label>
               <div class="input-group">
-                <input class="form-control" id="profile_confirm_password" type="password" name="confirm_password" minlength="6" required>
+                <input class="form-control" id="profile_confirm_password" type="password" name="confirm_password" minlength="12" maxlength="72" required>
                 <button class="btn btn-outline-secondary profile-password-toggle" type="button" data-target="profile_confirm_password" aria-label="Show password">
                   <i class="bi bi-eye"></i>
                 </button>

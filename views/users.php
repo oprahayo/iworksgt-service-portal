@@ -46,7 +46,7 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
             <div class="col-md-4">
               <label class="form-label">Temporary password</label>
               <div class="input-group">
-                <input class="form-control" name="temporary_password" id="temporaryPasswordField" minlength="8" required>
+                <input class="form-control" name="temporary_password" id="temporaryPasswordField" minlength="12" maxlength="72" required>
                 <button class="btn btn-outline-secondary" type="button" id="generateTempPasswordBtn">Generate</button>
               </div>
             </div>
@@ -440,7 +440,8 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
       var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%';
       var out = '';
       for (var i = 0; i < 12; i += 1) {
-        out += chars.charAt(Math.floor(Math.random() * chars.length));
+        var byte; do { byte = crypto.getRandomValues(new Uint8Array(1))[0]; } while (byte >= 256 - (256 % chars.length));
+        out += chars.charAt(byte % chars.length);
       }
       tempPasswordField.value = out;
     });
