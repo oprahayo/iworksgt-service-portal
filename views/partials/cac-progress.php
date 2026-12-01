@@ -22,7 +22,16 @@ $displayEvents=$events;
 if($lastCode==='documents_ready'){
     // Preserve stored historical events but show their final result once.
     $displayEvents=array_values(array_filter($events,static fn(array $e):bool=>($e['code']??'')!=='registered'));
-    if($displayEvents){$lastIndex=count($displayEvents)-1;$displayEvents[$lastIndex]['title']=$templates['documents_ready'][0];$displayEvents[$lastIndex]['message']=$templates['documents_ready'][1];}
+    if($displayEvents){
+        $lastIndex=count($displayEvents)-1;
+        $displayEvents[$lastIndex]['title']=$templates['documents_ready'][0];$displayEvents[$lastIndex]['message']=$templates['documents_ready'][1];
+        // Retain links to historical approved evidence in the single visual milestone.
+        if(empty($displayEvents[$lastIndex]['combined_delivery'])){
+            $historicalIds=iw_cac_event_file_ids($displayEvents[$lastIndex]);
+            foreach($events as $event)if(($event['code']??'')==='registered')$historicalIds=array_merge($historicalIds,iw_cac_event_file_ids($event));
+            $displayEvents[$lastIndex]['proof_ids']=array_values(array_unique($historicalIds));
+        }
+    }
 }
 ?>
 <section class="iw-cac-progress" id="registration-progress" aria-label="Registration progress">

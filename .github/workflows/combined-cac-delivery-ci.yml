@@ -1,0 +1,75 @@
+name: Combined CAC delivery and review QA
+on:
+  push:
+    branches: ['feature/combined-cac-delivery-moderation', 'academy/sprint-1-certification']
+    paths:
+      - 'app/cac_progress.php'
+      - 'app/domain.php'
+      - 'app/job_reviews.php'
+      - 'index.php'
+      - 'views/job.php'
+      - 'views/client-job.php'
+      - 'views/partials/cac-progress.php'
+      - 'tests/cac_progress*'
+      - 'tests/job_review_workflow_test.php'
+      - 'scripts/deploy_combined_cac_delivery.sh'
+      - '.github/workflows/combined-cac-delivery-ci.yml'
+  pull_request:
+    branches: ['academy/sprint-1-certification']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2','8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - run: |
+          for f in app/cac_progress.php app/domain.php app/job_reviews.php index.php views/job.php views/client-job.php views/partials/cac-progress.php; do php -l "$f"; done
+          php tests/cac_progress_contract_test.php
+          php tests/job_review_workflow_test.php
+          php tests/public_review_carousel_test.php
+          php tests/service_delivery_contract_test.php
+          php tests/service_workspace_render_test.php
+          if test -f scripts/deploy_combined_cac_delivery.sh; then bash -n scripts/deploy_combined_cac_delivery.sh; fi
+  database:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: academy_ci_root
+          MYSQL_DATABASE: academy_ci
+          MYSQL_USER: academy_ci
+          MYSQL_PASSWORD: academy_ci_fixture
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: academy_ci
+      DB_USER: academy_ci
+      DB_PASS: academy_ci_fixture
+      ACADEMY_CI_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - name: Load isolated baseline
+        run: MYSQL_PWD="$DB_PASS" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" < database.sql
+      - name: Test full company delivery and moderation
+        run: php tests/cac_progress_integration_test.php

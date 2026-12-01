@@ -163,6 +163,7 @@ function iw_job_review_reminder_allowed(int $count,?string $last,int $now):bool 
  */
 function iw_job_review_request_state(array $job, ?int $clock=null):array {
     $clock=$clock??time();
+    if(!is_configured())return ['history'=>[],'last'=>null,'legacy_assumed'=>false,'count'=>0,'allowed'=>true,'reason'=>''];
     $jobId=(int)$job['id'];
     $entries=db_all(
         "SELECT c.comment,c.created_at,u.full_name AS actor_name

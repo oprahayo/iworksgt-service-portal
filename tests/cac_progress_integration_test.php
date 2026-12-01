@@ -63,4 +63,15 @@ $row=db_one('SELECT data_json,quoted_total,quoted_currency FROM cac_filing_appli
 $data=json_decode($row['data_json'],true);unset($data['_iworks_progress_v1']);ok($data===$original&&(float)$row['quoted_total']===10000.0&&$row['quoted_currency']==='NGN','Original application and quote unchanged');
 ok((int)db_one("SELECT COUNT(*) n FROM notifications WHERE user_id=:id AND target_url LIKE :target",['id'=>$clientId,'target'=>'%page=job%id='.$job])['n']>=5,'Customer milestone notifications persisted');
 if(email_notifications_enabled())ok((int)db_one("SELECT COUNT(*) n FROM notification_email_outbox WHERE user_id=:id",['id'=>$clientId])['n']>=5,'Milestone emails queued');
-echo "PASS real MySQL paid CAC duplicate suppression, legacy preservation, permission checks, query responses, proof, events and notifications.\n";
+$admin=['id'=>$adminId,'role'=>'admin'];
+submit_job_review($job,$client,5,'Synthetic review for moderation, not a real testimonial.',true);
+$review=job_review_for_order($job);
+ok(iw_job_review_publication_state($review)==='pending','New consented review pending moderation');
+$hasPublic=static function()use($job):bool{foreach(list_public_job_reviews(12) as $entry)if($entry['service_name']==='CAC journey fixture')return true;return false;};
+ok(!$hasPublic(),'Pending review does not appear publicly');
+ok((int)db_one("SELECT COUNT(*) n FROM notifications WHERE user_id=:id AND title='New customer review'",['id'=>$adminId])['n']===1,'Administrator notified of review');
+iw_job_review_moderate($job,$admin,'publish');
+ok($hasPublic(),'Consented review visible after approval');
+iw_job_review_moderate($job,$admin,'hide');
+ok(!$hasPublic(),'Admin can hide public feedback');
+echo "PASS real MySQL combined company delivery, preserved application, notifications and moderated verified reviews.\n";
