@@ -64,7 +64,60 @@ echo "Preparing combined registration delivery release $RELEASE"
 # Select baselines independently: a previous scoped installation may have
 # upgraded only some review functions or views, while retaining local edits.
 download "$MERGE_HELPER" scripts/merge_delivery_review_functions.php "$WORK/merge.php"
+# Region helper is shipped in this installer; use its pinned source revision below.
 "$PHP_BIN" -l "$WORK/merge.php" >/dev/null
+cat > "$WORK/merge-view.php" <<'IW_VIEW_HELPER'
+<?php
+declare(strict_types=1);
+/** Replace the recognized review region only, never the surrounding job workspace. */
+function iw_release_job_review_region(string $source): array {
+    $staff='<?php if(iw_job_review_can_request($user,$job)):';
+    $client='<?php if ($isClientOwner && $jobStatus === \'closed\'): ?>';
+    $clientDelivered='<?php if ($isClientOwner && in_array($jobStatus,[\'delivered\',\'closed\'],true) && $jobPaymentStatus===\'paid\'): ?>';
+    $end='<div class="row g-3 mb-3 iw-job-metrics"';
+    $starts=[];
+    foreach([$staff,$client,$clientDelivered] as $marker){
+        $n=substr_count($source,$marker);
+        if($n>1)throw new RuntimeException('Ambiguous review region.');
+        if($n===1)$starts[]=strpos($source,$marker);
+    }
+    if(!$starts||substr_count($source,$end)!==1)throw new RuntimeException('Review region boundaries not recognized.');
+    $a=min($starts);$b=strpos($source,$end);
+    if($b<=$a)throw new RuntimeException('Invalid review boundaries.');
+    $region=substr($source,$a,$b-$a);
+    if(substr_count($region,'name="form_action" value="submit_order_review"')!==1)throw new RuntimeException('Review form not uniquely identified.');
+    return [substr($source,0,$a),$region,substr($source,$b)];
+}
+function iw_release_review_region_normalize(string $region):string {
+    return preg_replace('/[ \t]+$/m','',str_replace("\r\n","\n",$region));
+}
+function iw_release_merge_job_review_region(string $live,string $target,array $historical):string {
+    [$prefix,$region,$suffix]=iw_release_job_review_region($live);
+    [$targetPrefix,$targetRegion,$targetSuffix]=iw_release_job_review_region($target);
+    if(!$historical)throw new RuntimeException('Missing canonical source.');
+    [$canonicalPrefix,,$canonicalSuffix]=iw_release_job_review_region($historical[0]);
+    if($canonicalPrefix!==$targetPrefix||$canonicalSuffix!==$targetSuffix)throw new RuntimeException('Release contains changes outside review region.');
+    if($region===$targetRegion)return $live;
+    $recognized=false;
+    foreach($historical as $source){
+        try{[,$old,]=iw_release_job_review_region($source);}catch(RuntimeException $e){continue;}
+        if(iw_release_review_region_normalize($old)===iw_release_review_region_normalize($region)){$recognized=true;break;}
+    }
+    if(!$recognized)throw new RuntimeException('Unknown local review markup; source reconciliation required.');
+    return $prefix.$targetRegion.$suffix;
+}
+if(PHP_SAPI==='cli'&&realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__){
+    try{
+        if($argc<5)throw new RuntimeException('Missing inputs.');
+        $read=static function(string $p):string{$s=file_get_contents($p);if($s===false||$s==='')throw new RuntimeException('Missing source.');return $s;};
+        $merged=iw_release_merge_job_review_region($read($argv[1]),$read($argv[2]),array_map($read,array_slice($argv,4)));
+        if(file_put_contents($argv[3],$merged)===false)throw new RuntimeException('Could not write staged view.');
+        echo "PASS exact recognized review section; all surrounding job markup preserved.\n";
+    }catch(Throwable $e){fwrite(STDERR,"BLOCK: ".$e->getMessage()."\n");exit(3);}
+}
+IW_VIEW_HELPER
+"$PHP_BIN" -l "$WORK/merge-view.php" >/dev/null
+BLOCKED=()
 merge_exact_context() {
   local f="$1" baseline="$2" target="$3" staged="$4"
   if git merge-file -p "$PORTAL/$f" "$baseline" "$target" > "$staged"; then return 0; fi
@@ -88,7 +141,7 @@ for f in "${FILES[@]}"; do
       known+=("$WORK/known/$ref/$f")
     done
     "$PHP_BIN" "$WORK/merge.php" "$PORTAL/$f" "$WORK/release/$f" "$WORK/stage/$f" "${known[@]}" || {
-      echo "BLOCK review compatibility requires manual reconciliation. Live source blob: $(git hash-object "$PORTAL/$f"). Nothing installed."; exit 3;
+      echo "BLOCK review compatibility requires manual reconciliation. Live source blob: $(git hash-object "$PORTAL/$f"). Nothing installed."; BLOCKED+=("$f"); continue;
     }
   else
     file_base="$BASE"
@@ -120,15 +173,31 @@ for f in "${FILES[@]}"; do
       cp "$WORK/release/$f" "$WORK/stage/$f"
     elif merge_exact_context "$f" "$WORK/base/$f" "$WORK/release/$f" "$WORK/stage/$f"; then
       echo "Preserved nonconflicting local changes: $f"
+    elif [[ "$f" == views/job.php ]]; then
+      known=()
+      for ref in "$BASE" "$THREE_CHOICE_BASE" "$PREVIOUS_COMBINED" "$LEGACY_REVIEW_BASE" "$CAC_LIVE_BASE" e32000e4ba6cbaa7fab2bfca85d7be29af83173e 7e4b3e00d08ce5d12b224108bfbeee06cd431333; do
+        download "$ref" "$f" "$WORK/known/$ref/$f"
+        known+=("$WORK/known/$ref/$f")
+      done
+      if ! "$PHP_BIN" "$WORK/merge-view.php" "$PORTAL/$f" "$WORK/release/$f" "$WORK/stage/$f" "${known[@]}"; then
+        echo "BLOCK conflicting local changes: $f. Live source blob: $(git hash-object "$PORTAL/$f"). Nothing installed."
+        BLOCKED+=("$f"); continue
+      fi
     else
       echo "BLOCK conflicting local changes: $f. Live source blob: $(git hash-object "$PORTAL/$f"). Nothing installed."
-      exit 3
+      BLOCKED+=("$f"); continue
     fi
   fi
   PRESENT+=("$f")
-  "$PHP_BIN" -l "$WORK/stage/$f" >/dev/null
+  if ! "$PHP_BIN" -l "$WORK/stage/$f" >/dev/null; then BLOCKED+=("$f"); continue; fi
   echo "PASS staged: $f"
 done
+if ((${#BLOCKED[@]})); then
+  echo "BLOCK all incompatible files: ${BLOCKED[*]}. Nothing installed."
+  echo "Current source fingerprints (no customer data or credentials):"
+  for f in "${FILES[@]}"; do printf "%s " "$f"; git hash-object "$PORTAL/$f"; done
+  exit 3
+fi
 grep -Fq "require_once __DIR__ . '/job_reviews.php'" "$PORTAL/app/bootstrap.php" || { echo 'BLOCK missing review bootstrap integration'; exit 3; }
 # Verify merged source still has delivery proof, payment and authorization checks.
 grep -Fq 'function iw_cac_delivery_minimum(' "$WORK/stage/app/cac_progress.php"

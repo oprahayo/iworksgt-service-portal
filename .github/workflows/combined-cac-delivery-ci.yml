@@ -14,6 +14,8 @@ on:
       - 'tests/job_review_workflow_test.php'
       - 'scripts/deploy_combined_cac_delivery.sh'
       - 'scripts/merge_delivery_review_functions.php'
+      - 'scripts/merge_delivery_job_review_view.php'
+      - 'tests/combined_delivery_job_region_test.php'
       - 'tests/combined_delivery_review_merge_test.php'
       - '.github/workflows/combined-cac-delivery-ci.yml'
   pull_request:
@@ -38,6 +40,7 @@ jobs:
           php tests/cac_progress_contract_test.php
           php tests/job_review_workflow_test.php
           php tests/combined_delivery_review_merge_test.php
+          php tests/combined_delivery_job_region_test.php
           php tests/public_review_carousel_test.php
           php tests/service_delivery_contract_test.php
           php tests/service_workspace_render_test.php
