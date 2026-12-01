@@ -5,6 +5,7 @@ on:
       - 'app/business_hub.php'
       - 'scripts/migrate_business_hub.php'
       - 'tests/business_hub_status_test.php'
+      - 'tests/business_hub_db_test.php'
       - 'business-hub.php'
       - 'views/business-hub.php'
       - '.github/workflows/business-hub-foundation.yml'
@@ -32,3 +33,29 @@ jobs:
           php -l views/partials/client-header.php
           php -l views/client-dashboard.php
           php tests/business_hub_status_test.php
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-root
+          MYSQL_DATABASE: business_hub_test
+          MYSQL_USER: bh_test
+          MYSQL_PASSWORD: disposable-test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      BH_TEST_DB: business_hub_test
+      BH_TEST_PASSWORD: disposable-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql
+      - run: |
+          php -l tests/business_hub_db_test.php
+          php tests/business_hub_db_test.php
