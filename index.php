@@ -2514,13 +2514,18 @@ try {
                         flash('success','Review publication decision saved.');
                     }
                     if ($action === 'submit_order_review') {
-                        submit_job_review(
-                            $jobId,
-                            $user,
-                            (int) ($_POST['rating'] ?? 0),
-                            (string) ($_POST['feedback'] ?? ''),
-                            (string) ($_POST['publish_consent'] ?? '') === '1'
-                        );
+                        $reviewRating=(int)($_POST['rating']??0);
+                        $reviewFeedback=(string)($_POST['feedback']??'');
+                        $quickReview=(string)($_POST['feedback_mode']??'')==='quick';
+                        if($quickReview){
+                            $reasonInput=$_POST['feedback_reasons']??[];
+                            if(!is_array($reasonInput))throw new RuntimeException('Invalid feedback reasons.');
+                            $reviewFeedback=iw_job_review_quick_feedback($reviewRating,$reasonInput,$reviewFeedback);
+                        }
+                        // New quick feedback is private; only older explicitly
+                        // consented submissions can enter the publication queue.
+                        submit_job_review($jobId,$user,$reviewRating,$reviewFeedback,
+                            !$quickReview&&(string)($_POST['publish_consent']??'')==='1');
                         flash('success', 'Thank you. Your order review has been saved.');
                     }
 

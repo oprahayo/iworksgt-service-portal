@@ -172,31 +172,66 @@ $reviewLink=iw_job_review_link((int)$job['id']);
           : 'This feedback is private and will not appear on the public website.' ?>
       </p>
     <?php else: ?>
-      <h2 class="h5" id="iw-job-feedback-title">How was your experience?</h2>
-      <p class="small text-muted">Your work has been delivered. Tap the emoji that best describes your experience. Submitting a review does not close your order or waive revision rights.</p>
+      <h2 class="h5" id="iw-job-feedback-title">Send feedback</h2>
       <form method="post" action="<?= e(url('job', ['id' => (int) $job['id']])) ?>">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="form_action" value="submit_order_review">
-        <fieldset class="iw-review-rating-fieldset">
-          <legend class="small fw-semibold mb-2">Your rating</legend>
-          <div class="iw-review-emoji-options iw-review-three-options" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem" role="radiogroup" aria-label="Choose Sad, Neutral or Happy">
-            <?php foreach ([1=>['emoji-frown','Sad'],3=>['emoji-neutral','Neutral'],5=>['emoji-smile','Happy']] as $rating => $face): ?>
-              <label class="iw-review-emoji-choice" style="min-width:0;width:100%">
-                <input type="radio" name="rating" value="<?= $rating ?>" required aria-label="<?= e($face[1]) ?>">
-                <span class="iw-review-emoji-face" aria-hidden="true"><i class="bi bi-<?= e($face[0]) ?>"></i></span>
-                <span class="iw-review-emoji-caption"><?= e($face[1]) ?></span>
-              </label>
-            <?php endforeach; ?>
-          </div>
-        </fieldset>
-        <label class="form-label fw-semibold small" for="iwJobReviewText">Your feedback</label>
-        <textarea id="iwJobReviewText" class="form-control" name="feedback" rows="3" maxlength="1400" placeholder="How did this service go?"></textarea>
-        <label class="iw-review-publish-consent">
-          <input type="checkbox" name="publish_consent" value="1">
-          <span>I agree to display my feedback and a shortened version of my name on the iWorks homepage and About page. Leave unchecked to send private feedback only.</span>
-        </label>
-        <button type="submit" class="btn btn-primary mt-3">Submit review</button>
-      </form>
+        <input type="hidden" name="feedback_mode" value="quick">
+<style>
+.iw-quick-review .iw-review-three-options{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:.55rem!important}
+.iw-quick-review .iw-mood{position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;min-width:0;min-height:92px;padding:.7rem .2rem!important;border:2px solid #dfe3e6!important;border-radius:12px;background:#fff!important;color:#6b7280!important;cursor:pointer;text-align:center;transition:border-color .15s,background-color .15s,color .15s}
+.iw-quick-review .iw-mood input,.iw-quick-review .iw-reason input{position:absolute;opacity:0;width:1px;height:1px}
+.iw-quick-review .iw-mood .bi{font-size:2rem;line-height:1}
+.iw-quick-review .iw-mood[data-mood="1"]{--mood:#c2410c;--tint:#fff4ed}
+.iw-quick-review .iw-mood[data-mood="3"]{--mood:#b45309;--tint:#fff7e6}
+.iw-quick-review .iw-mood[data-mood="5"]{--mood:#087b52;--tint:#edf9f2}
+.iw-quick-review .iw-mood:has(input:checked){color:var(--mood)!important;border-color:var(--mood)!important;background:var(--tint)!important}
+.iw-quick-review .iw-mood:has(input:focus-visible),.iw-quick-review .iw-reason:has(input:focus-visible){outline:2px solid #f56613;outline-offset:3px}
+.iw-quick-review .iw-reason-list{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0 1rem}
+.iw-quick-review .iw-reason{position:relative;display:inline-flex;align-items:center;padding:.5rem .85rem;border:1px solid #dfe3e6;border-radius:999px;background:#fff;color:#374151;cursor:pointer;font-size:.88rem;min-height:40px}
+.iw-quick-review .iw-reason:has(input:checked){background:#f56613;border-color:#f56613;color:#fff}
+.iw-quick-review .iw-reason:has(input:disabled){opacity:.5;cursor:default}
+.iw-quick-review [hidden]{display:none!important}
+.iw-quick-review textarea{width:100%;margin-bottom:.75rem}
+@media(prefers-reduced-motion:reduce){.iw-quick-review .iw-mood{transition:none}}
+</style>
+<div class="iw-quick-review">
+ <fieldset class="iw-review-rating-fieldset">
+  <legend class="fw-semibold mb-2" data-iw-mood-question aria-live="polite">How satisfied are you with our service?</legend>
+  <div class="iw-review-emoji-options iw-review-three-options" role="radiogroup" aria-label="Choose Sad, Neutral or Happy">
+   <?php foreach ([1=>['emoji-frown','Sad'],3=>['emoji-neutral','Neutral'],5=>['emoji-smile','Happy']] as $rating=>$face): ?>
+   <label class="iw-mood" data-mood="<?= $rating ?>"><input type="radio" name="rating" value="<?= $rating ?>" required><i class="bi bi-<?= e($face[0]) ?>" aria-hidden="true"></i><span><?= e($face[1]) ?></span></label>
+   <?php endforeach; ?>
+  </div>
+ </fieldset>
+ <div data-iw-reason-section class="mt-3" hidden>
+  <div class="small fw-semibold" data-iw-reason-heading>Choose up to 3 reasons (optional)</div>
+  <?php foreach([1,3,5] as $mood): ?>
+  <div class="iw-reason-list" data-iw-reasons="<?= $mood ?>" hidden>
+   <?php foreach(iw_job_review_reason_options($mood) as $reasonKey=>$reasonLabel): ?>
+    <label class="iw-reason"><input type="checkbox" name="feedback_reasons[]" value="<?= e($reasonKey) ?>" disabled><span><?= e($reasonLabel) ?></span></label>
+   <?php endforeach; ?>
+  </div>
+  <?php endforeach; ?>
+  <small class="text-muted d-block mb-2" data-iw-reason-count aria-live="polite">0 of 3 selected</small>
+ </div>
+ <label class="small fw-semibold d-block mt-3 mb-1">Additional feedback (optional)<textarea class="form-control iw-client-textarea mt-1" name="feedback" rows="3" maxlength="1100" placeholder="Anything else you would like to tell us?"></textarea></label>
+ <button class="btn btn-primary iw-client-button w-100" type="submit">Send feedback</button>
+ <small class="text-muted d-block mt-2">Your feedback helps us improve our services.</small>
+</div>
+<script>
+(function(){
+ var script=document.currentScript,root=script&&script.previousElementSibling;
+ if(!root||!root.classList.contains('iw-quick-review'))return;
+ var section=root.querySelector('[data-iw-reason-section]'),question=root.querySelector('[data-iw-mood-question]'),heading=root.querySelector('[data-iw-reason-heading]'),counter=root.querySelector('[data-iw-reason-count]'),groups=Array.from(root.querySelectorAll('[data-iw-reasons]'));
+ var active=null;
+ var prompts={'1':'Sorry about that. What went wrong?','3':'What could we have done better?','5':'Good to hear. What worked well?'};
+ function count(){if(!active)return;var boxes=Array.from(active.querySelectorAll('input')),selected=boxes.filter(function(x){return x.checked;}).length;boxes.forEach(function(x){x.disabled=!x.checked&&selected>=3;});counter.textContent=selected+' of 3 selected';}
+ function choose(){var chosen=root.querySelector('input[name="rating"]:checked');if(!chosen)return;question.textContent=prompts[chosen.value];heading.textContent=chosen.value==='5'?'What did you like? Pick up to 3.':'What could be improved? Pick up to 3.';section.hidden=false;groups.forEach(function(group){var visible=group.dataset.iwReasons===chosen.value;group.hidden=!visible;group.querySelectorAll('input').forEach(function(x){if(!visible)x.checked=false;x.disabled=!visible;});if(visible)active=group;});count();}
+ root.addEventListener('change',function(e){if(e.target.name==='rating')choose();else if(e.target.name==='feedback_reasons[]')count();});choose();
+})();
+</script>
+</form>
     <?php endif; ?>
   </section>
 <?php endif; ?>
