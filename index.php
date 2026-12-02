@@ -1295,6 +1295,8 @@ try {
                             throw new RuntimeException('Invalid or expired OTP code. Use the latest code received or request a new one.');
                         }
 
+                        $firstClientVerification = (string) $pendingOtp['purpose'] === 'verify_email'
+                            && !is_email_verified($otpUser) && ($otpUser['role'] ?? '') === 'client';
                         if ((string) $pendingOtp['purpose'] === 'verify_email' && !is_email_verified($otpUser)) {
                             mark_email_verified((int) $otpUser['id']);
                         }
@@ -1302,6 +1304,9 @@ try {
                         $rememberFlag = array_key_exists('remember_30days', $_POST) ? $_POST['remember_30days'] === '1' : !empty($pendingOtp['remember']);
 
                         login_user((int) $otpUser['id']);
+                        if ($firstClientVerification) {
+                            $_SESSION['iw_new_client_welcome'] = (int) $otpUser['id'];
+                        }
 
                         if ($rememberFlag) {
                             remember_trusted_device((int) $otpUser['id']);
