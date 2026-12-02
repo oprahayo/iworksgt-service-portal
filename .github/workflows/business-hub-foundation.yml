@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'app/business_hub.php'
+      - 'app/registration_phone.php'
+      - 'app/registration_phone_codes.json'
+      - 'views/register.php'
+      - 'index.php'
+      - 'tests/registration_phone_test.php'
       - 'app/bh_invoicing.php'
       - 'scripts/run_bh_recurring.php'
       - 'app/bh_invoice_exports.php'
@@ -56,6 +61,9 @@ jobs:
           bash -n scripts/deploy_bh_invoicing.sh
           bash -n scripts/deploy_business_hub_cumulative.sh
           php -l app/business_hub.php
+          php -l index.php
+          php -l views/register.php
+          php tests/registration_phone_test.php
           php -l scripts/migrate_business_hub.php
           php -l tests/business_hub_status_test.php
           php -l business-hub.php

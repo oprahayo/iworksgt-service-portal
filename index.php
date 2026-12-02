@@ -1152,7 +1152,9 @@ try {
                 $firstName = trim((string) ($_POST['first_name'] ?? ''));
                 $lastName = trim((string) ($_POST['last_name'] ?? ''));
                 $email = trim($_POST['email'] ?? '');
-                $phone = trim((string) ($_POST['phone'] ?? ''));
+                require_once __DIR__ . '/app/registration_phone.php';
+                $phoneInput = trim((string) ($_POST['phone'] ?? ''));
+                $phone = iw_registration_phone_normalize((string) ($_POST['phone_region'] ?? ''), $phoneInput);
                 $country = trim((string) ($_POST['country'] ?? ''));
                 $stateRegion = trim((string) ($_POST['state_region'] ?? ''));
                 $city = trim((string) ($_POST['city'] ?? ''));
@@ -1166,8 +1168,10 @@ try {
                     flash('error', 'Fill all required fields. Password must be at least 6 characters.');
                 } elseif ($password !== $confirmPassword) {
                     flash('error', 'Password and confirm password do not match.');
-                } elseif ($phone === '' || $country === '' || $stateRegion === '' || $city === '' || $addressLine === '') {
-                    flash('error', 'Phone, country, state/region, city, and address are required.');
+                } elseif ($phone === null) {
+                    flash('error', 'Select your phone country code and enter a valid international-format number.');
+                } elseif ($country === '' || $stateRegion === '' || $city === '' || $addressLine === '') {
+                    flash('error', 'Country, state/region, city, and address are required.');
                 } elseif (!in_array($country, array_values(portal_country_options()), true)) {
                     // Never accept a forged billing country from a crafted POST.
                     // New accounts must choose from supported residence values.
