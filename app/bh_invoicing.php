@@ -59,6 +59,44 @@ function bh_inv_discount_spec(array $lines):array {
 function bh_inv_discount_amount(array $lines):int {
     return array_sum(array_map(static fn(array $l)=>(int)($l['discount_minor']??0),$lines));
 }
+/** Per-line tax overrides are copied into draft JSON, not linked to mutable profiles. */
+function bh_inv_line_tax_meta(array $line):array {
+    if(!array_key_exists('line_tax_mode',$line))return [];
+    $mode=$line['line_tax_mode'];$bps=$line['line_tax_bps']??null;
+    if(!in_array($mode,['none','exclusive','inclusive'],true)||!is_int($bps)||$bps<0||$bps>10000||($mode==='none'&&$bps!==0))
+        throw new InvalidArgumentException('Invalid item tax.');
+    $label=bh_inv_text($line['line_tax_label']??'',80,false);
+    return ['line_tax_mode'=>$mode,'line_tax_bps'=>$bps,'line_tax_label'=>$mode==='none'?'':$label];
+}
+function bh_inv_line_tax_input(array $line):array {
+    $mode=$line['line_tax_mode']??'inherit';
+    if($mode==='inherit')return [];
+    if(!in_array($mode,['none','exclusive','inclusive'],true))throw new InvalidArgumentException('Choose a valid item tax.');
+    return bh_inv_line_tax_meta(['line_tax_mode'=>$mode,'line_tax_bps'=>$mode==='none'?0:bh_inv_scaled($line['line_tax_rate']??'',2,10000),'line_tax_label'=>$line['line_tax_label']??'']);
+}
+function bh_inv_line_input(array $l,bool $keepItem=true):array {
+    $tax=bh_inv_line_tax_meta($l);
+    return ['item_id'=>$keepItem?($l['item_id']??0):0,'description'=>$l['description'],'detail'=>$l['detail']??'',
+        'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')]
+        +($tax?['line_tax_mode'=>$tax['line_tax_mode'],'line_tax_rate'=>number_format($tax['line_tax_bps']/100,2,'.',''),'line_tax_label'=>$tax['line_tax_label']]:[]);
+}
+function bh_inv_has_item_tax(array $lines):bool {
+    foreach($lines as $l)if(array_key_exists('line_tax_mode',$l))return true;
+    return false;
+}
+function bh_inv_line_tax_caption(array $line):string {
+    $tax=bh_inv_line_tax_meta($line);
+    if(!$tax)return '';
+    if($tax['line_tax_mode']==='none')return 'No tax';
+    $rate=rtrim(rtrim(number_format($tax['line_tax_bps']/100,2,'.',''),'0'),'.');
+    return ($tax['line_tax_label']?:'Tax').' '.$rate.'% ('.($tax['line_tax_mode']==='inclusive'?'included':'added').')';
+}
+function bh_inv_tax_summary_label(array $snapshot):string {
+    if(bh_inv_has_item_tax($snapshot['lines']))return 'Item taxes';
+    if($snapshot['tax_mode']==='none')return '';
+    $rate=rtrim(rtrim(number_format((int)$snapshot['tax_bps']/100,2,'.',''),'0'),'.');
+    return 'Tax ('.$rate.'%'.($snapshot['tax_mode']==='inclusive'?', included':'').')';
+}
 function bh_inv_totals(array $lines,string $mode,int $bps,string $discountMode='none',int $discountValue=0): array {
     if(!in_array($mode,['none','exclusive','inclusive'],true)||$bps<0||$bps>10000||count($lines)>50)
         throw new InvalidArgumentException('Invalid tax or invoice lines.');
@@ -78,8 +116,11 @@ function bh_inv_totals(array $lines,string $mode,int $bps,string $discountMode='
         $g=$grosses[$i];$cumulative+=$g;
         $target=$grossSum?bh_inv_ratio($cumulative,$discount,$grossSum):0;
         $d=$target-$allocated;$allocated=$target;$g-=$d;
-        $t=$mode==='none'?0:bh_inv_round($g*$bps,$mode==='inclusive'?10000+$bps:10000);
-        $n=$mode==='inclusive'?$g-$t:$g;
+        $override=bh_inv_line_tax_meta($l);
+        $lineMode=$override['line_tax_mode']??$mode;$lineBps=$override['line_tax_bps']??$bps;
+        $t=$lineMode==='none'?0:bh_inv_round($g*$lineBps,$lineMode==='inclusive'?10000+$lineBps:10000);
+        $n=$lineMode==='inclusive'?$g-$t:$g;
+        if($override)$l=array_replace($l,$override);
         unset($l['discount_mode'],$l['discount_value'],$l['discount_minor'],$l['net_minor'],$l['tax_minor'],$l['total_minor']);
         if($discountMode!=='none'){
             $l['discount_minor']=$d;
@@ -272,7 +313,7 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
             throw new InvalidArgumentException('Select an item belonging to this business.');
         $clean[]=['item_id'=>$item?:null,'description'=>bh_inv_text($line['description']??'',300),'detail'=>bh_inv_item_detail($line['detail']??''),
             'quantity_milli'=>bh_inv_scaled($line['quantity']??'',3,1000000),
-            'unit_minor'=>bh_inv_scaled($line['price']??'',2,1000000000)];
+            'unit_minor'=>bh_inv_scaled($line['price']??'',2,1000000000)]+bh_inv_line_tax_input($line);
     }
     $mode=(string)($input['tax_mode']??$ws['tax_mode']);
     $bps=bh_inv_scaled($input['tax_rate']??number_format((int)$ws['tax_bps']/100,2,'.',''),2,10000);
@@ -321,8 +362,7 @@ function bh_inv_convert_estimate(array $user,int $wid,int $id,string $revision):
         if(!hash_equals(bh_inv_revision($est),$revision))throw new RuntimeException('Estimate changed. Review it before converting.',409);
         $today=bh_inv_today();
         if($est['due_on']<$today)throw new InvalidArgumentException('This estimate has expired. Update its validity before converting.');
-        $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],'detail'=>$l['detail']??'',
-            'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR));
+        $lines=array_map(static fn(array $l)=>bh_inv_line_input($l),json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR));
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$est['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
             'lines'=>$lines,'tax_mode'=>$est['tax_mode'],'tax_rate'=>number_format($est['tax_bps']/100,2,'.',''),'notes'=>$est['notes']]+bh_inv_discount_spec(json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR)));
         db_execute('UPDATE bh_inv_estimates SET converted_draft_id=:draft WHERE id=:id AND workspace_id=:wid',['draft'=>$draft,'id'=>$id,'wid'=>$wid]);
@@ -418,7 +458,7 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision,bool $estima
         $lines=json_decode((string)$draft['lines_json'],true,512,JSON_THROW_ON_ERROR);
         // Recompute financial amounts from authoritative decimal quantities and prices.
         $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],'detail'=>bh_inv_item_detail($l['detail']??''),
-            'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']],$lines);
+            'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']]+bh_inv_line_tax_meta($l),$lines);
         if(!$clean)throw new InvalidArgumentException('Add at least one invoice item.');
         $discountMode=(string)($lines[0]['discount_mode']??'none');$discountValue=(int)($lines[0]['discount_value']??0);
         $totals=bh_inv_totals($clean,(string)$draft['tax_mode'],(int)$draft['tax_bps'],$discountMode,$discountValue);
@@ -446,8 +486,7 @@ function bh_inv_duplicate(array $user,int $wid,int $id): int {
     $snapshot=json_decode($issued['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
     $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
     $ws=bh_inv_workspace($user,$wid);
-    $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],'detail'=>$l['detail']??'',
-        'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
+    $lines=array_map(static fn(array $l)=>bh_inv_line_input($l),$snapshot['lines']);
     return bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
         'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]+bh_inv_discount_spec($snapshot['lines']));
 }
@@ -634,8 +673,7 @@ function bh_inv_generate_occurrence(array $user,int $wid,int $sid,string $today)
         if(!$original)throw new RuntimeException('Source draft not found.');
         $snapshot=json_decode($source['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
         // Keep the issued prices and descriptions; do not silently apply updated catalogue prices.
-        $lines=array_map(static fn(array $l)=>['item_id'=>0,'description'=>$l['description'],'detail'=>$l['detail']??'',
-            'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
+        $lines=array_map(static fn(array $l)=>bh_inv_line_input($l,false),$snapshot['lines']);
         $due=bh_inv_date($date)->modify('+'.(int)$s['term_days'].' days')->format('Y-m-d');
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$date,'term'=>'custom','due_on'=>$due,
             'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]+bh_inv_discount_spec($snapshot['lines']));
