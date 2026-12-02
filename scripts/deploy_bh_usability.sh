@@ -5,7 +5,7 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || exit 2
 BASE=985813b0ed6ce8f6ac3244925433e03bed5d0bda
-RELEASE=c4b1f111586bc321d4a907c3b9d56b146ab64235
+RELEASE=4f5fc8ad28ea4551dce6a280ee3e242069a158f2
 GEO_BASE=0888c5f183fc5849d3cafe0abdd9bf0aeb33d9d7
 CATALOGUE=3d1cc45def0fd18cda7b8c29fddce4bda14a06ca
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
@@ -42,7 +42,8 @@ grep -Fq 'iw_pricing_market' "$ROOT/app/customer_service_policy.php"
 grep -Fq 'iw_pricing_market' "$ROOT/app/helpers.php"
 stage(){
  local f="$1" old="$2" target="$3"
- [[ -f "$ROOT/$f" && ! -L "$ROOT/$f" && "$(readlink -f "$(dirname "$ROOT/$f")")" == "$(readlink -f "$ROOT/$(dirname "$f")")" ]] || { echo "BLOCK: invalid path $f"; exit 3; }
+ local parent="$(dirname "$f")"; local expected="$ROOT"; [[ "$parent" == . ]] || expected="$ROOT/$parent"
+ [[ -f "$ROOT/$f" && ! -L "$ROOT/$f" && "$(readlink -f "$(dirname "$ROOT/$f")")" == "$expected" ]] || { echo "BLOCK: invalid path $f"; exit 3; }
  mkdir -p "$WORK/stage/$(dirname "$f")" "$WORK/original/$(dirname "$f")"
  cp -p "$ROOT/$f" "$WORK/original/$f"
  fetch "$target" "$f" "$WORK/target/$f"
