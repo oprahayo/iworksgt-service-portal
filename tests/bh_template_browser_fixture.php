@@ -1,0 +1,12 @@
+<?php
+declare(strict_types=1);
+// Synthetic branding view only; no database, account, or production configuration.
+require __DIR__.'/../app/bh_invoicing.php';
+function e($s):string{return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
+function db_one(string $q,array $p=[]):?array{return null;}
+function csrf_token():string{return 'synthetic';}
+function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string{return '?workspace='.$wid.'&tab='.$tab;}
+$pilot=true;$wid=1;$tab='branding';$taxProfiles=[];
+$ws=['id'=>1,'name'=>'Example business','template'=>'professional','accent_color'=>'#EA580C','default_term'=>15,'tax_mode'=>'none','tax_bps'=>0];
+$workspaces=[$ws];
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><style>body{margin:0;padding:8px;font:14px Arial,sans-serif}*{box-sizing:border-box}input,select,button{max-width:100%}.row{display:flex;flex-wrap:wrap;gap:8px}.col-12{width:100%}.col-6{width:47%}.form-control{display:block;width:100%}</style></head><body><?php require __DIR__.'/../views/business-invoicing.php'; ?></body></html>
