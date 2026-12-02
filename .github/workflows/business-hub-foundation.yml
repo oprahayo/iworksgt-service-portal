@@ -5,6 +5,7 @@ on:
       - feature/business-hub-item-tax
       - feature/business-hub-invoice-customization
       - feature/business-hub-customer-statements
+      - feature/business-hub-invoice-templates
   pull_request:
     paths:
       - 'app/business_hub.php'
@@ -103,6 +104,7 @@ jobs:
           php -l business-statement-export.php
           php tests/bh_statements_test.php
           node --check assets/js/bh-invoicing.js
+          node --check assets/js/bh-template-picker.js
           node --check assets/js/bh-tax-profiles.js
           node --check assets/js/bh-invoice-insights.js
 
