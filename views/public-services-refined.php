@@ -140,7 +140,6 @@ if ($description === '' || $description === 'Browse what you need.') {
         $short = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) ($service['short_description'] ?? ''))));
         $short = trim((string) preg_replace('/\b(?:banking|bank account opening)\b\s*,?\s*/i', '', $short));
         if ($short === '') { $short = 'View the full requirements and service details.'; }
-        $pricing = iworks_customer_product_price($service);
         $href = public_url('service', ['slug' => (string) ($service['slug'] ?? '')]);
         $searchText = strtolower($name . ' ' . $short . ' ' . $categoryLabel($category));
         ?>
@@ -153,8 +152,7 @@ if ($description === '' || $description === 'Browse what you need.') {
           </span>
           <span class="iw-service-index-end">
             <span class="iw-service-index-pricing">
-              <small><?= e((string) $pricing['label']) ?></small>
-              <strong><?= e((string) $pricing['display']) ?></strong>
+              <strong>View details</strong>
             </span>
             <i class="bi bi-arrow-up-right iw-service-index-arrow" aria-hidden="true"></i>
           </span>
