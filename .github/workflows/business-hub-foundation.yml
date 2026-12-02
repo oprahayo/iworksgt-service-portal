@@ -18,6 +18,8 @@ on:
       - 'business-invoicing.php'
       - 'views/business-invoicing.php'
       - 'views/business-invoice-paper.php'
+      - 'views/business-estimate-paper.php'
+      - 'assets/js/bh-estimate-final.js'
       - 'assets/css/bh-invoicing.css'
       - 'assets/js/bh-invoicing.js'
       - 'assets/js/bh-invoice-insights.js'
@@ -73,6 +75,8 @@ jobs:
           php -l business-invoicing.php
           php -l views/business-invoicing.php
           php -l views/business-invoice-paper.php
+          php -l views/business-estimate-paper.php
+          node --check assets/js/bh-estimate-final.js
           php -l scripts/migrate_bh_invoicing.php
           php -l scripts/bh_invoicing_pilot_control.php
           php tests/bh_invoicing_test.php

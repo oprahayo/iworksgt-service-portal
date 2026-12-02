@@ -167,3 +167,20 @@ bh_assert((int)bh_inv_draft($one,$w1,$converted)['total_minor']===215000,'Conver
 bh_assert(bh_inv_convert_estimate($one,$w1,$estId,$ref)===$converted,'Duplicate conversion');
 try{bh_inv_save_draft($one,$w1,$estInput+['draft_id'=>$estId,'revision'=>$ref],$ignored,true);throw new LogicException('Converted estimate editable');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Converted estimate locked');}
 echo "PASS: estimate totals, isolation, revision checks, one-time conversion and sales exclusion.\n";
+
+$quoteInput=$estInput;$quoteInput['notes']='Final quotation';
+$quoteId=bh_inv_save_draft($one,$w1,$quoteInput,$ignored,true);
+$q=bh_inv_estimate($one,$w1,$quoteId);$qc=bh_inv_customer_data($edit);
+$qrev=bh_inv_issue_review($q,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1));
+$finalId=bh_inv_issue($one,$w1,$quoteId,$qrev,true);
+bh_assert(bh_inv_issue($one,$w1,$quoteId,$qrev,true)===$finalId,'Duplicate final estimate');
+$finalQuote=bh_inv_final_estimate($one,$w1,$finalId);
+$qs=json_decode($finalQuote['snapshot_json'],true);
+bh_assert($finalQuote['invoice_number']==='EST-00001'&&$qs['document_type']==='estimate'&&$qs['total_minor']===215000,'Final quote snapshot');
+bh_assert(bh_inv_final_estimate($two,$w2,$finalId)===null,'Foreign quote');
+try{bh_inv_save_draft($one,$w1,$quoteInput+['draft_id'=>$quoteId,'revision'=>bh_inv_revision($q)],$ignored,true);throw new LogicException('Final quote edited');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Final quote immutable');}
+$qd=bh_inv_convert_estimate($one,$w1,$quoteId,bh_inv_revision($q));
+bh_assert((int)bh_inv_draft($one,$w1,$qd)['total_minor']===215000,'Final quote conversion');
+bh_assert(bh_inv_final_estimate($one,$w1,$finalId)['snapshot_json']===$finalQuote['snapshot_json'],'Conversion changed final quote');
+bh_assert(bh_inv_sales_series($one,$w1,bh_inv_today())===$beforeEstimate,'Quote counted as sales');
+echo "PASS: final estimate numbering, immutable snapshot, tenant isolation and conversion.\n";

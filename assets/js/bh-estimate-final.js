@@ -1,0 +1,1 @@
+(()=>{'use strict';const d=document.getElementById('bhEstimateConvertDialog');if(!d)return;document.getElementById('bhOpenEstimateConvert')?.addEventListener('click',()=>d.showModal());document.getElementById('bhCloseEstimateConvert')?.addEventListener('click',()=>d.close());})();

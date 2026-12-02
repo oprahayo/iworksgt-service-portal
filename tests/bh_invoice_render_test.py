@@ -22,6 +22,12 @@ with tempfile.TemporaryDirectory() as d:
         assert len(reader.pages)==1
         assert '10,750.00' in reader.pages[0].extract_text()
         with Image.open(root/'invoice.png') as im:assert im.size==(1785,2526)
+    data['document_type']='estimate';data['number']='EST-00001'
+    source.write_text(json.dumps(data))
+    render(source,root,fonts,'pdf');render(source,root,fonts,'png')
+    text=PdfReader(root/'invoice.pdf').pages[0].extract_text()
+    assert 'EST-00001' in text and 'ESTIMATE' in text and 'VALID UNTIL' in text and 'Quotation only' in text
+    data.pop('document_type');data['number']='INV-00001'
     (root/'invoice.png').unlink()
     data['lines']=[dict(row,detail='\n'.join('Detail line '+str(i) for i in range(31)))]
     source.write_text(json.dumps(data))

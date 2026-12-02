@@ -10,7 +10,7 @@ $pilot=bh_inv_pilot($user)&&iw_bh_schema_ready()&&bh_inv_ready();
 $wid=max(0,(int)($_GET['workspace']??0));
 $ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];$issued=null;
 $tab=(string)($_GET['tab']??'invoices');
-if(!in_array($tab,['invoices','estimates','estimate_editor','customers','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
+if(!in_array($tab,['invoices','estimates','estimate_editor','estimate_review','estimate_final','customers','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string {
     return 'business-invoicing.php?'.http_build_query(['workspace'=>$wid,'tab'=>$tab]+($draft?['draft'=>$draft]:[]));
 }
@@ -81,6 +81,11 @@ if(method_is('POST')) {
             $id=bh_inv_convert_estimate($user,$wid,(int)($_POST['estimate_id']??0),(string)($_POST['revision']??''));
             flash('success','Estimate converted to an invoice draft. Review before issuing.');
             redirect(bh_inv_link($wid,'editor',$id));
+        } elseif($action==='finalize_estimate') {
+            if(($_POST['confirm_issue']??'')!=='1')throw new InvalidArgumentException('Confirm that the quotation is ready to finalize.');
+            $id=bh_inv_issue($user,$wid,(int)($_POST['draft_id']??0),(string)($_POST['revision']??''),true);
+            flash('success','Estimate finalized. No invoice or payment was created.');
+            redirect(bh_inv_link($wid,'estimate_final',$id));
         } elseif($action==='draft'||$action==='estimate') {
             // Autosave updates an existing draft only; first save is explicit.
             if($ajax && (int)($_POST['draft_id']??0)<1) throw new InvalidArgumentException('Save the new draft first.');
@@ -123,12 +128,35 @@ if($pilot) {
                 $draft=$tab==='estimate_editor'?bh_inv_estimate($user,$wid,$draftId):bh_inv_draft($user,$wid,$draftId);
                 if(!$draft){http_response_code(404);exit('Document not found.');}
                 if($tab==='estimate_editor'){
+                    $finalEstimate=bh_inv_final_estimate($user,$wid,$draftId,true);
+                    if($finalEstimate)redirect(bh_inv_link($wid,'estimate_final',(int)$finalEstimate['id']));
                     if($draft['converted_draft_id'])redirect(bh_inv_link($wid,'editor',(int)$draft['converted_draft_id']));
                 }else{
                     $already=bh_inv_issued_for_draft($user,$wid,$draftId);
                     if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
                 }
             }
+        }
+        if($tab==='estimate_review') {
+            $draft=bh_inv_estimate($user,$wid,(int)($_GET['draft']??0));
+            if(!$draft){http_response_code(404);exit('Estimate not found.');}
+            $finalEstimate=bh_inv_final_estimate($user,$wid,(int)$draft['id'],true);
+            if($finalEstimate)redirect(bh_inv_link($wid,'estimate_final',(int)$finalEstimate['id']));
+            if($draft['converted_draft_id'])redirect(bh_inv_link($wid,'editor',(int)$draft['converted_draft_id']));
+            $reviewCustomer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
+            if(!$reviewCustomer){http_response_code(404);exit('Customer not found.');}
+            $logo=bh_inv_logo($wid);
+            $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer,$logo);
+            $snapshot=['number'=>'DRAFT','currency'=>'NGN','document_type'=>'estimate','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template'],'logo'=>base64_encode($logo)],
+                'customer'=>$reviewCustomer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],'lines'=>json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR),'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
+                'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes']];
+        }
+        if($tab==='estimate_final'){
+            $finalEstimate=bh_inv_final_estimate($user,$wid,(int)($_GET['draft']??0));
+            if(!$finalEstimate){http_response_code(404);exit('Estimate not found.');}
+            $draft=bh_inv_estimate($user,$wid,(int)$finalEstimate['draft_id']);
+            if(!$draft){http_response_code(404);exit('Estimate not found.');}
+            $snapshot=json_decode($finalEstimate['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
         }
         if($tab==='review') {
             $draft=bh_inv_draft($user,$wid,(int)($_GET['draft']??0));

@@ -65,7 +65,9 @@ def logo_image(brand):
         return im.convert('RGBA')
 
 def validate(data):
-    if data.get('version')!=1 or data.get('currency')!='NGN' or not re.fullmatch(r'INV-\d{5,9}',data.get('number','')):
+    kind=data.get('document_type','invoice')
+    prefix={'invoice':'INV','estimate':'EST'}.get(kind)
+    if not prefix or data.get('version')!=1 or data.get('currency')!='NGN' or not re.fullmatch(prefix+r'-\d{5,9}',data.get('number','')):
         raise ValueError('Unsupported invoice')
     lines=data['lines']
     if not isinstance(lines,list) or not 1<=len(lines)<=50:raise ValueError('Invalid lines')
@@ -101,6 +103,8 @@ class Page:
 
 def layout(data):
     validate(data)
+    estimate=data.get('document_type')=='estimate'
+    title='ESTIMATE' if estimate else 'INVOICE'
     b=data['business'];customer=data['customer'];image=logo_image(b)
     accent=b.get('color','#EA580C')
     if not re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#EA580C'
@@ -119,21 +123,21 @@ def layout(data):
                 page.logo(M,top,image.width*ratio,image.height*ratio,image)
                 top+=image.height*ratio+16
             y=page.multiline(M,top+14,b['name'],300,17,'bold')
-            page.text(W-M,62,'INVOICE',27 if template=='minimal' else 24,'bold',INK,'right')
+            page.text(W-M,62,title,27 if template=='minimal' else 24,'bold',INK,'right')
             page.text(W-M,82,data['number'],11,'bold',MUTED,'right')
             y=max(y+6,107)
             page.box(M,y,W-2*M,2,accent);y+=25
-            page.text(M,y,'BILL TO',9,'bold',MUTED)
+            page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
             for key in ('email','phone'):
                 if customer.get(key):left=page.multiline(M,left+3,customer[key],280,10,'regular',MUTED)
-            page.text(W-M,y,'INVOICE DATE',9,'bold',MUTED,'right')
+            page.text(W-M,y,title+' DATE',9,'bold',MUTED,'right')
             page.text(W-M,y+17,data['issue_on'],11,'regular',INK,'right')
-            page.text(W-M,y+36,'DUE DATE',9,'bold',MUTED,'right')
+            page.text(W-M,y+36,'VALID UNTIL' if estimate else 'DUE DATE',9,'bold',MUTED,'right')
             page.text(W-M,y+53,data['due_on'],11,'regular',INK,'right')
             y=max(left+14,y+78)
         else:
-            page.text(M,57,'INVOICE  '+data['number'],15,'bold')
+            page.text(M,57,title+'  '+data['number'],15,'bold')
             page.text(W-M,57,'CONTINUED',9,'bold',MUTED,'right')
             y=78
         if y>620:raise ValueError('Header too long')
@@ -194,7 +198,7 @@ def layout(data):
         page.text(W-M-8,y,cash(data['tax_minor']),11,'bold',INK,'right')
     y+=15;page.box(306,y,W-M-306,2,accent);y+=8
     page.box(306,y,W-M-306,42,FILL)
-    page.text(314,y+26,'TOTAL PAYABLE',10,'bold')
+    page.text(314,y+26,'ESTIMATED TOTAL' if estimate else 'TOTAL PAYABLE',10,'bold')
     page.text(W-M-8,y+26,cash(data['total_minor']),14,'bold',INK,'right')
     y+=65
     notes=str(data.get('notes','')).strip()
@@ -208,7 +212,7 @@ def layout(data):
     if len(pages)>20:raise ValueError('Invoice too long')
     for i,page in enumerate(pages):
         page.box(M,H-42,W-2*M,0.7,LINE)
-        page.text(M,H-27,'Issued invoice · not a receipt',9,'regular',MUTED)
+        page.text(M,H-27,'Quotation only · not an invoice or payment request' if estimate else 'Issued invoice · not a receipt',9,'regular',MUTED)
         page.text(W-M,H-27,f'{i+1} / {len(pages)}',9,'regular',MUTED,'right')
     return pages
 
