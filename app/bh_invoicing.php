@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -208,9 +208,54 @@ function bh_inv_issued_for_draft(array $user,int $wid,int $id): ?array {
     bh_inv_workspace($user,$wid);
     return db_one('SELECT * FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]);
 }
-function bh_inv_issue_review(array $draft,array $ws,array $customer): string {
+function bh_inv_logo(int $wid): string {
+    $row=db_one('SELECT logo_png FROM bh_inv_brand_assets WHERE workspace_id=:wid',['wid'=>$wid]);
+    return (string)($row['logo_png']??'');
+}
+/** Only the owner can change a logo. Normalize with GD; no SVG or external URL. */
+function bh_inv_save_logo(array $user,int $wid,array $file): void {
+    bh_inv_workspace($user,$wid);
+    if(!function_exists('imagecreatefromstring'))throw new InvalidArgumentException('Logo processing is not available on this server yet.');
+    $tmp=(string)($file['tmp_name']??'');
+    if(($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||!is_uploaded_file($tmp)||filesize($tmp)>2097152)
+        throw new InvalidArgumentException('Upload a PNG or JPEG up to 2 MB.');
+    $size=@getimagesize($tmp);
+    if(!$size||!in_array($size[2],[IMAGETYPE_PNG,IMAGETYPE_JPEG],true)||$size[0]<1||$size[1]<1||$size[0]>3000||$size[1]>3000||$size[0]*$size[1]>4000000)
+        throw new InvalidArgumentException('Use a PNG or JPEG logo under 4 megapixels.');
+    $source=@imagecreatefromstring((string)file_get_contents($tmp));
+    if(!$source)throw new InvalidArgumentException('The logo could not be decoded.');
+    $scale=min(1,600/$size[0],220/$size[1]);
+    $w=max(1,(int)round($size[0]*$scale));$h=max(1,(int)round($size[1]*$scale));
+    $dest=imagecreatetruecolor($w,$h);
+    if(!$dest)throw new RuntimeException('Logo processing failed.');
+    imagealphablending($dest,false);imagesavealpha($dest,true);
+    imagefill($dest,0,0,imagecolorallocatealpha($dest,255,255,255,127));
+    imagecopyresampled($dest,$source,0,0,0,0,$w,$h,$size[0],$size[1]);
+    ob_start();$ok=imagepng($dest,null,7);$png=(string)ob_get_clean();
+    imagedestroy($source);imagedestroy($dest);
+    if(!$ok||strlen($png)>600000)throw new InvalidArgumentException('Use a simpler or smaller logo.');
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        db_one('SELECT id FROM bh_inv_workspaces WHERE id=:wid FOR UPDATE',['wid'=>$wid]);
+        db_execute('INSERT INTO bh_inv_brand_assets(workspace_id,logo_png) VALUES (:wid,:png) ON DUPLICATE KEY UPDATE logo_png=VALUES(logo_png)',['wid'=>$wid,'png'=>$png]);
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_remove_logo(array $user,int $wid):void {
+    bh_inv_workspace($user,$wid);$pdo=db();$pdo->beginTransaction();
+    try{db_one('SELECT id FROM bh_inv_workspaces WHERE id=:wid FOR UPDATE',['wid'=>$wid]);
+        db_execute('DELETE FROM bh_inv_brand_assets WHERE workspace_id=:wid',['wid'=>$wid]);$pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_logo_uri(string $base64):string {
+    if($base64===''||strlen($base64)>800000)return '';
+    $raw=base64_decode($base64,true);
+    if(!$raw||!str_starts_with($raw,"\x89PNG\r\n\x1a\n"))return '';
+    return 'data:image/png;base64,'.$base64;
+}
+function bh_inv_issue_review(array $draft,array $ws,array $customer,string $logo=''): string {
     return hash('sha256',json_encode([bh_inv_revision($draft),$ws['name'],$ws['accent_color'],$ws['template'],
-        $customer['name'],$customer['phone'],$customer['email']],JSON_THROW_ON_ERROR));
+        $customer['name'],$customer['phone'],$customer['email'],hash('sha256',$logo)],JSON_THROW_ON_ERROR));
 }
 function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
     bh_inv_workspace($user,$wid);
@@ -226,7 +271,8 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
         $customer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid FOR UPDATE',
             ['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
         if(!$customer)throw new RuntimeException('Customer not found.',404);
-        if(!hash_equals(bh_inv_issue_review($draft,$ws,$customer),$revision))
+        $logo=bh_inv_logo($wid);
+        if(!hash_equals(bh_inv_issue_review($draft,$ws,$customer,$logo),$revision))
             throw new RuntimeException('The draft, customer or branding changed. Review it again before issuing.',409);
         $lines=json_decode((string)$draft['lines_json'],true,512,JSON_THROW_ON_ERROR);
         // Recompute financial amounts from authoritative decimal quantities and prices.
@@ -240,7 +286,7 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
         $seq=(int)$last['last_no']+1;
         if($seq>999999999)throw new RuntimeException('Invoice sequence limit reached.');
         $number='INV-'.str_pad((string)$seq,5,'0',STR_PAD_LEFT);
-        $snapshot=['version'=>1,'currency'=>'NGN','number'=>$number,'business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template']],
+        $snapshot=['version'=>1,'currency'=>'NGN','number'=>$number,'business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template'],'logo'=>base64_encode($logo)],
             'customer'=>$customer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
             'notes'=>$draft['notes']]+$totals;
         db_execute('INSERT INTO bh_inv_issued (workspace_id,draft_id,sequence_no,invoice_number,snapshot_json,total_minor)
@@ -297,5 +343,9 @@ function bh_inv_schema(): void {
         UNIQUE KEY bh_inv_once(workspace_id,draft_id), UNIQUE KEY bh_inv_sequence(workspace_id,sequence_no),
         UNIQUE KEY bh_inv_number(workspace_id,invoice_number), CONSTRAINT bh_inv_issued_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id),
         CONSTRAINT bh_inv_issued_draft FOREIGN KEY(draft_id) REFERENCES bh_inv_drafts(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_brand_assets (
+        workspace_id INT UNSIGNED PRIMARY KEY, logo_png MEDIUMBLOB NOT NULL,
+        CONSTRAINT bh_inv_brand_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

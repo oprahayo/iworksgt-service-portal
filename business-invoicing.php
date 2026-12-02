@@ -28,6 +28,8 @@ if(method_is('POST')) {
         if($action==='add_customer') $result=bh_inv_add_customer($user,$wid,$_POST);
         elseif($action==='add_item') $result=bh_inv_add_item($user,$wid,$_POST);
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
+        elseif($action==='logo') { bh_inv_save_logo($user,$wid,$_FILES['logo']??[]);$result=[]; }
+        elseif($action==='remove_logo') { bh_inv_remove_logo($user,$wid);$result=[]; }
         elseif($action==='issue') {
             if(($_POST['confirm_issue']??'')!=='1')throw new InvalidArgumentException('Confirm that the invoice is ready to issue.');
             $id=bh_inv_issue($user,$wid,(int)($_POST['draft_id']??0),(string)($_POST['revision']??''));
@@ -86,8 +88,9 @@ if($pilot) {
             if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
             $reviewCustomer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
             if(!$reviewCustomer){http_response_code(404);exit('Customer not found.');}
-            $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer);
-            $snapshot=['number'=>'DRAFT','currency'=>'NGN','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template']],
+            $logo=bh_inv_logo($wid);
+            $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer,$logo);
+            $snapshot=['number'=>'DRAFT','currency'=>'NGN','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template'],'logo'=>base64_encode($logo)],
                 'customer'=>$reviewCustomer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],
                 'lines'=>json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR),'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
                 'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes']];
