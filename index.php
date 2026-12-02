@@ -250,6 +250,8 @@ try {
     if ($isPublicPageRoute
         && (!is_logged_in() || $requestedPrettyPublicPage
             || (should_enforce_split_domain() && request_host() === configured_host(public_base_url())))) {
+        require_once __DIR__.'/app/regional_pricing.php';
+        iw_pricing_no_shared_cache();
         $publicSlug = $page === 'service' ? trim((string) ($_GET['slug'] ?? '')) : $page;
         if ($page === 'service' && $publicSlug === 'business-launch') {
             require_once __DIR__.'/app/business_launch.php';
