@@ -20,6 +20,7 @@ function bh_inv_ready(): bool {
     foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details','bh_inv_estimates','bh_inv_estimate_issued','bh_inv_tax_profiles'] as $table)
         if (!schema_table_exists($table)) return false;
     foreach(['bh_inv_workspaces','bh_inv_drafts','bh_inv_estimates'] as $table)if(!bh_inv_document_column_exists($table))return false;
+    if(!bh_inv_address_column_exists())return false;
     return true;
 }
 function bh_inv_text(mixed $v,int $limit,bool $required=true): string {
@@ -181,12 +182,13 @@ function bh_inv_customer_data(array $input): array {
     $email=bh_inv_text($input['email']??'',254,false);
     if ($phone!==''&&!preg_match('/^\+?[0-9 ()-]{5,40}$/D',$phone)) throw new InvalidArgumentException('Enter a valid phone number.');
     if ($email!==''&&!filter_var($email,FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Enter a valid email address.');
-    return compact('name','phone','email');
+    $billing_address=bh_inv_text($input['billing_address']??'',500,false);
+    return compact('name','phone','email','billing_address');
 }
 function bh_inv_add_customer(array $user,int $wid,array $input): array {
     bh_inv_workspace($user,$wid);
     $data=bh_inv_customer_data($input);
-    db_execute('INSERT INTO bh_inv_customers (workspace_id,name,phone,email) VALUES (:wid,:name,:phone,:email)',['wid'=>$wid]+$data);
+    db_execute('INSERT INTO bh_inv_customers (workspace_id,name,phone,email,billing_address) VALUES (:wid,:name,:phone,:email,:billing_address)',['wid'=>$wid]+$data);
     return ['id'=>db_last_id()]+$data;
 }
 function bh_inv_edit_customer(array $user,int $wid,int $id,array $input):array {
@@ -194,7 +196,7 @@ function bh_inv_edit_customer(array $user,int $wid,int $id,array $input):array {
     $pdo=db();$pdo->beginTransaction();
     try{
         if(!db_one('SELECT id FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]))throw new RuntimeException('Customer not found.',404);
-        db_execute('UPDATE bh_inv_customers SET name=:name,phone=:phone,email=:email WHERE id=:id AND workspace_id=:wid',$data+['id'=>$id,'wid'=>$wid]);
+        db_execute('UPDATE bh_inv_customers SET name=:name,phone=:phone,email=:email,billing_address=:billing_address WHERE id=:id AND workspace_id=:wid',$data+['id'=>$id,'wid'=>$wid]);
         $pdo->commit();return ['id'=>$id]+$data;
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
@@ -230,7 +232,7 @@ function bh_inv_save_item(array $user,int $wid,int $id,array $input):array {
 function bh_inv_list(array $user,int $wid,string $kind): array {
     bh_inv_workspace($user,$wid);
     $queries=[
-        'customers'=>'SELECT id,name,phone,email FROM bh_inv_customers WHERE workspace_id=:wid ORDER BY name,id',
+        'customers'=>'SELECT id,name,phone,email,billing_address FROM bh_inv_customers WHERE workspace_id=:wid ORDER BY name,id',
         'items'=>"SELECT i.id,i.name,i.unit_minor,COALESCE(x.detail,'') AS detail,COALESCE(x.kind,'service') AS kind FROM bh_inv_items i LEFT JOIN bh_inv_item_details x ON x.item_id=i.id WHERE i.workspace_id=:wid ORDER BY i.name,i.id",
         'drafts'=>'SELECT d.id,d.customer_name,d.issue_on,d.due_on,d.total_minor,d.updated_at,i.id AS issued_id,i.invoice_number,COALESCE((SELECT SUM(p.amount_minor) FROM bh_inv_payments p WHERE p.issued_id=i.id AND p.reversed_at IS NULL),0) AS paid_minor FROM bh_inv_drafts d LEFT JOIN bh_inv_issued i ON i.draft_id=d.id AND i.workspace_id=d.workspace_id WHERE d.workspace_id=:wid ORDER BY d.updated_at DESC,d.id DESC'
     ];
@@ -301,6 +303,9 @@ function bh_inv_document_read(mixed $json):array {
 }
 function bh_inv_document_snapshot(array $snapshot):array {
     return bh_inv_document_settings(is_array($snapshot['document_settings']??null)?$snapshot['document_settings']:[]);
+}
+function bh_inv_address_column_exists():bool {
+    return db_one("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='bh_inv_customers' AND COLUMN_NAME='billing_address'")!==null;
 }
 function bh_inv_document_column_exists(string $table):bool {
     return db_one('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:table AND COLUMN_NAME=:column',['table'=>$table,'column'=>'document_settings_json'])!==null;
@@ -471,7 +476,7 @@ function bh_inv_logo_uri(string $base64):string {
 }
 function bh_inv_issue_review(array $draft,array $ws,array $customer,string $logo=''): string {
     return hash('sha256',json_encode([bh_inv_revision($draft),$ws['name'],$ws['accent_color'],$ws['template'],
-        $customer['name'],$customer['phone'],$customer['email'],hash('sha256',$logo)],JSON_THROW_ON_ERROR));
+        $customer['name'],$customer['phone'],$customer['email'],$customer['billing_address']??'',hash('sha256',$logo)],JSON_THROW_ON_ERROR));
 }
 function bh_inv_final_estimate(array $user,int $wid,int $id,bool $byDraft=false):?array {
     bh_inv_workspace($user,$wid);
@@ -493,7 +498,7 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision,bool $estima
         if($existing){$pdo->commit();return (int)$existing['id'];}
         if($estimate&&!empty($draft['converted_draft_id']))throw new RuntimeException('Converted estimate cannot be finalized.',409);
         if($estimate&&$draft['due_on']<bh_inv_today())throw new InvalidArgumentException('Update the expired estimate validity first.');
-        $customer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid FOR UPDATE',
+        $customer=db_one('SELECT name,phone,email,billing_address FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid FOR UPDATE',
             ['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
         if(!$customer)throw new RuntimeException('Customer not found.',404);
         $logo=bh_inv_logo($wid);
@@ -833,6 +838,7 @@ function bh_inv_schema(): void {
         KEY bh_inv_tax_scope(workspace_id,archived_at,name),
         CONSTRAINT bh_inv_tax_workspace FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if(!bh_inv_address_column_exists())db_execute("ALTER TABLE bh_inv_customers ADD COLUMN billing_address VARCHAR(500) NOT NULL DEFAULT ''");
     foreach(['bh_inv_workspaces','bh_inv_drafts','bh_inv_estimates'] as $table){
         if(!bh_inv_document_column_exists($table))db_execute("ALTER TABLE $table ADD COLUMN document_settings_json TEXT NULL");
     }
