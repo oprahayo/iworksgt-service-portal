@@ -251,7 +251,7 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
           <p class="iw-scuml-brief">Document review and application guidance for businesses preparing for SCUML registration. The certificate is issued by EFCC, not iWORKS.</p>
           <div class="iw-scuml-price-block">
             <span>iWORKS standard guidance fee</span>
-            <strong><?= e((string)$pricing['display']) ?></strong>
+            <strong>View fee when you apply</strong>
             <?php if (!$isAcademyTraining && $pricing['tax_note'] !== ''): ?><small><?= e((string)$pricing['tax_note']) ?></small><?php endif; ?>
             <a class="iw-product-cta" href="<?= e($actionUrl) ?>">Apply for support</a>
             <small>EFCC application &amp; certificate: <strong>FREE</strong>. The iWORKS fee is independent of government registration.</small>
@@ -278,8 +278,7 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
         <div>
           <h3>Special business sectors</h3>
           <p>Required documents depend on what your business actually does, not simply whether it is a Business Name or Ltd.</p>
-          <?php $scumlEnhancedPrice=!empty($pricing['is_enquiry'])?'a reviewed quotation':money((float)$pricing['amount']*2,(string)$pricing['currency']); ?>
-          <p><strong>Power / energy work:</strong> Enhanced review may be priced at <strong><?= e($scumlEnhancedPrice) ?></strong> (2× the standard iWORKS service fee when configured) if the additional scope is confirmed. Contact iWORKS before ordering. This is not an EFCC fee or an official SCUML price category.</p>
+          <p><strong>Power / energy work:</strong> Enhanced review may require a higher fee based on the confirmed scope. Contact iWORKS before ordering. This is not an EFCC fee or an official SCUML price category.</p>
           <a class="iw-scuml-sector-button" href="<?= e(public_url('contact')) ?>">Discuss your requirements</a>
         </div>
       </div>
@@ -289,8 +288,8 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
     <div class="iw-product-layout">
       <aside class="iw-product-side" aria-label="Service pricing and next step">
         <div class="iw-product-order">
-          <span class="iw-product-price-caption"><?= $isAcademyTraining ? 'Training applications' : e((string) $pricing['label']) ?></span>
-          <div class="iw-product-price"><?= $isAcademyTraining ? 'Apply for a course' : e((string) $pricing['display']) ?></div>
+          <span class="iw-product-price-caption"><?= $isAcademyTraining ? 'Training applications' : 'Get started' ?></span>
+          <div class="iw-product-price"><?= $isAcademyTraining ? 'Apply for a course' : ($isEnquiry ? 'Tailored quotation' : 'Configure your service') ?></div>
           <?php if ($pricing['tax_note'] !== ''): ?>
             <p class="iw-product-tax"><?= e((string) $pricing['tax_note']) ?></p>
           <?php endif; ?>
@@ -305,7 +304,7 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
           <?php endif; ?>
           <p class="iw-product-order-note"><?= ($isEnquiry || $isAcademyTraining)
               ? 'We will review your requirements and confirm the scope and fees before proceeding.'
-              : 'Enter your requirements securely and track each update in your iWorks account.' ?></p>
+              : 'Configure your service to view the applicable fee before confirming your order.' ?></p>
           <div class="iw-product-order-help">
             <span>Questions before you begin?</span>
             <a href="<?= e(public_url('contact')) ?>" data-iw-help-open data-iw-service="<?= e($serviceName) ?>">Talk to our team <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
