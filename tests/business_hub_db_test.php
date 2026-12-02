@@ -99,3 +99,19 @@ $replacement=bh_inv_share_create($one,$w1,$issued);
 bh_inv_share_revoke($one,$w1,$issued);
 bh_assert(bh_inv_share_resolve($replacement)===null,'Revoked share still active');
 echo "PASS: recipient link hashing, expiry, rotation, revocation, owner isolation.\n";
+
+$paymentInput=['payment_key'=>str_repeat('c',64),'amount'=>'5000','paid_on'=>'2026-01-01','method'=>'bank_transfer','reference'=>'test'];
+$pid=bh_inv_record_payment($one,$w1,$issued,$paymentInput);
+bh_assert(bh_inv_record_payment($one,$w1,$issued,$paymentInput)===$pid,'Duplicate manual payment');
+bh_assert(bh_inv_payment_total($issued)===500000,'Partial payment amount');
+try{bh_inv_record_payment($one,$w1,$issued,array_replace($paymentInput,['amount'=>'5001']));throw new LogicException('Reused payment request accepted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Replay mismatch');}
+try{bh_inv_record_payment($one,$w1,$issued,array_replace($paymentInput,['payment_key'=>str_repeat('d',64),'amount'=>'6000']));throw new LogicException('Overpayment accepted');}catch(InvalidArgumentException $e){}
+try{bh_inv_record_payment($two,$w2,$issued,$paymentInput);throw new LogicException('Foreign payment');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Payment isolation');}
+$pid2=bh_inv_record_payment($one,$w1,$issued,array_replace($paymentInput,['payment_key'=>str_repeat('e',64),'amount'=>'5750']));
+bh_assert(bh_inv_payment_total($issued)===1075000,'Full payment balance');
+bh_inv_reverse_payment($one,$w1,$issued,$pid2,'Mistaken entry');
+bh_inv_reverse_payment($one,$w1,$issued,$pid2,'Second attempt');
+bh_assert(bh_inv_payment_total($issued)===500000,'Duplicate reversal');
+bh_assert(count(bh_inv_payment_rows($one,$w1,$issued))===2,'Audit row deleted');
+bh_assert(bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Payment changed invoice document');
+echo "PASS: partial/full payments, replay safety, overpayment rejection, owner isolation and reversal history.\n";

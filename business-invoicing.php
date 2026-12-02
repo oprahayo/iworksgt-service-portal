@@ -30,6 +30,18 @@ if(method_is('POST')) {
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
         elseif($action==='logo') { bh_inv_save_logo($user,$wid,$_FILES['logo']??[]);$result=[]; }
         elseif($action==='remove_logo') { bh_inv_remove_logo($user,$wid);$result=[]; }
+        elseif($action==='record_payment'||$action==='reverse_payment') {
+            $id=(int)($_POST['issued_id']??0);
+            if($action==='record_payment'){
+                if(($_POST['confirm_payment']??'')!=='1')throw new InvalidArgumentException('Confirm that the money has already been received.');
+                bh_inv_record_payment($user,$wid,$id,$_POST);
+                flash('success','Payment recorded. No funds moved through iWorks.');
+            }else{
+                bh_inv_reverse_payment($user,$wid,$id,(int)($_POST['payment_id']??0),(string)($_POST['reason']??''));
+                flash('success','Payment record reversed. No refund was sent.');
+            }
+            redirect(bh_inv_link($wid,'issued',$id));
+        }
         elseif($action==='share_create'||$action==='share_revoke') {
             $id=(int)($_POST['issued_id']??0);
             if($action==='share_create'){
@@ -111,6 +123,9 @@ if($pilot) {
             $issued=bh_inv_issued($user,$wid,(int)($_GET['draft']??0));
             if(!$issued){http_response_code(404);exit('Invoice not found.');}
             $snapshot=json_decode($issued['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+            $paymentRows=bh_inv_payment_rows($user,$wid,(int)$issued['id']);
+            $paid=0;foreach($paymentRows as $payment)if(!$payment['reversed_at'])$paid+=(int)$payment['amount_minor'];
+            $paymentState=bh_inv_payment_state((int)$issued['total_minor'],$paid,$snapshot['due_on'],bh_inv_today());
             $shareStatus=bh_inv_share_status($user,$wid,(int)$issued['id']);
             $shareLink=$shareStatus?flash('bh_share_'.$wid.'_'.(int)$issued['id']):null;
         }

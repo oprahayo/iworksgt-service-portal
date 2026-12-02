@@ -25,6 +25,7 @@ if(method_is('POST')){
     }catch(Throwable $e){$result=null;}
     if(!$result){http_response_code(404);exit('This invoice link is invalid, expired or has been revoked. Ask the business for a new link.');}
     $snapshot=$result;$brand=$snapshot['business'];
+    $paymentState=bh_inv_payment_state((int)$snapshot['total_minor'],(int)$row['paid_minor'],$snapshot['due_on'],bh_inv_today());
     $accent=preg_match('/^#[a-fA-F0-9]{6}$/D',(string)$brand['color'])?$brand['color']:'#EA580C';
     $layout=in_array($brand['template'],['professional','merchandise','minimal'],true)?$brand['template']:'professional';
     $money=static fn($n)=>'₦'.number_format((int)$n/100,2);

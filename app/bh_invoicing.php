@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -122,7 +122,7 @@ function bh_inv_list(array $user,int $wid,string $kind): array {
     $queries=[
         'customers'=>'SELECT id,name,phone,email FROM bh_inv_customers WHERE workspace_id=:wid ORDER BY name,id',
         'items'=>'SELECT id,name,unit_minor FROM bh_inv_items WHERE workspace_id=:wid ORDER BY name,id',
-        'drafts'=>'SELECT d.id,d.customer_name,d.issue_on,d.due_on,d.total_minor,d.updated_at,i.id AS issued_id,i.invoice_number FROM bh_inv_drafts d LEFT JOIN bh_inv_issued i ON i.draft_id=d.id AND i.workspace_id=d.workspace_id WHERE d.workspace_id=:wid ORDER BY d.updated_at DESC,d.id DESC'
+        'drafts'=>'SELECT d.id,d.customer_name,d.issue_on,d.due_on,d.total_minor,d.updated_at,i.id AS issued_id,i.invoice_number,COALESCE((SELECT SUM(p.amount_minor) FROM bh_inv_payments p WHERE p.issued_id=i.id AND p.reversed_at IS NULL),0) AS paid_minor FROM bh_inv_drafts d LEFT JOIN bh_inv_issued i ON i.draft_id=d.id AND i.workspace_id=d.workspace_id WHERE d.workspace_id=:wid ORDER BY d.updated_at DESC,d.id DESC'
     ];
     if (!isset($queries[$kind])) throw new InvalidArgumentException('Invalid list.');
     return db_all($queries[$kind],['wid'=>$wid]);
@@ -335,9 +335,81 @@ function bh_inv_share_status(array $user,int $wid,int $id):?array {
 }
 function bh_inv_share_resolve(string $token):?array {
     if(!preg_match('/^[a-f0-9]{64}$/D',$token))return null;
-    return db_one('SELECT i.snapshot_json,w.client_id FROM bh_inv_shares s
+    return db_one('SELECT i.snapshot_json,w.client_id,COALESCE((SELECT SUM(p.amount_minor) FROM bh_inv_payments p WHERE p.issued_id=i.id AND p.reversed_at IS NULL),0) AS paid_minor FROM bh_inv_shares s
         JOIN bh_inv_issued i ON i.id=s.issued_id JOIN bh_inv_workspaces w ON w.id=i.workspace_id
         WHERE s.token_hash=:hash AND s.expires_at>UTC_TIMESTAMP() LIMIT 1',['hash'=>hash('sha256',$token)]);
+}
+/** Manual records are merchant assertions, not provider-confirmed payments. */
+function bh_inv_payment_state(int $total,int $paid,string $due,string $today):array {
+    if($total<0||$paid<0||$paid>$total)throw new RuntimeException('Invalid payment ledger balance.');
+    $balance=$total-$paid;
+    $overdue=$balance>0&&bh_inv_date($due)<bh_inv_date($today);
+    $status=$balance===0?'Paid':($overdue?'Overdue':($paid>0?'Partially paid':'Unpaid'));
+    return ['paid_minor'=>$paid,'balance_minor'=>$balance,'overdue'=>$overdue,'status'=>$status];
+}
+function bh_inv_today():string {
+    return (new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
+}
+function bh_inv_payment_rows(array $user,int $wid,int $id):array {
+    if(!bh_inv_issued($user,$wid,$id))throw new RuntimeException('Invoice not found.',404);
+    return db_all('SELECT * FROM bh_inv_payments WHERE issued_id=:id ORDER BY paid_on DESC,id DESC',['id'=>$id]);
+}
+function bh_inv_payment_total(int $id):int {
+    return (int)(db_one('SELECT COALESCE(SUM(amount_minor),0) AS paid FROM bh_inv_payments WHERE issued_id=:id AND reversed_at IS NULL',['id'=>$id])['paid']??0);
+}
+function bh_inv_record_payment(array $user,int $wid,int $id,array $input):int {
+    bh_inv_workspace($user,$wid);$actor=iw_bh_require_client($user);
+    $key=(string)($input['payment_key']??'');
+    if(!preg_match('/^[a-f0-9]{64}$/D',$key))throw new InvalidArgumentException('Refresh the invoice before recording payment.');
+    $amount=bh_inv_scaled($input['amount']??'',2,100000000000000);
+    $date=bh_inv_date((string)($input['paid_on']??''))->format('Y-m-d');
+    if($amount<1||$date>bh_inv_today())throw new InvalidArgumentException('Enter a positive amount and an actual payment date.');
+    $method=(string)($input['method']??'');
+    if(!in_array($method,['bank_transfer','cash','other'],true))throw new InvalidArgumentException('Select a payment method.');
+    $reference=bh_inv_text($input['reference']??'',120,false);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $issued=db_one('SELECT * FROM bh_inv_issued WHERE workspace_id=:wid AND id=:id FOR UPDATE',['wid'=>$wid,'id'=>$id]);
+        if(!$issued)throw new RuntimeException('Invoice not found.',404);
+        $old=db_one('SELECT * FROM bh_inv_payments WHERE issued_id=:id AND request_key=:key',['id'=>$id,'key'=>$key]);
+        if($old){
+            if((int)$old['amount_minor']!==$amount||$old['paid_on']!==$date||$old['method']!==$method||$old['reference_text']!==$reference)
+                throw new RuntimeException('This payment request has already been used. Refresh before recording another payment.',409);
+            $pdo->commit();return (int)$old['id'];
+        }
+        if($amount>(int)$issued['total_minor']-bh_inv_payment_total($id))
+            throw new InvalidArgumentException('Payment exceeds the outstanding balance.');
+        db_execute('INSERT INTO bh_inv_payments(issued_id,request_key,amount_minor,paid_on,method,reference_text,recorded_by)
+            VALUES (:id,:key,:amount,:date,:method,:reference,:actor)',
+            ['id'=>$id,'key'=>$key,'amount'=>$amount,'date'=>$date,'method'=>$method,'reference'=>$reference,'actor'=>$actor]);
+        $payment=db_last_id();$pdo->commit();return $payment;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_reverse_payment(array $user,int $wid,int $id,int $payment,string $reason):void {
+    bh_inv_workspace($user,$wid);$actor=iw_bh_require_client($user);
+    $reason=bh_inv_text($reason,250);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        if(!db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND id=:id FOR UPDATE',['wid'=>$wid,'id'=>$id]))
+            throw new RuntimeException('Invoice not found.',404);
+        $row=db_one('SELECT id,reversed_at FROM bh_inv_payments WHERE issued_id=:id AND id=:p FOR UPDATE',['id'=>$id,'p'=>$payment]);
+        if(!$row)throw new RuntimeException('Payment not found.',404);
+        if(!$row['reversed_at'])db_execute('UPDATE bh_inv_payments SET reversed_at=UTC_TIMESTAMP(),reversed_by=:actor,reversal_reason=:reason WHERE id=:p AND issued_id=:id AND reversed_at IS NULL',
+            ['actor'=>$actor,'reason'=>$reason,'p'=>$payment,'id'=>$id]);
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+/** Calendar anchored recurrence: Jan 31 -> Feb last day -> Mar 31.
+ * Pure calculation only; no scheduler or customer email is enabled here.
+ */
+function bh_inv_occurrence(string $start,string $frequency,int $index):string {
+    if($index<0||$index>1200)throw new InvalidArgumentException('Invalid recurrence index.');
+    $date=bh_inv_date($start);
+    if($frequency==='weekly')return $date->modify('+'.($index*7).' days')->format('Y-m-d');
+    $months=['monthly'=>1,'quarterly'=>3,'yearly'=>12][$frequency]??0;
+    if(!$months)throw new InvalidArgumentException('Invalid recurrence frequency.');
+    $month=$date->modify('first day of this month')->modify('+'.($months*$index).' months');
+    return $month->setDate((int)$month->format('Y'),(int)$month->format('m'),min((int)$date->format('d'),(int)$month->format('t')))->format('Y-m-d');
 }
 function bh_inv_schema(): void {
     if(!iworks_schema_mutation_allowed()) throw new RuntimeException('Controlled migration required.');
@@ -383,5 +455,15 @@ function bh_inv_schema(): void {
         issued_id INT UNSIGNED PRIMARY KEY, token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         expires_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
         UNIQUE KEY bh_inv_share_token(token_hash), CONSTRAINT bh_inv_share_invoice FOREIGN KEY(issued_id) REFERENCES bh_inv_issued(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_payments (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, issued_id INT UNSIGNED NOT NULL,
+        request_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        amount_minor BIGINT UNSIGNED NOT NULL, paid_on DATE NOT NULL, method VARCHAR(24) NOT NULL,
+        reference_text VARCHAR(120) NOT NULL DEFAULT '', recorded_by INT UNSIGNED NOT NULL,
+        recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reversed_at DATETIME NULL, reversed_by INT UNSIGNED NULL, reversal_reason VARCHAR(250) NULL,
+        UNIQUE KEY bh_inv_payment_once(issued_id,request_key), KEY bh_inv_payment_balance(issued_id,reversed_at),
+        CONSTRAINT bh_inv_payment_invoice FOREIGN KEY(issued_id) REFERENCES bh_inv_issued(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

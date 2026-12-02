@@ -20,3 +20,12 @@ foreach(['-1','1e4','1.999','999999999999'] as $invalid) {
 }
 try { bh_inv_due('2026-12-02','custom','2026-12-01');throw new LogicException('Invalid due date accepted'); } catch(InvalidArgumentException $e){}
 echo "PASS: invoice integer totals, tax-inclusive/exclusive, dates and optional customer contacts.\n";
+
+expect_bh('Partially paid',bh_inv_payment_state(10000,5000,'2026-12-10','2026-12-02')['status']);
+expect_bh('Overdue',bh_inv_payment_state(10000,5000,'2026-12-01','2026-12-02')['status']);
+expect_bh('Paid',bh_inv_payment_state(10000,10000,'2026-12-01','2026-12-02')['status']);
+expect_bh('2027-02-28',bh_inv_occurrence('2027-01-31','monthly',1));
+expect_bh('2027-03-31',bh_inv_occurrence('2027-01-31','monthly',2));
+expect_bh('2028-02-29',bh_inv_occurrence('2024-02-29','yearly',4));
+expect_bh('2026-12-09',bh_inv_occurrence('2026-12-02','weekly',1));
+echo "PASS: payment status and calendar-anchored recurrence calculations.\n";
