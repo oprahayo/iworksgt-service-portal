@@ -1394,6 +1394,9 @@ function find_or_create_google_user(array $profile, bool $academy = false): arra
     if (!$created) {
         throw new RuntimeException('Unable to create account from Google profile.');
     }
+    if (!$academy && ($created['role'] ?? '') === 'client') {
+        $_SESSION['iw_new_client_welcome'] = (int) $created['id'];
+    }
 
     return $created;
 }
