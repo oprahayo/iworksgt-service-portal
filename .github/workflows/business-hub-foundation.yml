@@ -1,5 +1,8 @@
 name: Business Hub foundation
 on:
+  push:
+    branches:
+      - feature/business-hub-item-tax
   pull_request:
     paths:
       - 'app/business_hub.php'
@@ -47,7 +50,7 @@ permissions:
   contents: read
 jobs:
   status:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         php: ['8.2','8.3']
@@ -98,7 +101,7 @@ jobs:
           node --check assets/js/bh-invoice-insights.js
 
   database:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8.0
@@ -124,7 +127,7 @@ jobs:
           php tests/business_hub_db_test.php
 
   invoice-render:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
