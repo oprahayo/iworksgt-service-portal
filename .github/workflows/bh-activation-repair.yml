@@ -58,3 +58,55 @@ jobs:
           php tests/bh_activation_render_test.php "$root"
           python tests/bh_invoice_render_test.py /usr/share/fonts/truetype/lato
           python tests/bh_statement_render_test.py /usr/share/fonts/truetype/lato
+
+  full-activation-cli:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-root
+          MYSQL_DATABASE: business_hub_test
+          MYSQL_USER: bh_test
+          MYSQL_PASSWORD: disposable-test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      BH_TEST_DB: business_hub_test
+      BH_TEST_PASSWORD: disposable-test
+      DB_HOST: 127.0.0.1
+      DB_NAME: business_hub_test
+      DB_USER: bh_test
+      DB_PASS: disposable-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          php tests/business_hub_db_test.php
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-lato
+          python -m pip install 'reportlab==4.4.9' 'Pillow==12.0.0' 'pypdf==6.5.0'
+          root="$HOME/public_html/bh-activation-fixture"
+          mkdir -p "$root/scripts" "$HOME/.iworks-academy-renderer/bin" "$HOME/.local/share/fonts" "$HOME/iworks-private/business-hub"
+          chmod 700 "$HOME/iworks-private/business-hub"
+          cp -R app "$root/"
+          test ! -f "$root/app/config.php"
+          cp scripts/render_bh_invoice.py scripts/render_bh_statement.py "$root/scripts/"
+          ln -s "$(command -v python)" "$HOME/.iworks-academy-renderer/bin/python"
+          ln -s /usr/share/fonts/truetype/lato "$HOME/.local/share/fonts/iworks-academy"
+          php -r 'require $argv[1]."/app/bootstrap.php"; db_execute("CREATE TABLE users (id INT NOT NULL PRIMARY KEY, email VARCHAR(254) NOT NULL, role VARCHAR(20) NOT NULL, status VARCHAR(20) NOT NULL, account_state VARCHAR(20) NOT NULL, deleted_at DATETIME NULL)"); db_execute("INSERT INTO users VALUES (101, :email, :role, :status, :state, NULL)",["email"=>"active@example.invalid","role"=>"client","status"=>"active","state"=>"active"]);' "$root"
+          php scripts/repair_bh_activation.php "$root" --verify active@example.invalid
+          test ! -e "$HOME/iworks-private/business-hub/invoice-pilot.json"
+          php scripts/repair_bh_activation.php "$root" --enable active@example.invalid
+          php -r '$v=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if($v!==["enabled"=>true,"client_ids"=>[101]])exit(1);' "$HOME/iworks-private/business-hub/invoice-pilot.json"
+          php scripts/repair_bh_activation.php "$root" --enable active@example.invalid
+          if php scripts/repair_bh_activation.php "$root" --enable missing@example.invalid > /tmp/bh-rejected.log 2>&1; then exit 1; fi
+          grep -F 'BLOCK [customer lookup]: Customer email not found.' /tmp/bh-rejected.log
+          echo 'PASS: actual CLI entrypoint, real bootstrap, schema, rendering, activation and idempotence'
