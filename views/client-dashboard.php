@@ -6,6 +6,8 @@ foreach ($clientCatalogue as $catalogItem) {
     $categoryNames[$category] = ucwords(str_replace(['-','_'], ' ', $category));
 }
 ?>
+<?php require __DIR__ . '/partials/compact-home-styles.php'; ?>
+<?php require __DIR__ . '/partials/client-first-welcome.php'; ?>
 <div class="iw-client-heading">
   <div>
     <span class="iw-client-eyebrow">NEW REQUEST</span>
@@ -14,7 +16,8 @@ foreach ($clientCatalogue as $catalogItem) {
   </div>
   <a class="iw-client-subtle-link" href="<?= e(url('applications')) ?>">My services <i class="bi bi-arrow-up-right"></i></a>
 </div>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #f0d7c6;background:#fff9f5;border-radius:10px;padding:16px;margin:16px 0"><div><strong>iWorks Business Launch</strong><p style="font-size:13px;color:#657386;margin:5px 0 0">Starting a business? Get registration, branding and digital setup in one package.</p></div><a href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>" style="font-weight:650;color:#c65312">Explore launch packages <i class="bi bi-arrow-right"></i></a></div>
+<div class="iw-launch-layout iw-client-launch">
+<div class="iw-launch-main">
 <div class="iw-client-catalog-tools">
   <label class="iw-client-catalog-search"><i class="bi bi-search" aria-hidden="true"></i>
     <span class="visually-hidden">Search services</span>
@@ -98,6 +101,9 @@ foreach ($clientCatalogue as $catalogItem) {
     <?php endforeach; ?>
   <?php endif; ?>
 </section>
+</div>
+<?php require __DIR__ . '/partials/business-launch-side.php'; ?>
+</div>
 <script>
 (function(){
   const search=document.getElementById('clientServiceSearch');
