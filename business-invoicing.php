@@ -152,7 +152,7 @@ if($pilot) {
             $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer,$logo);
             $snapshot=['number'=>'DRAFT','currency'=>'NGN','document_type'=>'estimate','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template'],'logo'=>base64_encode($logo)],
                 'customer'=>$reviewCustomer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],'lines'=>json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR),'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
-                'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes']];
+                'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes'],'document_settings'=>bh_inv_document_read($draft['document_settings_json']??null)];
         }
         if($tab==='estimate_final'){
             $finalEstimate=bh_inv_final_estimate($user,$wid,(int)($_GET['draft']??0));
@@ -173,7 +173,7 @@ if($pilot) {
             $snapshot=['number'=>'DRAFT','currency'=>'NGN','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template'],'logo'=>base64_encode($logo)],
                 'customer'=>$reviewCustomer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],
                 'lines'=>json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR),'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
-                'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes']];
+                'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes'],'document_settings'=>bh_inv_document_read($draft['document_settings_json']??null)];
         }
         if($tab==='issued'){
             $issued=bh_inv_issued($user,$wid,(int)($_GET['draft']??0));
