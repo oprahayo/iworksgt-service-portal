@@ -16,10 +16,10 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <div class="col-md-6"><label class="form-label" for="bhCompany">Registered business (optional)</label><select class="form-select" name="company_id" id="bhCompany"><option value="0">Use a trading name</option><?php foreach($companies as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?></select></div>
 <div class="col-md-6"><label class="form-label" for="bhTrade">Trading name (if not selecting a business)</label><input id="bhTrade" class="form-control" name="name" maxlength="200"></div><div><button class="btn bh-primary">Create workspace</button></div></form></section>
 <?php else: ?>
-<div class="bh-pilot-note"><i class="bi bi-info-circle"></i> Private pilot · drafts only · no billing or online payments</div>
+<div class="bh-pilot-note"><i class="bi bi-info-circle"></i> Private pilot · invoice issuing enabled · no billing or online payments</div>
 <?php if($tab==='invoices'): ?>
-<div class="bh-inv-head"><h2 class="h5 mb-0">Invoice drafts</h2><a class="btn bh-primary" href="<?= e(bh_inv_link($wid,'editor')) ?>"><i class="bi bi-plus"></i> New invoice</a></div>
-<section class="bh-panel"><?php if(!$drafts): ?><div class="bh-empty"><i class="bi bi-receipt"></i><h3>No invoices yet</h3><p>Start your first invoice draft.</p></div><?php else: ?><?php foreach($drafts as $d): ?><a class="bh-list-row" href="<?= e(bh_inv_link($wid,'editor',(int)$d['id'])) ?>"><span><strong><?= e($d['customer_name']) ?></strong><small>Due <?= e($d['due_on']) ?></small></span><span class="text-end"><strong><?= e($money($d['total_minor'])) ?></strong><small>Draft</small></span><i class="bi bi-chevron-right"></i></a><?php endforeach; ?><?php endif; ?></section>
+<div class="bh-inv-head"><h2 class="h5 mb-0">Invoices</h2><a class="btn bh-primary" href="<?= e(bh_inv_link($wid,'editor')) ?>"><i class="bi bi-plus"></i> New invoice</a></div>
+<section class="bh-panel"><?php if(!$drafts): ?><div class="bh-empty"><i class="bi bi-receipt"></i><h3>No invoices yet</h3><p>Start your first invoice draft.</p></div><?php else: ?><?php foreach($drafts as $d): ?><a class="bh-list-row" href="<?= e(bh_inv_link($wid,$d['issued_id']?'issued':'editor',(int)($d['issued_id']?:$d['id']))) ?>"><span><strong><?= e($d['customer_name']) ?></strong><small>Due <?= e($d['due_on']) ?></small></span><span class="text-end"><strong><?= e($money($d['total_minor'])) ?></strong><small><?= $d['issued_id']?e($d['invoice_number']).' · Issued':'Draft' ?></small></span><i class="bi bi-chevron-right"></i></a><?php endforeach; ?><?php endif; ?></section>
 <?php elseif($tab==='customers'): ?>
 <div class="bh-inv-head"><h2 class="h5 mb-0">Customers</h2><button class="btn bh-primary" type="button" data-bh-open="customer"><i class="bi bi-plus"></i> Add customer</button></div>
 <section class="bh-panel" id="bhCustomerDirectory"><?php foreach($customers as $c): ?><div class="bh-list-row"><span><strong><?= e($c['name']) ?></strong><small><?= e(implode(' · ',array_filter([$c['phone'],$c['email']]))) ?></small></span></div><?php endforeach; ?><?php if(!$customers): ?><p class="text-muted mb-0">No customers saved yet.</p><?php endif; ?></section>
@@ -32,6 +32,8 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <div class="col-6"><label class="form-label" for="bhDefaultRate">Tax rate (%)</label><input class="form-control" id="bhDefaultRate" name="tax_rate" inputmode="decimal" value="<?= e(number_format((int)$ws['tax_bps']/100,2,'.','')) ?>"></div>
 <div class="col-12"><label class="form-label" for="bhTemplate">Template preference</label><select class="form-select" id="bhTemplate" name="template"><?php foreach(['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal'] as $k=>$v): ?><option value="<?= e($k) ?>" <?= $ws['template']===$k?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select><small class="text-muted">Choose a layout for the draft preview. Logo upload and document exports are planned.</small></div>
 <div><button class="btn bh-primary">Save defaults</button></div></form></section>
+<?php elseif(in_array($tab,['review','issued'],true)): ?>
+<?php require __DIR__.'/business-invoice-paper.php'; ?>
 <?php elseif($tab==='editor'):
 $initial=$submitted??[
 'draft_id'=>(int)($draft['id']??0),'revision'=>$draft?bh_inv_revision($draft):'','customer_id'=>(int)($draft['customer_id']??0),
@@ -42,7 +44,7 @@ $initial=$submitted??[
 ];
 $initial['lines']=is_array($initial['lines']??null)?array_values(array_filter($initial['lines'],'is_array')):[];
 ?>
-<div class="bh-inv-head"><h2 class="h5 mb-0"><?= $draft?'Edit draft':'New invoice' ?></h2><div class="d-flex align-items-center gap-2"><span class="bh-save-state" id="bhSaveState" role="status"><?= $draft?'Saved draft':'Unsaved draft' ?></span><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid)) ?>" aria-label="Close editor"><i class="bi bi-x-lg"></i></a></div></div>
+<div class="bh-inv-head"><h2 class="h5 mb-0"><?= $draft?'Edit draft':'New invoice' ?></h2><div class="d-flex align-items-center gap-2"><span class="bh-save-state" id="bhSaveState" role="status"><?= $draft?'Saved draft':'Unsaved draft' ?></span><?php if($draft): ?><a id="bhReviewLink" class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid,'review',(int)$draft['id'])) ?>">Review &amp; issue</a><?php endif; ?><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid)) ?>" aria-label="Close editor"><i class="bi bi-x-lg"></i></a></div></div>
 <?php if(isset($formError)): ?><div class="alert alert-danger" role="alert"><?= e($formError) ?></div><?php endif; ?>
 <form method="post" id="bhEditor" class="bh-panel bh-editor">
 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="draft"><input type="hidden" name="draft_id" value="<?= (int)$initial['draft_id'] ?>"><input type="hidden" name="revision" id="bhRevision" value="<?= e((string)($initial['revision']??'')) ?>">

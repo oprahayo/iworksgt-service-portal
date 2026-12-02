@@ -9,7 +9,7 @@ function bh_inv_pilot(array $user): bool {
         && in_array($id,array_map('intval',(array)($cfg['pilot_client_ids'] ?? [])),true);
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -114,7 +114,7 @@ function bh_inv_list(array $user,int $wid,string $kind): array {
     $queries=[
         'customers'=>'SELECT id,name,phone,email FROM bh_inv_customers WHERE workspace_id=:wid ORDER BY name,id',
         'items'=>'SELECT id,name,unit_minor FROM bh_inv_items WHERE workspace_id=:wid ORDER BY name,id',
-        'drafts'=>'SELECT id,customer_name,issue_on,due_on,total_minor,updated_at FROM bh_inv_drafts WHERE workspace_id=:wid ORDER BY updated_at DESC,id DESC'
+        'drafts'=>'SELECT d.id,d.customer_name,d.issue_on,d.due_on,d.total_minor,d.updated_at,i.id AS issued_id,i.invoice_number FROM bh_inv_drafts d LEFT JOIN bh_inv_issued i ON i.draft_id=d.id AND i.workspace_id=d.workspace_id WHERE d.workspace_id=:wid ORDER BY d.updated_at DESC,d.id DESC'
     ];
     if (!isset($queries[$kind])) throw new InvalidArgumentException('Invalid list.');
     return db_all($queries[$kind],['wid'=>$wid]);
@@ -174,6 +174,8 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
         try {
             $current=db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]);
             if(!$current) throw new RuntimeException('Draft not found.',404);
+            if(db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]))
+                throw new RuntimeException('Issued invoices cannot be edited. Duplicate the invoice to make a new draft.',409);
             $revision=(string)($input['revision']??'');
             if(!hash_equals(bh_inv_revision($current),$revision))
                 throw new RuntimeException('This draft changed in another session. Reopen it before saving.',409);
@@ -186,6 +188,66 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
     }
     db_execute('INSERT INTO bh_inv_drafts (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes)',$p);
     return db_last_id();
+}
+/** Issue exactly once, with a workspace lock protecting sequential numbering.
+ * Neither issuing nor viewing an invoice initiates a payment.
+ */
+function bh_inv_issued(array $user,int $wid,int $id): ?array {
+    bh_inv_workspace($user,$wid);
+    return db_one('SELECT * FROM bh_inv_issued WHERE workspace_id=:wid AND id=:id',['wid'=>$wid,'id'=>$id]);
+}
+function bh_inv_issued_for_draft(array $user,int $wid,int $id): ?array {
+    bh_inv_workspace($user,$wid);
+    return db_one('SELECT * FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]);
+}
+function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
+    bh_inv_workspace($user,$wid);
+    $pdo=db();$pdo->beginTransaction();
+    try {
+        $ws=db_one('SELECT * FROM bh_inv_workspaces WHERE id=:wid AND client_id=:client FOR UPDATE',
+            ['wid'=>$wid,'client'=>iw_bh_require_client($user)]);
+        if(!$ws)throw new RuntimeException('Workspace not found.',404);
+        $draft=db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]);
+        if(!$draft)throw new RuntimeException('Draft not found.',404);
+        $existing=db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]);
+        if($existing){$pdo->commit();return (int)$existing['id'];}
+        if(!hash_equals(bh_inv_revision($draft),$revision))throw new RuntimeException('The draft changed. Review it again before issuing.',409);
+        $customer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',
+            ['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
+        if(!$customer)throw new RuntimeException('Customer not found.',404);
+        $lines=json_decode((string)$draft['lines_json'],true,512,JSON_THROW_ON_ERROR);
+        // Recompute financial amounts from authoritative decimal quantities and prices.
+        $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],
+            'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']],$lines);
+        if(!$clean)throw new InvalidArgumentException('Add at least one invoice item.');
+        $totals=bh_inv_totals($clean,(string)$draft['tax_mode'],(int)$draft['tax_bps']);
+        if($totals['total_minor']!==(int)$draft['total_minor']||$totals['net_minor']!==(int)$draft['net_minor']||$totals['tax_minor']!==(int)$draft['tax_minor'])
+            throw new RuntimeException('Invoice totals need to be reviewed.',409);
+        $last=db_one('SELECT COALESCE(MAX(sequence_no),0) AS last_no FROM bh_inv_issued WHERE workspace_id=:wid',['wid'=>$wid]);
+        $seq=(int)$last['last_no']+1;
+        if($seq>999999999)throw new RuntimeException('Invoice sequence limit reached.');
+        $number='INV-'.str_pad((string)$seq,5,'0',STR_PAD_LEFT);
+        $snapshot=['version'=>1,'currency'=>'NGN','number'=>$number,'business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template']],
+            'customer'=>$customer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
+            'notes'=>$draft['notes']]+$totals;
+        db_execute('INSERT INTO bh_inv_issued (workspace_id,draft_id,sequence_no,invoice_number,snapshot_json,total_minor)
+            VALUES (:wid,:draft,:seq,:number,:snapshot,:total)',['wid'=>$wid,'draft'=>$id,'seq'=>$seq,'number'=>$number,
+            'snapshot'=>json_encode($snapshot,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),'total'=>$totals['total_minor']]);
+        $issued=db_last_id();$pdo->commit();return $issued;
+    } catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_duplicate(array $user,int $wid,int $id): int {
+    $issued=bh_inv_issued($user,$wid,$id);
+    if(!$issued)throw new RuntimeException('Invoice not found.',404);
+    $original=bh_inv_draft($user,$wid,(int)$issued['draft_id']);
+    if(!$original)throw new RuntimeException('Original draft not found.',404);
+    $snapshot=json_decode($issued['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
+    $ws=bh_inv_workspace($user,$wid);
+    $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],
+        'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
+    return bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
+        'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]);
 }
 function bh_inv_schema(): void {
     if(!iworks_schema_mutation_allowed()) throw new RuntimeException('Controlled migration required.');
@@ -214,5 +276,13 @@ function bh_inv_schema(): void {
         tax_minor BIGINT UNSIGNED NOT NULL, total_minor BIGINT UNSIGNED NOT NULL, notes VARCHAR(1000) NOT NULL DEFAULT '',
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         KEY bh_inv_draft_scope(workspace_id,updated_at), CONSTRAINT bh_inv_draft_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_issued (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL, draft_id INT UNSIGNED NOT NULL,
+        sequence_no INT UNSIGNED NOT NULL, invoice_number VARCHAR(32) NOT NULL, snapshot_json LONGTEXT NOT NULL,
+        total_minor BIGINT UNSIGNED NOT NULL, issued_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY bh_inv_once(workspace_id,draft_id), UNIQUE KEY bh_inv_sequence(workspace_id,sequence_no),
+        UNIQUE KEY bh_inv_number(workspace_id,invoice_number), CONSTRAINT bh_inv_issued_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id),
+        CONSTRAINT bh_inv_issued_draft FOREIGN KEY(draft_id) REFERENCES bh_inv_drafts(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

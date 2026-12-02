@@ -6,6 +6,7 @@ on:
       - 'app/bh_invoicing.php'
       - 'business-invoicing.php'
       - 'views/business-invoicing.php'
+      - 'views/business-invoice-paper.php'
       - 'assets/css/bh-invoicing.css'
       - 'assets/js/bh-invoicing.js'
       - 'scripts/migrate_bh_invoicing.php'
@@ -47,6 +48,7 @@ jobs:
           php -l app/bh_invoicing.php
           php -l business-invoicing.php
           php -l views/business-invoicing.php
+          php -l views/business-invoice-paper.php
           php -l scripts/migrate_bh_invoicing.php
           php tests/bh_invoicing_test.php
           node --check assets/js/bh-invoicing.js

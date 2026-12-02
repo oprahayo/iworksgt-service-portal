@@ -8,9 +8,9 @@ $user=current_user();
 header('Cache-Control: private, no-store');
 $pilot=bh_inv_pilot($user)&&iw_bh_schema_ready()&&bh_inv_ready();
 $wid=max(0,(int)($_GET['workspace']??0));
-$ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];
+$ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];$issued=null;
 $tab=(string)($_GET['tab']??'invoices');
-if(!in_array($tab,['invoices','customers','branding','recurring','reminders','editor'],true)) $tab='invoices';
+if(!in_array($tab,['invoices','customers','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string {
     return 'business-invoicing.php?'.http_build_query(['workspace'=>$wid,'tab'=>$tab]+($draft?['draft'=>$draft]:[]));
 }
@@ -28,7 +28,16 @@ if(method_is('POST')) {
         if($action==='add_customer') $result=bh_inv_add_customer($user,$wid,$_POST);
         elseif($action==='add_item') $result=bh_inv_add_item($user,$wid,$_POST);
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
-        elseif($action==='draft') {
+        elseif($action==='issue') {
+            if(($_POST['confirm_issue']??'')!=='1')throw new InvalidArgumentException('Confirm that the invoice is ready to issue.');
+            $id=bh_inv_issue($user,$wid,(int)($_POST['draft_id']??0),(string)($_POST['revision']??''));
+            flash('success','Invoice issued. No payment has been collected.');
+            redirect(bh_inv_link($wid,'issued',$id));
+        } elseif($action==='duplicate') {
+            $id=bh_inv_duplicate($user,$wid,(int)($_POST['issued_id']??0));
+            flash('success','New draft created.');
+            redirect(bh_inv_link($wid,'editor',$id));
+        } elseif($action==='draft') {
             // Autosave updates an existing draft only; first save is explicit.
             if($ajax && (int)($_POST['draft_id']??0)<1) throw new InvalidArgumentException('Save the new draft first.');
             $savedRevision=null;
@@ -51,7 +60,7 @@ if(method_is('POST')) {
         if($ajax) { http_response_code($e->getCode()===409?409:422);header('Content-Type: application/json; charset=UTF-8');echo json_encode(['ok'=>false,'message'=>$message]);exit; }
         // Render the submitted editor state after validation instead of discarding it.
         if($action==='draft'&&$wid) { $tab='editor';$formError=$message;$submitted=$_POST;if($e->getCode()===409)$submitted['conflict']=true; }
-        else { flash('error',$message);redirect(bh_inv_link($wid,$tab)); }
+        else { flash('error',$message);redirect(bh_inv_link($wid,$tab,(int)($_GET['draft']??0))); }
     }
 }
 if($pilot) {
@@ -64,7 +73,26 @@ if($pilot) {
         if($tab==='editor') {
             $items=bh_inv_list($user,$wid,'items');
             $draftId=max(0,(int)($_GET['draft']??($submitted['draft_id']??0)));
-            if($draftId) { $draft=bh_inv_draft($user,$wid,$draftId);if(!$draft){http_response_code(404);exit('Draft not found.');} }
+            if($draftId) {
+                $draft=bh_inv_draft($user,$wid,$draftId);if(!$draft){http_response_code(404);exit('Draft not found.');}
+                $already=bh_inv_issued_for_draft($user,$wid,$draftId);
+                if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
+            }
+        }
+        if($tab==='review') {
+            $draft=bh_inv_draft($user,$wid,(int)($_GET['draft']??0));
+            if(!$draft){http_response_code(404);exit('Draft not found.');}
+            $already=bh_inv_issued_for_draft($user,$wid,(int)$draft['id']);
+            if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
+            $snapshot=['number'=>'DRAFT','currency'=>'NGN','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template']],
+                'customer'=>['name'=>$draft['customer_name']],'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],
+                'lines'=>json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR),'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
+                'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes']];
+        }
+        if($tab==='issued'){
+            $issued=bh_inv_issued($user,$wid,(int)($_GET['draft']??0));
+            if(!$issued){http_response_code(404);exit('Invoice not found.');}
+            $snapshot=json_decode($issued['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
         }
         if($tab==='invoices') $drafts=bh_inv_list($user,$wid,'drafts');
     }
