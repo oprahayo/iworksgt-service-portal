@@ -154,6 +154,7 @@ if ($user && (string)($user['role'] ?? '') === 'student') {
     }
 
     if (has_role(['admin'])) {
+        $sidebarItems[] = ['page'=>'business_hub_admin','label'=>'Business Hub','icon'=>'bi-buildings','url'=>'/admin-business-hub.php'];
         $sidebarItems[] = ['page'=>'academy','label'=>'Academy','icon'=>'bi-mortarboard','url'=>'/academy.php?action=admin'];
         $sidebarItems[] = [
             'page' => 'users',
@@ -195,7 +196,7 @@ $sidebarPriority = [
     'services'=>50, 'forms'=>60,
     'blog'=>70, 'editorial_showcase'=>80, 'frontend'=>90, 'media'=>100,
     'invoices'=>110, 'payments'=>120, 'payouts'=>130, 'withdrawals'=>140,
-    'users'=>150, 'settings'=>160, 'system_health'=>170, 'exports'=>180,
+    'users'=>150, 'business_hub_admin'=>155, 'settings'=>160, 'system_health'=>170, 'exports'=>180,
 ];
 usort($sidebarItems, static function(array $a, array $b) use ($sidebarPriority):int {
     return ($sidebarPriority[$a['page']] ?? 999) <=> ($sidebarPriority[$b['page']] ?? 999);
