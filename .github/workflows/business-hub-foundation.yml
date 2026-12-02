@@ -81,6 +81,8 @@ jobs:
           php -l tests/business_hub_status_test.php
           php -l business-hub.php
           php -l views/business-hub.php
+          if [ -f app/bh_verification.php ]; then php -l app/bh_verification.php; php -l admin-business-hub.php; php -l views/admin-business-hub.php; php -l views/partials/header.php; fi
+          if [ -f scripts/deploy_bh_verification.sh ]; then bash -n scripts/deploy_bh_verification.sh; fi
           php -l app/file_access.php
           php -l views/partials/client-header.php
           php -l views/client-dashboard.php
