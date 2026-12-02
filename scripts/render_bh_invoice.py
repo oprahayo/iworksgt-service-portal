@@ -148,14 +148,19 @@ def layout(data):
             y=page.multiline(M,top+14,b['name'],300,17,'bold')
             for key in ('business_address','business_contact','tax_number'):
                 if doc.get(key):y=page.multiline(M,y+3,('Tax ID: ' if key=='tax_number' else '')+doc[key],260,9,'regular',MUTED)
-            hy=42
-            for line in wrap(heading,220,18,'bold'):
-                page.text(W-M,hy+18,line,18,'bold',INK,'right');hy+=22
-            if doc.get('subtitle'):
-                for line in wrap(doc['subtitle'],220,10):
-                    page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
-            page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
-            y=max(y+6,hy+36,107)
+            if not any(doc.get(k) for k in ('subtitle','business_address','business_contact','tax_number')) and heading==title:
+                page.text(W-M,62,title,27 if template=='minimal' else 24,'bold',INK,'right')
+                page.text(W-M,82,data['number'],11,'bold',MUTED,'right')
+                y=max(y+6,107)
+            else:
+                hy=42
+                for line in wrap(heading,220,18,'bold'):
+                    page.text(W-M,hy+18,line,18,'bold',INK,'right');hy+=22
+                if doc.get('subtitle'):
+                    for line in wrap(doc['subtitle'],220,10):
+                        page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
+                page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
+                y=max(y+6,hy+36,107)
             page.box(M,y,W-2*M,2,accent);y+=25
             page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
@@ -250,7 +255,7 @@ def layout(data):
         for line in note_lines:
             if y+14>H-70:page,y=start();page.text(M,y,label+' (CONTINUED)',9,'bold',MUTED);y+=18
             page.text(M,y,line);y+=14
-        y+=12
+        if label!='NOTES' or doc.get('footer'):y+=12
     if len(pages)>20:raise ValueError('Invoice too long')
     for i,page in enumerate(pages):
         page.box(M,H-42,W-2*M,0.7,LINE)
