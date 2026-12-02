@@ -13,3 +13,5 @@
 .bh-discount summary{color:#a83c07}.bh-discount .form-label{font-size:12px}.bh-discount .row{max-width:440px}
 
 .bh-line-tax summary{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}.bh-line-tax summary:before{content:'+';font-weight:600}.bh-line-tax[open] summary:before{content:'−'}.bh-line-tax summary span{color:#68717c;font-size:11px;overflow-wrap:anywhere}.bh-line-tax .form-control,.bh-line-tax .form-select{font-size:12px;min-width:0;width:100%}.bh-line-tax [hidden]{display:none!important}
+
+.bh-paper-header>div{min-width:0;overflow-wrap:anywhere}.bh-paper-heading strong,.bh-paper-heading small,.bh-paper-identity small,.bh-paper-table th{overflow-wrap:anywhere}.bh-paper-notes p{overflow-wrap:anywhere}.bh-options .form-control{min-width:0}
