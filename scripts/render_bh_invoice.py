@@ -134,12 +134,15 @@ def layout(data):
     accent=b.get('color','#EA580C')
     if not re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#EA580C'
     template=b.get('template','professional')
-    if template not in ('professional','merchandise','minimal'):template='professional'
+    if template not in ('professional','merchandise','minimal','executive','studio','classic'):template='professional'
     pages=[]
     def start(first=False):
         page=Page();pages.append(page)
         if template=='professional':page.box(0,0,W,8,accent)
         elif template=='merchandise':page.box(M,27,42,4,accent)
+        elif template=='executive':page.box(0,0,W,12,INK);page.box(M,27,W-2*M,3,accent)
+        elif template=='studio':page.box(M-12,36,6,65,accent)
+        elif template=='classic':page.box(M,27,W-2*M,1,accent);page.box(M,31,W-2*M,1,accent)
         else:page.box(M,28,20,3,accent)
         if first:
             top=42
@@ -163,7 +166,10 @@ def layout(data):
                         page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
                 page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
                 y=max(y+6,hy+36,107)
-            page.box(M,y,W-2*M,2,accent);y+=25
+            if template=='classic':page.box(M,y,W-2*M,1,accent);page.box(M,y+4,W-2*M,1,accent)
+            elif template=='studio':page.box(M,y,W-2*M,1,LINE)
+            else:page.box(M,y,W-2*M,2,accent)
+            y+=25
             page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
             for key in ('email','phone'):
@@ -184,9 +190,11 @@ def layout(data):
     def head_cell(page,x,y,value,width,align='left'):
         size=9
         while size>5 and pdfmetrics.stringWidth(value.upper(),FONT_NAMES['bold'],size)>width:size-=1
-        page.text(x,y,value.upper(),size,'bold',MUTED,align)
+        page.text(x,y,value.upper(),size,'bold',WHITE if template=='executive' else MUTED,align)
     def table_head(page,y):
-        if template!='minimal':page.box(M,y,W-2*M,25,FILL)
+        if template=='executive':page.box(M,y,W-2*M,25,INK)
+        elif template=='classic':page.box(M,y,W-2*M,1,INK)
+        elif template not in ('minimal','studio'):page.box(M,y,W-2*M,25,FILL)
         page.box(M,y+24,W-2*M,1.5,accent)
         head_cell(page,M+8,y+16,doc.get('column_description') or 'Description',desc_width)
         if custom_column:head_cell(page,198,y+16,custom_column,77)
@@ -253,9 +261,12 @@ def layout(data):
         page.text(314,y,label,10,'regular',MUTED)
         page.text(W-M-8,y,cash(data['tax_minor']),11,'bold',INK,'right')
     y+=15;page.box(306,y,W-M-306,2,accent);y+=8
-    page.box(306,y,W-M-306,42,FILL)
-    page.text(314,y+26,'ESTIMATED TOTAL' if estimate else 'TOTAL PAYABLE',10,'bold')
-    page.text(W-M-8,y+26,cash(data['total_minor']),14,'bold',INK,'right')
+    if template=='classic':
+        page.box(306,y,W-M-306,1,accent);page.box(306,y+40,W-M-306,1,accent);page.box(306,y+44,W-M-306,1,accent)
+    else:page.box(306,y,W-M-306,42,INK if template=='executive' else FILL)
+    total_color=WHITE if template=='executive' else INK
+    page.text(314,y+26,'ESTIMATED TOTAL' if estimate else 'TOTAL PAYABLE',10,'bold',total_color)
+    page.text(W-M-8,y+26,cash(data['total_minor']),14,'bold',total_color,'right')
     y+=65
     blocks=[('PAYMENT INSTRUCTIONS',doc.get('payment_instructions','') if not estimate else ''),('NOTES',str(data.get('notes','')).strip()),('MESSAGE',doc.get('footer',''))]
     for label,value in blocks:
