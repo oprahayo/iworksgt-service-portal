@@ -47,20 +47,23 @@ _,h=post(route,{'form_action':'workspace','company_id':secrets['company'],'name'
 assert param(h['Location'],'workspace')==wid
 check('registered-business workspace creation and idempotence')
 path=route+'?workspace='+wid
-body,_=post(path+'&tab=customers',{'form_action':'add_customer','inline':'1','name':'Acceptance buyer','email':'buyer@example.invalid','phone':''},expected=200)
+body,_=post(path+'&tab=customers',{'form_action':'add_customer','inline':'1','name':'Acceptance buyer','email':'buyer@example.invalid','phone':'','billing_address':'Initial billing address'},expected=200)
 cid=str(json.loads(body)['record']['id'])
 assert 'Acceptance buyer' in html(path+'&tab=customers')
+body,_=post(path+'&tab=customers',{'form_action':'edit_customer','inline':'1','record_id':cid,'name':'Acceptance buyer','email':'buyer@example.invalid','phone':'','billing_address':'Updated billing address'},expected=200)
+assert json.loads(body)['record']['billing_address']=='Updated billing address'
 body,_=post(path+'&tab=items',{'form_action':'add_item','inline':'1','name':'Acceptance service','price':'1000','kind':'service','detail':'Synthetic service'},expected=200)
 item=str(json.loads(body)['record']['id'])
 check('customer and item creation through real controllers')
 post(path+'&tab=branding',{'form_action':'defaults','term':'15','tax_mode':'exclusive','tax_rate':'10','template':'executive','color':'#EA580C','document_settings[invoice_title]':'Service invoice','document_settings[custom_column]':'Reference'})
 editor=html(path+'&tab=editor')
 assert 'New invoice' in editor and 'Acceptance buyer' in editor
-draft={'form_action':'draft','customer_id':cid,'issue_on':today,'term':'15','tax_mode':'exclusive','tax_rate':'10','lines[0][item_id]':item,'lines[0][description]':'Acceptance service','lines[0][quantity]':'2','lines[0][price]':'1000','lines[0][custom_value]':'TEST-01','discount_mode':'percent','discount_value':'10','notes':'Synthetic only'}
+draft={'form_action':'draft','customer_id':cid,'issue_on':today,'term':'15','tax_mode':'exclusive','tax_rate':'10','lines[0][item_id]':item,'lines[0][description]':'Acceptance service','lines[0][quantity]':'2','lines[0][price]':'1000','lines[0][custom_value]':'TEST-01','discount_mode':'percent','discount_value':'10','notes':'Synthetic only','save_next':'review'}
 _,h=post(path+'&tab=editor',draft)
 did=param(h['Location'],'draft')
+assert param(h['Location'],'tab')=='review'
 review=html(path+'&tab=review&draft='+did)
-assert '1,980.00' in review and 'TEST-01' in review and 'Service invoice' in review
+assert 'Updated billing address' in review and '1,980.00' in review and 'TEST-01' in review and 'Service invoice' in review
 _,h=post(path+'&tab=review&draft='+did,{'form_action':'issue','draft_id':did,'revision':field(review,'revision'),'confirm_issue':'1'})
 iid=param(h['Location'],'draft')
 issued=path+'&tab=issued&draft='+iid
