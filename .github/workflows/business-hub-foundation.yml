@@ -8,6 +8,7 @@ on:
       - 'views/register.php'
       - 'index.php'
       - 'tests/registration_phone_test.php'
+      - 'scripts/deploy_registration_phone.sh'
       - 'app/bh_invoicing.php'
       - 'scripts/run_bh_recurring.php'
       - 'app/bh_invoice_exports.php'
@@ -64,6 +65,7 @@ jobs:
           php -l index.php
           php -l views/register.php
           php tests/registration_phone_test.php
+          bash -n scripts/deploy_registration_phone.sh
           php -l scripts/migrate_business_hub.php
           php -l tests/business_hub_status_test.php
           php -l business-hub.php
