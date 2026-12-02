@@ -147,3 +147,26 @@ jobs:
           python -m pip install 'reportlab==4.4.9' 'Pillow==12.0.0' 'pypdf==6.5.0'
           python tests/bh_invoice_render_test.py /usr/share/fonts/truetype/lato
           python tests/bh_statement_render_test.py /usr/share/fonts/truetype/lato
+
+  template-browser:
+    if: github.ref == 'refs/heads/feature/business-hub-invoice-templates'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring
+      - run: |
+          npm install --no-save playwright@1.51.1
+          npx playwright install --with-deps chromium
+          mkdir -p test-results
+          php -S 127.0.0.1:8098 > /tmp/bh-template-fixture.log 2>&1 &
+          for attempt in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/bh_template_browser_fixture.php >/dev/null && break; sleep 1; done
+          node tests/bh_template_browser_test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: invoice-template-gallery-screenshots
+          path: test-results/*.png
+          if-no-files-found: ignore
