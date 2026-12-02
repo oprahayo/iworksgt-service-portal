@@ -117,7 +117,8 @@ if(method_is('POST')) {
 }
 if($pilot) {
     $workspaces=bh_inv_workspaces($user);
-    if(!$wid&&$workspaces) $wid=(int)$workspaces[0]['id'];
+    $setupRequested=($_GET['setup']??'')==='1'&&!$wid;
+    if(!$wid&&$workspaces&&!$setupRequested) $wid=(int)$workspaces[0]['id'];
     if($wid) {
         try {$ws=bh_inv_workspace($user,$wid);}
         catch(Throwable $e){http_response_code(404);exit('Workspace not found.');}
