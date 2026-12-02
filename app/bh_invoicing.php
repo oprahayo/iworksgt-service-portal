@@ -1,0 +1,201 @@
+<?php
+declare(strict_types=1);
+
+/** Separate customer sales invoicing, initially restricted to an explicit pilot. */
+function bh_inv_pilot(array $user): bool {
+    $id=iw_bh_require_client($user);
+    $cfg=app_config()['business_hub_invoicing'] ?? [];
+    return ($cfg['pilot_enabled'] ?? false) === true
+        && in_array($id,array_map('intval',(array)($cfg['pilot_client_ids'] ?? [])),true);
+}
+function bh_inv_ready(): bool {
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts'] as $table)
+        if (!schema_table_exists($table)) return false;
+    return true;
+}
+function bh_inv_text(mixed $v,int $limit,bool $required=true): string {
+    if (!is_string($v)) throw new InvalidArgumentException('Invalid text.');
+    $v=trim($v);
+    if (($required && $v==='') || mb_strlen($v)>$limit || preg_match('/[\x00-\x1f\x7f]/u',$v)!==0)
+        throw new InvalidArgumentException('Check the text length and required fields.');
+    return $v;
+}
+function bh_inv_scaled(mixed $v,int $digits,int $max): int {
+    if (!is_string($v) && !is_int($v)) throw new InvalidArgumentException('Enter a valid number.');
+    $v=trim((string)$v);
+    if (!preg_match('/^\d{1,12}(?:\.\d{1,'.$digits.'})?$/D',$v)) throw new InvalidArgumentException('Enter a valid decimal amount.');
+    [$a,$b]=array_pad(explode('.',$v,2),2,'');
+    $n=(int)$a*(10**$digits)+(int)str_pad($b,$digits,'0');
+    if ($n>$max) throw new InvalidArgumentException('Amount is too large.');
+    return $n;
+}
+function bh_inv_round(int $n,int $d): int {
+    if ($n<0 || $d<1) throw new InvalidArgumentException('Invalid calculation.');
+    return intdiv($n+intdiv($d,2),$d);
+}
+function bh_inv_totals(array $lines,string $mode,int $bps): array {
+    if (!in_array($mode,['none','exclusive','inclusive'],true) || $bps<0 || $bps>10000 || count($lines)>50)
+        throw new InvalidArgumentException('Invalid tax or invoice lines.');
+    $net=0;$tax=0;$total=0;$out=[];
+    foreach($lines as $l) {
+        $qty=$l['quantity_milli'] ?? null;$price=$l['unit_minor'] ?? null;
+        if (!is_int($qty)||!is_int($price)||$qty<1||$qty>1000000||$price<0||$price>1000000000)
+            throw new InvalidArgumentException('Invalid quantity or price.');
+        $gross=bh_inv_round($qty*$price,1000);
+        $t=$mode==='none'?0:bh_inv_round($gross*$bps,$mode==='inclusive'?10000+$bps:10000);
+        $n=$mode==='inclusive'?$gross-$t:$gross;
+        $out[]=$l+['net_minor'=>$n,'tax_minor'=>$t,'total_minor'=>$n+$t];
+        $net+=$n;$tax+=$t;$total+=$n+$t;
+    }
+    return ['lines'=>$out,'net_minor'=>$net,'tax_minor'=>$tax,'total_minor'=>$total];
+}
+function bh_inv_date(string $value): DateTimeImmutable {
+    $date=iw_bh_date($value);
+    if (!$date || $date->format('Y')<'1900'||$date->format('Y')>'2200') throw new InvalidArgumentException('Enter a valid invoice date.');
+    return $date;
+}
+function bh_inv_due(string $issue,mixed $term,string $custom=''): string {
+    $date=bh_inv_date($issue);
+    if ($term==='custom') {
+        $due=bh_inv_date($custom);
+        if ($due<$date) throw new InvalidArgumentException('Due date cannot precede invoice date.');
+        return $due->format('Y-m-d');
+    }
+    if (!in_array((string)$term,['0','5','7','15','30','60'],true)) throw new InvalidArgumentException('Invalid payment term.');
+    return $date->modify('+'.(int)$term.' days')->format('Y-m-d');
+}
+function bh_inv_workspaces(array $user): array {
+    return db_all('SELECT * FROM bh_inv_workspaces WHERE client_id=:client ORDER BY name,id',['client'=>iw_bh_require_client($user)]);
+}
+function bh_inv_workspace(array $user,int $id): array {
+    $row=db_one('SELECT * FROM bh_inv_workspaces WHERE id=:id AND client_id=:client',['id'=>$id,'client'=>iw_bh_require_client($user)]);
+    if (!$row) throw new RuntimeException('Workspace not found.',404);
+    return $row;
+}
+function bh_inv_create_workspace(array $user,array $input): int {
+    $client=iw_bh_require_client($user);
+    $company=(int)($input['company_id']??0);
+    if ($company) {
+        $record=iw_bh_company($user,$company);
+        if (!$record) throw new RuntimeException('Business not found.',404);
+        $name=$record['name'];$key='company:'.$company;
+    } else {
+        $name=bh_inv_text($input['name']??'',200);
+        $key='trading:'.hash('sha256',mb_strtolower($name));
+    }
+    db_execute('INSERT INTO bh_inv_workspaces (client_id,company_id,name,identity_key) VALUES (:client,:company,:name,:identity) ON DUPLICATE KEY UPDATE id=id',
+        ['client'=>$client,'company'=>$company?:null,'name'=>$name,'identity'=>$key]);
+    $row=db_one('SELECT id FROM bh_inv_workspaces WHERE client_id=:client AND identity_key=:identity',['client'=>$client,'identity'=>$key]);
+    return (int)$row['id'];
+}
+function bh_inv_customer_data(array $input): array {
+    $name=bh_inv_text($input['name']??'',180);
+    $phone=bh_inv_text($input['phone']??'',40,false);
+    $email=bh_inv_text($input['email']??'',254,false);
+    if ($phone!==''&&!preg_match('/^\+?[0-9 ()-]{5,40}$/D',$phone)) throw new InvalidArgumentException('Enter a valid phone number.');
+    if ($email!==''&&!filter_var($email,FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Enter a valid email address.');
+    return compact('name','phone','email');
+}
+function bh_inv_add_customer(array $user,int $wid,array $input): array {
+    bh_inv_workspace($user,$wid);
+    $data=bh_inv_customer_data($input);
+    db_execute('INSERT INTO bh_inv_customers (workspace_id,name,phone,email) VALUES (:wid,:name,:phone,:email)',['wid'=>$wid]+$data);
+    return ['id'=>db_last_id()]+$data;
+}
+function bh_inv_add_item(array $user,int $wid,array $input): array {
+    bh_inv_workspace($user,$wid);
+    $name=bh_inv_text($input['name']??'',200);
+    $minor=bh_inv_scaled($input['price']??'',2,1000000000);
+    db_execute('INSERT INTO bh_inv_items (workspace_id,name,unit_minor) VALUES (:wid,:name,:price)',['wid'=>$wid,'name'=>$name,'price'=>$minor]);
+    return ['id'=>db_last_id(),'name'=>$name,'unit_minor'=>$minor];
+}
+function bh_inv_list(array $user,int $wid,string $kind): array {
+    bh_inv_workspace($user,$wid);
+    $queries=[
+        'customers'=>'SELECT id,name,phone,email FROM bh_inv_customers WHERE workspace_id=:wid ORDER BY name,id',
+        'items'=>'SELECT id,name,unit_minor FROM bh_inv_items WHERE workspace_id=:wid ORDER BY name,id',
+        'drafts'=>'SELECT id,customer_name,issue_on,due_on,total_minor,updated_at FROM bh_inv_drafts WHERE workspace_id=:wid ORDER BY updated_at DESC,id DESC'
+    ];
+    if (!isset($queries[$kind])) throw new InvalidArgumentException('Invalid list.');
+    return db_all($queries[$kind],['wid'=>$wid]);
+}
+function bh_inv_defaults(array $user,int $wid,array $input): void {
+    bh_inv_workspace($user,$wid);
+    $mode=(string)($input['tax_mode']??'none');
+    $rate=bh_inv_scaled($input['tax_rate']??'0',2,10000);
+    $term=(string)($input['term']??'15');
+    $template=(string)($input['template']??'professional');
+    $color=(string)($input['color']??'#EA580C');
+    if(!in_array($mode,['none','exclusive','inclusive'],true)||!in_array($term,['0','5','7','15','30','60'],true)
+       ||!in_array($template,['professional','merchandise','minimal'],true)||!preg_match('/^#[a-fA-F0-9]{6}$/D',$color))
+        throw new InvalidArgumentException('Invalid invoice defaults.');
+    db_execute('UPDATE bh_inv_workspaces SET tax_mode=:mode,tax_bps=:rate,default_term=:term,template=:template,accent_color=:color WHERE id=:wid AND client_id=:client',
+        ['mode'=>$mode,'rate'=>$mode==='none'?0:$rate,'term'=>(int)$term,'template'=>$template,'color'=>$color,'wid'=>$wid,'client'=>iw_bh_require_client($user)]);
+}
+function bh_inv_draft(array $user,int $wid,int $id): ?array {
+    bh_inv_workspace($user,$wid);
+    return db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid',['id'=>$id,'wid'=>$wid]);
+}
+function bh_inv_save_draft(array $user,int $wid,array $input): int {
+    $ws=bh_inv_workspace($user,$wid);
+    $id=(int)($input['draft_id']??0);
+    $customer=db_one('SELECT id,name FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',
+        ['id'=>(int)($input['customer_id']??0),'wid'=>$wid]);
+    if (!$customer) throw new InvalidArgumentException('Select a customer.');
+    $issue=bh_inv_date((string)($input['issue_on']??''))->format('Y-m-d');
+    $due=bh_inv_due($issue,$input['term']??'custom',(string)($input['due_on']??''));
+    $lines=$input['lines']??[];
+    if(!is_array($lines)||!$lines||count($lines)>50) throw new InvalidArgumentException('Add between 1 and 50 items.');
+    $clean=[];
+    foreach($lines as $line) {
+        if(!is_array($line)) throw new InvalidArgumentException('Invalid line item.');
+        $item=(int)($line['item_id']??0);
+        if($item&&!db_one('SELECT id FROM bh_inv_items WHERE id=:id AND workspace_id=:wid',['id'=>$item,'wid'=>$wid]))
+            throw new InvalidArgumentException('Select an item belonging to this business.');
+        $clean[]=['item_id'=>$item?:null,'description'=>bh_inv_text($line['description']??'',300),
+            'quantity_milli'=>bh_inv_scaled($line['quantity']??'',3,1000000),
+            'unit_minor'=>bh_inv_scaled($line['price']??'',2,1000000000)];
+    }
+    $mode=(string)($input['tax_mode']??$ws['tax_mode']);
+    $bps=bh_inv_scaled($input['tax_rate']??number_format((int)$ws['tax_bps']/100,2,'.',''),2,10000);
+    $tot=bh_inv_totals($clean,$mode,$bps);
+    $notes=bh_inv_text($input['notes']??'',1000,false);
+    $p=['wid'=>$wid,'customer'=>(int)$customer['id'],'name'=>$customer['name'],'issue'=>$issue,'due'=>$due,
+        'lines'=>json_encode($tot['lines'],JSON_THROW_ON_ERROR),'mode'=>$mode,'bps'=>$bps,'net'=>$tot['net_minor'],'tax'=>$tot['tax_minor'],'total'=>$tot['total_minor'],'notes'=>$notes];
+    if($id) {
+        if(!bh_inv_draft($user,$wid,$id)) throw new RuntimeException('Draft not found.',404);
+        db_execute('UPDATE bh_inv_drafts SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid',$p+['id'=>$id]);
+        return $id;
+    }
+    db_execute('INSERT INTO bh_inv_drafts (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes)',$p);
+    return db_last_id();
+}
+function bh_inv_schema(): void {
+    if(!iworks_schema_mutation_allowed()) throw new RuntimeException('Controlled migration required.');
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_workspaces (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, client_id INT UNSIGNED NOT NULL, company_id INT UNSIGNED NULL,
+        name VARCHAR(200) NOT NULL, identity_key VARCHAR(80) NOT NULL,
+        tax_mode VARCHAR(12) NOT NULL DEFAULT 'none', tax_bps SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        default_term SMALLINT UNSIGNED NOT NULL DEFAULT 15, template VARCHAR(24) NOT NULL DEFAULT 'professional',
+        accent_color CHAR(7) NOT NULL DEFAULT '#EA580C', created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY bh_inv_identity(client_id,identity_key), KEY bh_inv_owner(client_id,id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_customers (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL, name VARCHAR(180) NOT NULL,
+        phone VARCHAR(40) NOT NULL DEFAULT '', email VARCHAR(254) NOT NULL DEFAULT '',
+        KEY bh_inv_customer_scope(workspace_id,name), CONSTRAINT bh_inv_customer_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_items (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL, name VARCHAR(200) NOT NULL,
+        unit_minor BIGINT UNSIGNED NOT NULL, KEY bh_inv_item_scope(workspace_id,name),
+        CONSTRAINT bh_inv_item_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_drafts (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL, customer_id INT UNSIGNED NOT NULL,
+        customer_name VARCHAR(180) NOT NULL, issue_on DATE NOT NULL, due_on DATE NOT NULL, lines_json LONGTEXT NOT NULL,
+        tax_mode VARCHAR(12) NOT NULL, tax_bps SMALLINT UNSIGNED NOT NULL, net_minor BIGINT UNSIGNED NOT NULL,
+        tax_minor BIGINT UNSIGNED NOT NULL, total_minor BIGINT UNSIGNED NOT NULL, notes VARCHAR(1000) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY bh_inv_draft_scope(workspace_id,updated_at), CONSTRAINT bh_inv_draft_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}

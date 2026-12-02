@@ -1,0 +1,23 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/app/business_hub.php';
+require dirname(__DIR__).'/app/bh_invoicing.php';
+function expect_bh($expected,$actual):void { if($expected!==$actual) throw new RuntimeException('Expected '.var_export($expected,true).' got '.var_export($actual,true)); }
+expect_bh(1075000,bh_inv_totals([['quantity_milli'=>1000,'unit_minor'=>1000000]],'exclusive',750)['total_minor']);
+$incl=bh_inv_totals([['quantity_milli'=>1000,'unit_minor'=>1075000]],'inclusive',750);
+expect_bh(1000000,$incl['net_minor']);expect_bh(75000,$incl['tax_minor']);expect_bh(1075000,$incl['total_minor']);
+expect_bh(15001,bh_inv_totals([['quantity_milli'=>1500,'unit_minor'=>10001]],'none',0)['total_minor']-1); // 15001.5 rounds to 15002
+expect_bh(15002,bh_inv_totals([['quantity_milli'=>1500,'unit_minor'=>10001]],'none',0)['total_minor']);
+expect_bh('2028-02-29',bh_inv_due('2028-02-24','5'));
+expect_bh('2026-12-17',bh_inv_due('2026-12-02','15'));
+expect_bh('2026-12-02',bh_inv_due('2026-12-02','0'));
+expect_bh('2026-12-25',bh_inv_due('2026-12-02','custom','2026-12-25'));
+expect_bh(['name'=>'Walk-in','phone'=>'','email'=>''],bh_inv_customer_data(['name'=>'Walk-in']));
+expect_bh('john@example.com',bh_inv_customer_data(['name'=>'John','email'=>'john@example.com'])['email']);
+expect_bh('+34 600 000 000',bh_inv_customer_data(['name'=>'John','phone'=>'+34 600 000 000'])['phone']);
+expect_bh(12345,bh_inv_scaled('123.45',2,1000000000));
+foreach(['-1','1e4','1.999','999999999999'] as $invalid) {
+    try { bh_inv_scaled($invalid,2,1000000000);throw new LogicException('Invalid decimal accepted'); } catch(InvalidArgumentException $e){}
+}
+try { bh_inv_due('2026-12-02','custom','2026-12-01');throw new LogicException('Invalid due date accepted'); } catch(InvalidArgumentException $e){}
+echo "PASS: invoice integer totals, tax-inclusive/exclusive, dates and optional customer contacts.\n";
