@@ -272,3 +272,14 @@ bh_assert($previous['opening_minor']===0&&$previous['closing_minor']===80000,'Hi
 try{bh_statement_get($two,$w1,(int)$sc['id'],$sd,$sd);throw new LogicException('Foreign workspace statement');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Workspace isolation');}
 try{bh_statement_get($one,$w1,(int)$c2['id'],$sd,$sd);throw new LogicException('Foreign customer statement');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Customer isolation');}
 echo "PASS: customer statement opening, payment reversal history, draft exclusion and workspace isolation.\n";
+
+$originalStatementInvoice=bh_inv_issued($one,$w1,$sf)['snapshot_json'];
+foreach(['executive','studio','classic'] as $template){
+ bh_inv_defaults($one,$w1,['tax_mode'=>'none','tax_rate'=>'0','term'=>'15','template'=>$template,'color'=>'#126688']);
+ $ti=bh_inv_save_draft($one,$w1,$sp);$tr=bh_inv_draft($one,$w1,$ti);
+ $tf=bh_inv_issue($one,$w1,$ti,bh_inv_issue_review($tr,bh_inv_workspace($one,$w1),bh_inv_customer_data($sc),bh_inv_logo($w1)));
+ $ts=json_decode(bh_inv_issued($one,$w1,$tf)['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+ bh_assert($ts['business']['template']===$template&&$ts['total_minor']===100000,'New template persisted or total changed');
+}
+bh_assert(bh_inv_issued($one,$w1,$sf)['snapshot_json']===$originalStatementInvoice,'New default changed issued invoice');
+echo "PASS: new template defaults persist without changing earlier issued snapshots.\n";
