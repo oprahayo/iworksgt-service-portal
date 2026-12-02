@@ -30,6 +30,17 @@ if(method_is('POST')) {
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
         elseif($action==='logo') { bh_inv_save_logo($user,$wid,$_FILES['logo']??[]);$result=[]; }
         elseif($action==='remove_logo') { bh_inv_remove_logo($user,$wid);$result=[]; }
+        elseif($action==='schedule_create') {
+            if(($_POST['confirm_schedule']??'')!=='1')throw new InvalidArgumentException('Confirm recurring draft generation.');
+            bh_inv_schedule_create($user,$wid,(int)($_POST['issued_id']??0),$_POST);
+            flash('success','Recurring schedule saved. Drafts only; no automatic sending or debit.');
+            redirect(bh_inv_link($wid,'recurring'));
+        }
+        elseif($action==='schedule_pause'||$action==='schedule_resume') {
+            bh_inv_schedule_toggle($user,$wid,(int)($_POST['schedule_id']??0),$action==='schedule_resume');
+            flash('success','Schedule updated.');
+            redirect(bh_inv_link($wid,'recurring'));
+        }
         elseif($action==='record_payment'||$action==='reverse_payment') {
             $id=(int)($_POST['issued_id']??0);
             if($action==='record_payment'){
@@ -129,7 +140,8 @@ if($pilot) {
             $shareStatus=bh_inv_share_status($user,$wid,(int)$issued['id']);
             $shareLink=$shareStatus?flash('bh_share_'.$wid.'_'.(int)$issued['id']):null;
         }
-        if($tab==='invoices') $drafts=bh_inv_list($user,$wid,'drafts');
+        if($tab==='invoices'||$tab==='reminders') $drafts=bh_inv_list($user,$wid,'drafts');
+        if($tab==='recurring') $schedules=bh_inv_schedules($user,$wid);
     }
     $companies=iw_bh_list($user);
 }

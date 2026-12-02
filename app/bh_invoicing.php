@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -411,6 +411,78 @@ function bh_inv_occurrence(string $start,string $frequency,int $index):string {
     $month=$date->modify('first day of this month')->modify('+'.($months*$index).' months');
     return $month->setDate((int)$month->format('Y'),(int)$month->format('m'),min((int)$date->format('d'),(int)$month->format('t')))->format('Y-m-d');
 }
+/** A recurring schedule copies an issued invoice into reviewable drafts only. */
+function bh_inv_schedule_create(array $user,int $wid,int $id,array $input):int {
+    $source=bh_inv_issued($user,$wid,$id);
+    if(!$source)throw new RuntimeException('Invoice not found.',404);
+    $start=bh_inv_date((string)($input['start_on']??''))->format('Y-m-d');
+    if($start<bh_inv_today())throw new InvalidArgumentException('Choose today or a future first invoice date.');
+    $freq=(string)($input['frequency']??'');
+    bh_inv_occurrence($start,$freq,0);
+    $end=trim((string)($input['end_on']??''));
+    if($end!==''&&bh_inv_date($end)<bh_inv_date($start))throw new InvalidArgumentException('End date cannot precede first invoice date.');
+    $snapshot=json_decode($source['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    $term=(int)bh_inv_date($snapshot['issue_on'])->diff(bh_inv_date($snapshot['due_on']))->format('%r%a');
+    if($term<0||$term>365)throw new InvalidArgumentException('Recurring invoices require payment terms of 365 days or less.');
+    db_execute('INSERT INTO bh_inv_schedules(workspace_id,source_issued_id,frequency,start_on,end_on,next_on,term_days)
+        VALUES (:wid,:id,:freq,:start,:end,:next,:term) ON DUPLICATE KEY UPDATE id=id',
+        ['wid'=>$wid,'id'=>$id,'freq'=>$freq,'start'=>$start,'end'=>$end?:null,'next'=>$start,'term'=>$term]);
+    return (int)db_one('SELECT id FROM bh_inv_schedules WHERE workspace_id=:wid AND source_issued_id=:id',['wid'=>$wid,'id'=>$id])['id'];
+}
+function bh_inv_schedules(array $user,int $wid):array {
+    bh_inv_workspace($user,$wid);
+    return db_all('SELECT s.*,i.invoice_number,d.customer_name FROM bh_inv_schedules s
+        JOIN bh_inv_issued i ON i.id=s.source_issued_id AND i.workspace_id=s.workspace_id
+        JOIN bh_inv_drafts d ON d.id=i.draft_id WHERE s.workspace_id=:wid ORDER BY s.next_on,s.id',['wid'=>$wid]);
+}
+function bh_inv_schedule_toggle(array $user,int $wid,int $sid,bool $resume):void {
+    bh_inv_workspace($user,$wid);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $s=db_one('SELECT * FROM bh_inv_schedules WHERE workspace_id=:wid AND id=:sid FOR UPDATE',['wid'=>$wid,'sid'=>$sid]);
+        if(!$s)throw new RuntimeException('Schedule not found.',404);
+        if($resume&&($s['state']==='finished'||($s['end_on']&&$s['next_on']>$s['end_on'])))throw new InvalidArgumentException('This schedule has ended.');
+        if($s['state']!=='finished')db_execute('UPDATE bh_inv_schedules SET state=:state WHERE id=:sid AND workspace_id=:wid',['state'=>$resume?'active':'paused','sid'=>$sid,'wid'=>$wid]);
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+/** Caller must verify the account's pilot entitlement before worker invocation.
+ * A transaction links each occurrence to its draft and advances the cursor.
+ */
+function bh_inv_generate_occurrence(array $user,int $wid,int $sid,string $today):?int {
+    bh_inv_workspace($user,$wid);bh_inv_date($today);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $s=db_one('SELECT * FROM bh_inv_schedules WHERE workspace_id=:wid AND id=:sid FOR UPDATE',['wid'=>$wid,'sid'=>$sid]);
+        if(!$s)throw new RuntimeException('Schedule not found.',404);
+        if($s['state']!=='active'||$s['next_on']>$today){$pdo->commit();return null;}
+        if($s['end_on']&&$s['next_on']>$s['end_on']){
+            db_execute("UPDATE bh_inv_schedules SET state='finished' WHERE id=:sid",['sid'=>$sid]);$pdo->commit();return null;
+        }
+        $index=(int)$s['next_index'];$date=bh_inv_occurrence($s['start_on'],$s['frequency'],$index);
+        if($date!==$s['next_on'])throw new RuntimeException('Schedule cursor mismatch.');
+        $old=db_one('SELECT draft_id FROM bh_inv_occurrences WHERE schedule_id=:sid AND occurrence_no=:n',['sid'=>$sid,'n'=>$index]);
+        if($old)throw new RuntimeException('Duplicate recurrence cursor. Review schedule.');
+        $source=bh_inv_issued($user,$wid,(int)$s['source_issued_id']);
+        if(!$source)throw new RuntimeException('Source invoice not found.');
+        $original=bh_inv_draft($user,$wid,(int)$source['draft_id']);
+        if(!$original)throw new RuntimeException('Source draft not found.');
+        $snapshot=json_decode($source['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+        // Keep the issued prices and descriptions; do not silently apply updated catalogue prices.
+        $lines=array_map(static fn(array $l)=>['item_id'=>0,'description'=>$l['description'],
+            'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
+        $due=bh_inv_date($date)->modify('+'.(int)$s['term_days'].' days')->format('Y-m-d');
+        $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$date,'term'=>'custom','due_on'=>$due,
+            'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]);
+        db_execute('INSERT INTO bh_inv_occurrences(schedule_id,occurrence_no,occurs_on,draft_id) VALUES (:sid,:n,:date,:draft)',
+            ['sid'=>$sid,'n'=>$index,'date'=>$date,'draft'=>$draft]);
+        $next=$index<1200?bh_inv_occurrence($s['start_on'],$s['frequency'],$index+1):$date;
+        $state=$index>=1200||($s['end_on']&&$next>$s['end_on'])?'finished':'active';
+        db_execute('UPDATE bh_inv_schedules SET next_index=:n,next_on=:next,state=:state WHERE id=:sid',
+            ['n'=>$index+1,'next'=>$next,'state'=>$state,'sid'=>$sid]);
+        $pdo->commit();return $draft;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
 function bh_inv_schema(): void {
     if(!iworks_schema_mutation_allowed()) throw new RuntimeException('Controlled migration required.');
     db_execute("CREATE TABLE IF NOT EXISTS bh_inv_workspaces (
@@ -465,5 +537,21 @@ function bh_inv_schema(): void {
         reversed_at DATETIME NULL, reversed_by INT UNSIGNED NULL, reversal_reason VARCHAR(250) NULL,
         UNIQUE KEY bh_inv_payment_once(issued_id,request_key), KEY bh_inv_payment_balance(issued_id,reversed_at),
         CONSTRAINT bh_inv_payment_invoice FOREIGN KEY(issued_id) REFERENCES bh_inv_issued(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_schedules (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL, source_issued_id INT UNSIGNED NOT NULL,
+        frequency VARCHAR(16) NOT NULL, start_on DATE NOT NULL, end_on DATE NULL, next_on DATE NOT NULL,
+        next_index INT UNSIGNED NOT NULL DEFAULT 0, term_days SMALLINT UNSIGNED NOT NULL,
+        state VARCHAR(16) NOT NULL DEFAULT 'active', created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY bh_inv_schedule_source(workspace_id,source_issued_id), KEY bh_inv_schedule_due(state,next_on),
+        CONSTRAINT bh_inv_schedule_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id),
+        CONSTRAINT bh_inv_schedule_source_fk FOREIGN KEY(source_issued_id) REFERENCES bh_inv_issued(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_occurrences (
+        schedule_id INT UNSIGNED NOT NULL, occurrence_no INT UNSIGNED NOT NULL, occurs_on DATE NOT NULL,
+        draft_id INT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(schedule_id,occurrence_no), UNIQUE KEY bh_inv_occurrence_date(schedule_id,occurs_on), UNIQUE KEY bh_inv_occurrence_draft(draft_id),
+        CONSTRAINT bh_inv_occurrence_schedule FOREIGN KEY(schedule_id) REFERENCES bh_inv_schedules(id),
+        CONSTRAINT bh_inv_occurrence_draft_fk FOREIGN KEY(draft_id) REFERENCES bh_inv_drafts(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

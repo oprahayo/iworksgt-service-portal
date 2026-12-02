@@ -4,6 +4,7 @@ on:
     paths:
       - 'app/business_hub.php'
       - 'app/bh_invoicing.php'
+      - 'scripts/run_bh_recurring.php'
       - 'app/bh_invoice_exports.php'
       - 'business-invoice-export.php'
       - 'business-invoice-share.php'
@@ -59,6 +60,7 @@ jobs:
           php tests/business_hub_status_test.php
           php tests/business_hub_storage_test.php
           php -l app/bh_invoicing.php
+          php -l scripts/run_bh_recurring.php
           php -l app/bh_invoice_exports.php
           php -l business-invoice-export.php
           php -l business-invoice-share.php

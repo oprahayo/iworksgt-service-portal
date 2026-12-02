@@ -115,3 +115,18 @@ bh_assert(bh_inv_payment_total($issued)===500000,'Duplicate reversal');
 bh_assert(count(bh_inv_payment_rows($one,$w1,$issued))===2,'Audit row deleted');
 bh_assert(bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Payment changed invoice document');
 echo "PASS: partial/full payments, replay safety, overpayment rejection, owner isolation and reversal history.\n";
+
+$start=bh_inv_today();
+$sid=bh_inv_schedule_create($one,$w1,$issued,['start_on'=>$start,'frequency'=>'monthly']);
+bh_assert(bh_inv_schedule_create($one,$w1,$issued,['start_on'=>$start,'frequency'=>'weekly'])===$sid,'Duplicate schedule');
+$recurring=bh_inv_generate_occurrence($one,$w1,$sid,$start);
+bh_assert($recurring!==null&&(int)bh_inv_draft($one,$w1,$recurring)['total_minor']===1075000,'Recurring draft snapshot total');
+bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$start)===null,'Duplicate recurrence');
+$next=bh_inv_occurrence($start,'monthly',1);
+bh_inv_schedule_toggle($one,$w1,$sid,false);
+bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$next)===null,'Paused schedule generated invoice');
+bh_inv_schedule_toggle($one,$w1,$sid,true);
+bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$next)!==null,'Resumed schedule failed');
+try{bh_inv_schedule_toggle($two,$w2,$sid,false);throw new LogicException('Foreign schedule');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Schedule isolation');}
+bh_assert(count(bh_inv_schedules($one,$w1))===1,'Duplicate schedule persisted');
+echo "PASS: recurring draft generation, cursor dedupe, pause/resume and tenant isolation.\n";
