@@ -68,13 +68,7 @@ if ($isAcademyTraining) {
 }
 if ($isWebsiteBuild) {
     require_once __DIR__ . '/../app/launch_packages.php';
-    // A public network hint only affects which price examples appear.
-    // Actual paid invoices use the signed-in customer's country.
-    $countryHint = strtoupper(trim((string) ($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
-    $customer = function_exists('current_user') ? current_user() : null;
-    $hintCurrency = $customer && is_array($customer)
-        ? (iworks_client_country_currency($customer) ?: 'NGN')
-        : ($countryHint !== '' && $countryHint !== 'NG' && $countryHint !== 'XX' ? 'USD' : 'NGN');
+    $hintCurrency = iworks_catalogue_market_currency();
     $websitePackages = iworks_website_package_options($hintCurrency);
 }
 $scumlExampleData = '';
