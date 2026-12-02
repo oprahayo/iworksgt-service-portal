@@ -19,6 +19,7 @@ function bh_inv_pilot(array $user): bool {
 function bh_inv_ready(): bool {
     foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details','bh_inv_estimates','bh_inv_estimate_issued','bh_inv_tax_profiles'] as $table)
         if (!schema_table_exists($table)) return false;
+    foreach(['bh_inv_workspaces','bh_inv_drafts','bh_inv_estimates'] as $table)if(!bh_inv_document_column_exists($table))return false;
     return true;
 }
 function bh_inv_text(mixed $v,int $limit,bool $required=true): string {
@@ -270,8 +271,39 @@ function bh_inv_tax_profile_archive(array $user,int $wid,int $id):void {
         $pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
+/** Document presentation only. All financial fields remain independent. */
+function bh_inv_document_fields():array {
+    return ['invoice_title'=>['Invoice title',32,'INVOICE'],'estimate_title'=>['Estimate title',32,'ESTIMATE'],
+        'subtitle'=>['Subtitle',80,''],'business_address'=>['Business address',180,''],
+        'business_contact'=>['Business contact',100,''],'tax_number'=>['Tax registration number',60,''],
+        'payment_instructions'=>['Payment instructions',600,''],'footer'=>['Footer message',200,''],
+        'default_notes'=>['Default notes',1000,''],'column_description'=>['Description column',20,'Description'],
+        'column_quantity'=>['Quantity column',12,'Qty'],'column_price'=>['Unit price column',16,'Unit price'],
+        'column_amount'=>['Amount column',16,'Amount']];
+}
+function bh_inv_document_settings(array $input):array {
+    $out=[];
+    foreach(bh_inv_document_fields() as $key=>[$label,$max,$default]){
+        $value=bh_inv_text($input[$key]??$default,$max,false);
+        $out[$key]=$value===''&&$default!==''?$default:$value;
+    }
+    return $out;
+}
+function bh_inv_document_read(mixed $json):array {
+    if($json===null||$json==='')return bh_inv_document_settings([]);
+    $data=json_decode((string)$json,true,512,JSON_THROW_ON_ERROR);
+    if(!is_array($data))throw new RuntimeException('Invalid document settings.');
+    return bh_inv_document_settings($data);
+}
+function bh_inv_document_snapshot(array $snapshot):array {
+    return bh_inv_document_settings(is_array($snapshot['document_settings']??null)?$snapshot['document_settings']:[]);
+}
+function bh_inv_document_column_exists(string $table):bool {
+    return db_one('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:table AND COLUMN_NAME=:column',['table'=>$table,'column'=>'document_settings_json'])!==null;
+}
 function bh_inv_defaults(array $user,int $wid,array $input): void {
-    bh_inv_workspace($user,$wid);
+    $ws=bh_inv_workspace($user,$wid);
+    $document=isset($input['document_settings'])?bh_inv_document_settings((array)$input['document_settings']):bh_inv_document_read($ws['document_settings_json']??null);
     $mode=(string)($input['tax_mode']??'none');
     $rate=bh_inv_scaled($input['tax_rate']??'0',2,10000);
     $term=(string)($input['term']??'15');
@@ -280,8 +312,8 @@ function bh_inv_defaults(array $user,int $wid,array $input): void {
     if(!in_array($mode,['none','exclusive','inclusive'],true)||!in_array($term,['0','1','5','7','15','30','45','60','90'],true)
        ||!in_array($template,['professional','merchandise','minimal'],true)||!preg_match('/^#[a-fA-F0-9]{6}$/D',$color))
         throw new InvalidArgumentException('Invalid invoice defaults.');
-    db_execute('UPDATE bh_inv_workspaces SET tax_mode=:mode,tax_bps=:rate,default_term=:term,template=:template,accent_color=:color WHERE id=:wid AND client_id=:client',
-        ['mode'=>$mode,'rate'=>$mode==='none'?0:$rate,'term'=>(int)$term,'template'=>$template,'color'=>$color,'wid'=>$wid,'client'=>iw_bh_require_client($user)]);
+    db_execute('UPDATE bh_inv_workspaces SET tax_mode=:mode,tax_bps=:rate,default_term=:term,template=:template,accent_color=:color,document_settings_json=:document WHERE id=:wid AND client_id=:client',
+        ['mode'=>$mode,'rate'=>$mode==='none'?0:$rate,'term'=>(int)$term,'template'=>$template,'color'=>$color,'document'=>json_encode($document,JSON_THROW_ON_ERROR),'wid'=>$wid,'client'=>iw_bh_require_client($user)]);
 }
 function bh_inv_draft(array $user,int $wid,int $id): ?array {
     bh_inv_workspace($user,$wid);
@@ -290,7 +322,7 @@ function bh_inv_draft(array $user,int $wid,int $id): ?array {
 /** Revision hash covers persisted draft values, independent of timestamp granularity. */
 function bh_inv_revision(array $draft): string {
     $values=[];
-    foreach(['id','workspace_id','customer_id','customer_name','issue_on','due_on','lines_json','tax_mode','tax_bps','net_minor','tax_minor','total_minor','notes'] as $field)
+    foreach(['id','workspace_id','customer_id','customer_name','issue_on','due_on','lines_json','tax_mode','tax_bps','net_minor','tax_minor','total_minor','notes','document_settings_json'] as $field)
         $values[$field]=(string)($draft[$field]??'');
     return hash('sha256',json_encode($values,JSON_THROW_ON_ERROR));
 }
@@ -320,9 +352,11 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
     $discountMode=(string)($input['discount_mode']??'none');
     $discountValue=$discountMode==='none'?0:bh_inv_scaled($input['discount_value']??'',2,$discountMode==='percent'?10000:50000000000000);
     $tot=bh_inv_totals($clean,$mode,$bps,$discountMode,$discountValue);
-    $notes=bh_inv_text($input['notes']??'',1000,false);
+    $existingDocument=$id?db_one("SELECT document_settings_json FROM $table WHERE id=:id AND workspace_id=:wid",['id'=>$id,'wid'=>$wid]):null;
+    $document=isset($input['document_settings'])?bh_inv_document_settings((array)$input['document_settings']):bh_inv_document_read($id?($existingDocument['document_settings_json']??null):($ws['document_settings_json']??null));
+    $notes=bh_inv_text($input['notes']??($id?'':$document['default_notes']),1000,false);
     $p=['wid'=>$wid,'customer'=>(int)$customer['id'],'name'=>$customer['name'],'issue'=>$issue,'due'=>$due,
-        'lines'=>json_encode($tot['lines'],JSON_THROW_ON_ERROR),'mode'=>$mode,'bps'=>$bps,'net'=>$tot['net_minor'],'tax'=>$tot['tax_minor'],'total'=>$tot['total_minor'],'notes'=>$notes];
+        'lines'=>json_encode($tot['lines'],JSON_THROW_ON_ERROR),'mode'=>$mode,'bps'=>$bps,'net'=>$tot['net_minor'],'tax'=>$tot['tax_minor'],'total'=>$tot['total_minor'],'notes'=>$notes,'document'=>json_encode($document,JSON_THROW_ON_ERROR)];
     if($id) {
         $pdo=db();$pdo->beginTransaction();
         try {
@@ -334,14 +368,14 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
             $revision=(string)($input['revision']??'');
             if(!hash_equals(bh_inv_revision($current),$revision))
                 throw new RuntimeException('This draft changed in another session. Reopen it before saving.',409);
-            db_execute("UPDATE $table SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid",$p+['id'=>$id]);
+            db_execute("UPDATE $table SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes,document_settings_json=:document WHERE id=:id AND workspace_id=:wid",$p+['id'=>$id]);
             $saved=db_one("SELECT * FROM $table WHERE id=:id AND workspace_id=:wid",['id'=>$id,'wid'=>$wid]);
             if(!$saved) throw new RuntimeException('Draft save could not be verified.');
             $savedRevision=bh_inv_revision($saved);
             $pdo->commit();return $id;
         } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();throw $e; }
     }
-    db_execute("INSERT INTO $table (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes)",$p);
+    db_execute("INSERT INTO $table (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes,document_settings_json) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes,:document)",$p);
     return db_last_id();
 }
 /** Estimates are separate from invoices and never count as sales or receivables. */
@@ -364,7 +398,7 @@ function bh_inv_convert_estimate(array $user,int $wid,int $id,string $revision):
         if($est['due_on']<$today)throw new InvalidArgumentException('This estimate has expired. Update its validity before converting.');
         $lines=array_map(static fn(array $l)=>bh_inv_line_input($l),json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR));
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$est['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
-            'lines'=>$lines,'tax_mode'=>$est['tax_mode'],'tax_rate'=>number_format($est['tax_bps']/100,2,'.',''),'notes'=>$est['notes']]+bh_inv_discount_spec(json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR)));
+            'lines'=>$lines,'tax_mode'=>$est['tax_mode'],'tax_rate'=>number_format($est['tax_bps']/100,2,'.',''),'notes'=>$est['notes'],'document_settings'=>bh_inv_document_read($est['document_settings_json']??null)]+bh_inv_discount_spec(json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR)));
         db_execute('UPDATE bh_inv_estimates SET converted_draft_id=:draft WHERE id=:id AND workspace_id=:wid',['draft'=>$draft,'id'=>$id,'wid'=>$wid]);
         $pdo->commit();return $draft;
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
@@ -470,7 +504,7 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision,bool $estima
         $number=($estimate?'EST-':'INV-').str_pad((string)$seq,5,'0',STR_PAD_LEFT);
         $snapshot=['version'=>1,'currency'=>'NGN','number'=>$number,'business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template'],'logo'=>base64_encode($logo)],
             'customer'=>$customer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
-            'notes'=>$draft['notes']]+$totals;
+            'notes'=>$draft['notes'],'document_settings'=>bh_inv_document_read($draft['document_settings_json']??null)]+$totals;
         if($estimate)$snapshot['document_type']='estimate';
         db_execute("INSERT INTO $issuedTable (workspace_id,draft_id,sequence_no,invoice_number,snapshot_json,total_minor)
             VALUES (:wid,:draft,:seq,:number,:snapshot,:total)",['wid'=>$wid,'draft'=>$id,'seq'=>$seq,'number'=>$number,
@@ -488,7 +522,7 @@ function bh_inv_duplicate(array $user,int $wid,int $id): int {
     $ws=bh_inv_workspace($user,$wid);
     $lines=array_map(static fn(array $l)=>bh_inv_line_input($l),$snapshot['lines']);
     return bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
-        'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]+bh_inv_discount_spec($snapshot['lines']));
+        'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes'],'document_settings'=>bh_inv_document_snapshot($snapshot)]+bh_inv_discount_spec($snapshot['lines']));
 }
 /** Recipient links are bearer capabilities, not customer account access.
  * Store only the hash; rotation invalidates the previous link immediately.
@@ -676,7 +710,7 @@ function bh_inv_generate_occurrence(array $user,int $wid,int $sid,string $today)
         $lines=array_map(static fn(array $l)=>bh_inv_line_input($l,false),$snapshot['lines']);
         $due=bh_inv_date($date)->modify('+'.(int)$s['term_days'].' days')->format('Y-m-d');
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$date,'term'=>'custom','due_on'=>$due,
-            'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]+bh_inv_discount_spec($snapshot['lines']));
+            'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes'],'document_settings'=>bh_inv_document_snapshot($snapshot)]+bh_inv_discount_spec($snapshot['lines']));
         db_execute('INSERT INTO bh_inv_occurrences(schedule_id,occurrence_no,occurs_on,draft_id) VALUES (:sid,:n,:date,:draft)',
             ['sid'=>$sid,'n'=>$index,'date'=>$date,'draft'=>$draft]);
         $next=$index<1200?bh_inv_occurrence($s['start_on'],$s['frequency'],$index+1):$date;
@@ -789,4 +823,7 @@ function bh_inv_schema(): void {
         KEY bh_inv_tax_scope(workspace_id,archived_at,name),
         CONSTRAINT bh_inv_tax_workspace FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    foreach(['bh_inv_workspaces','bh_inv_drafts','bh_inv_estimates'] as $table){
+        if(!bh_inv_document_column_exists($table))db_execute("ALTER TABLE $table ADD COLUMN document_settings_json TEXT NULL");
+    }
 }
