@@ -33,6 +33,14 @@ with tempfile.TemporaryDirectory() as d:
     source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
     text=PdfReader(root/'invoice.pdf').pages[0].extract_text()
     assert 'Discount applied' in text and '9,675.00' in text
+    data['lines']=[row,dict(row,description='Included tax service',line_tax_mode='inclusive',line_tax_bps=1000,line_tax_label='Sample VAT',unit_minor=1100000,net_minor=1000000,tax_minor=100000,total_minor=1100000)]
+    data.update(net_minor=2000000,tax_minor=175000,total_minor=2175000)
+    source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
+    text=PdfReader(root/'invoice.pdf').pages[0].extract_text()
+    assert 'Item taxes' in text and 'Sample VAT 10% (included)' in text and '21,750.00' in text
+    data['lines'][1]['line_tax_bps']=1100;source.write_text(json.dumps(data))
+    try:render(source,root,fonts,'pdf');raise AssertionError('Changed item tax accepted')
+    except ValueError:pass
     data['lines']=[row]
     for key in ('net_minor','tax_minor','total_minor'):data[key]=row[key]
     (root/'invoice.png').unlink()
