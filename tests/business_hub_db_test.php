@@ -138,3 +138,16 @@ bh_assert($byMonth['2026-01']['received']===500000,'Receipts must use payment da
 $foreign=bh_inv_sales_series($two,$w2,'2026-12-02');
 bh_assert(array_sum(array_column($foreign,'invoiced'))===0&&array_sum(array_column($foreign,'received'))===0,'Chart leaked foreign data');
 echo "PASS: monthly chart tenant scope, actual recorded receipts and reversals.\n";
+
+$extra=bh_inv_add_item($one,$w1,['name'=>'Managed hosting','price'=>'3000','kind'=>'service','detail'=>"Storage\nEmail"]);
+bh_assert($extra['detail']==="Storage\nEmail",'Catalogue multiline detail');
+$copyPayload=$payload;$copyPayload['lines']=[['item_id'=>$extra['id'],'description'=>$extra['name'],'detail'=>$extra['detail'],'quantity'=>'1','price'=>'3000']];
+$detailDraft=bh_inv_save_draft($one,$w1,$copyPayload);
+$details=json_decode(bh_inv_draft($one,$w1,$detailDraft)['lines_json'],true);
+bh_inv_save_item($one,$w1,$extra['id'],['name'=>'Updated hosting','price'=>'4000','detail'=>'New details']);
+bh_assert($details[0]['detail']==="Storage\nEmail"&&json_decode(bh_inv_draft($one,$w1,$detailDraft)['lines_json'],true)===$details,'Catalogue update modified saved invoice');
+$edit=bh_inv_edit_customer($one,$w1,$c['id'],['name'=>'Updated client','email'=>'client@example.com']);
+bh_assert($edit['email']==='client@example.com'&&bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Customer edit changed issued snapshot');
+try{bh_inv_edit_customer($two,$w2,$c['id'],['name'=>'Not authorized']);throw new LogicException('Foreign customer edit');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Customer edit isolation');}
+try{bh_inv_save_item($two,$w2,$extra['id'],['name'=>'Not authorized','price'=>'0']);throw new LogicException('Foreign item edit');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Catalogue edit isolation');}
+echo "PASS: reusable item details, customer and catalogue edits, saved invoice preservation and owner isolation.\n";

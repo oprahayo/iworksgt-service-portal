@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -110,18 +110,49 @@ function bh_inv_add_customer(array $user,int $wid,array $input): array {
     db_execute('INSERT INTO bh_inv_customers (workspace_id,name,phone,email) VALUES (:wid,:name,:phone,:email)',['wid'=>$wid]+$data);
     return ['id'=>db_last_id()]+$data;
 }
+function bh_inv_edit_customer(array $user,int $wid,int $id,array $input):array {
+    bh_inv_workspace($user,$wid);$data=bh_inv_customer_data($input);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        if(!db_one('SELECT id FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]))throw new RuntimeException('Customer not found.',404);
+        db_execute('UPDATE bh_inv_customers SET name=:name,phone=:phone,email=:email WHERE id=:id AND workspace_id=:wid',$data+['id'=>$id,'wid'=>$wid]);
+        $pdo->commit();return ['id'=>$id]+$data;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_item_detail(mixed $value):string {
+    if(!is_string($value))throw new InvalidArgumentException('Invalid description.');
+    $value=trim(str_replace(["\r\n","\r"],"\n",$value));
+    if(mb_strlen($value)>600||substr_count($value,"\n")>12||preg_match('/[\x00-\x08\x0b-\x1f\x7f]/u',$value)!==0)
+        throw new InvalidArgumentException('Description must be at most 600 characters and 13 lines.');
+    return $value;
+}
 function bh_inv_add_item(array $user,int $wid,array $input): array {
+    return bh_inv_save_item($user,$wid,0,$input);
+}
+function bh_inv_save_item(array $user,int $wid,int $id,array $input):array {
     bh_inv_workspace($user,$wid);
-    $name=bh_inv_text($input['name']??'',200);
-    $minor=bh_inv_scaled($input['price']??'',2,1000000000);
-    db_execute('INSERT INTO bh_inv_items (workspace_id,name,unit_minor) VALUES (:wid,:name,:price)',['wid'=>$wid,'name'=>$name,'price'=>$minor]);
-    return ['id'=>db_last_id(),'name'=>$name,'unit_minor'=>$minor];
+    $name=bh_inv_text($input['name']??'',200);$minor=bh_inv_scaled($input['price']??'',2,1000000000);
+    $detail=bh_inv_item_detail($input['detail']??'');$kind=(string)($input['kind']??'service');
+    if(!in_array($kind,['product','service'],true))throw new InvalidArgumentException('Select product or service.');
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        if($id){
+            if(!db_one('SELECT id FROM bh_inv_items WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]))throw new RuntimeException('Item not found.',404);
+            db_execute('UPDATE bh_inv_items SET name=:name,unit_minor=:price WHERE id=:id AND workspace_id=:wid',['name'=>$name,'price'=>$minor,'id'=>$id,'wid'=>$wid]);
+        }else{
+            db_execute('INSERT INTO bh_inv_items (workspace_id,name,unit_minor) VALUES (:wid,:name,:price)',['wid'=>$wid,'name'=>$name,'price'=>$minor]);
+            $id=db_last_id();
+        }
+        db_execute('INSERT INTO bh_inv_item_details (item_id,detail,kind) VALUES (:id,:detail,:kind) ON DUPLICATE KEY UPDATE detail=VALUES(detail),kind=VALUES(kind)',
+            ['id'=>$id,'detail'=>$detail,'kind'=>$kind]);
+        $pdo->commit();return ['id'=>$id,'name'=>$name,'unit_minor'=>$minor,'detail'=>$detail,'kind'=>$kind];
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 function bh_inv_list(array $user,int $wid,string $kind): array {
     bh_inv_workspace($user,$wid);
     $queries=[
         'customers'=>'SELECT id,name,phone,email FROM bh_inv_customers WHERE workspace_id=:wid ORDER BY name,id',
-        'items'=>'SELECT id,name,unit_minor FROM bh_inv_items WHERE workspace_id=:wid ORDER BY name,id',
+        'items'=>"SELECT i.id,i.name,i.unit_minor,COALESCE(x.detail,'') AS detail,COALESCE(x.kind,'service') AS kind FROM bh_inv_items i LEFT JOIN bh_inv_item_details x ON x.item_id=i.id WHERE i.workspace_id=:wid ORDER BY i.name,i.id",
         'drafts'=>'SELECT d.id,d.customer_name,d.issue_on,d.due_on,d.total_minor,d.updated_at,i.id AS issued_id,i.invoice_number,COALESCE((SELECT SUM(p.amount_minor) FROM bh_inv_payments p WHERE p.issued_id=i.id AND p.reversed_at IS NULL),0) AS paid_minor FROM bh_inv_drafts d LEFT JOIN bh_inv_issued i ON i.draft_id=d.id AND i.workspace_id=d.workspace_id WHERE d.workspace_id=:wid ORDER BY d.updated_at DESC,d.id DESC'
     ];
     if (!isset($queries[$kind])) throw new InvalidArgumentException('Invalid list.');
@@ -167,7 +198,7 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
         $item=(int)($line['item_id']??0);
         if($item&&!db_one('SELECT id FROM bh_inv_items WHERE id=:id AND workspace_id=:wid',['id'=>$item,'wid'=>$wid]))
             throw new InvalidArgumentException('Select an item belonging to this business.');
-        $clean[]=['item_id'=>$item?:null,'description'=>bh_inv_text($line['description']??'',300),
+        $clean[]=['item_id'=>$item?:null,'description'=>bh_inv_text($line['description']??'',300),'detail'=>bh_inv_item_detail($line['detail']??''),
             'quantity_milli'=>bh_inv_scaled($line['quantity']??'',3,1000000),
             'unit_minor'=>bh_inv_scaled($line['price']??'',2,1000000000)];
     }
@@ -276,7 +307,7 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
             throw new RuntimeException('The draft, customer or branding changed. Review it again before issuing.',409);
         $lines=json_decode((string)$draft['lines_json'],true,512,JSON_THROW_ON_ERROR);
         // Recompute financial amounts from authoritative decimal quantities and prices.
-        $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],
+        $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],'detail'=>bh_inv_item_detail($l['detail']??''),
             'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']],$lines);
         if(!$clean)throw new InvalidArgumentException('Add at least one invoice item.');
         $totals=bh_inv_totals($clean,(string)$draft['tax_mode'],(int)$draft['tax_bps']);
@@ -303,7 +334,7 @@ function bh_inv_duplicate(array $user,int $wid,int $id): int {
     $snapshot=json_decode($issued['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
     $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
     $ws=bh_inv_workspace($user,$wid);
-    $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],
+    $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],'detail'=>$l['detail']??'',
         'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
     return bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
         'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]);
@@ -491,7 +522,7 @@ function bh_inv_generate_occurrence(array $user,int $wid,int $sid,string $today)
         if(!$original)throw new RuntimeException('Source draft not found.');
         $snapshot=json_decode($source['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
         // Keep the issued prices and descriptions; do not silently apply updated catalogue prices.
-        $lines=array_map(static fn(array $l)=>['item_id'=>0,'description'=>$l['description'],
+        $lines=array_map(static fn(array $l)=>['item_id'=>0,'description'=>$l['description'],'detail'=>$l['detail']??'',
             'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
         $due=bh_inv_date($date)->modify('+'.(int)$s['term_days'].' days')->format('Y-m-d');
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$date,'term'=>'custom','due_on'=>$due,
@@ -575,5 +606,9 @@ function bh_inv_schema(): void {
         PRIMARY KEY(schedule_id,occurrence_no), UNIQUE KEY bh_inv_occurrence_date(schedule_id,occurs_on), UNIQUE KEY bh_inv_occurrence_draft(draft_id),
         CONSTRAINT bh_inv_occurrence_schedule FOREIGN KEY(schedule_id) REFERENCES bh_inv_schedules(id),
         CONSTRAINT bh_inv_occurrence_draft_fk FOREIGN KEY(draft_id) REFERENCES bh_inv_drafts(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_item_details (
+        item_id INT UNSIGNED PRIMARY KEY, detail VARCHAR(600) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL DEFAULT 'service',
+        CONSTRAINT bh_inv_item_detail_fk FOREIGN KEY(item_id) REFERENCES bh_inv_items(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

@@ -74,7 +74,8 @@ def validate(data):
     sums=[0,0,0]
     for row in lines:
         q,p=int(row['quantity_milli']),int(row['unit_minor'])
-        if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300:raise ValueError('Invalid line')
+        detail=str(row.get('detail',''))
+        if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300 or len(detail)>600 or detail.count('\n')>12:raise ValueError('Invalid line')
         g=(q*p+500)//1000
         den=10000+bps if mode=='inclusive' else 10000
         tax=0 if mode=='none' else (g*bps+den//2)//den
@@ -147,12 +148,16 @@ def layout(data):
         return y+26
     page,y=start(True);y=table_head(page,y)
     for index,row in enumerate(data['lines']):
-        desc=wrap(row['description'],246,10)
-        height=max(30,12+len(desc)*14)
+        desc=wrap(row['description'],246,10,'bold')
+        detail=[]
+        for paragraph in str(row.get('detail','')).splitlines():
+            detail.extend(wrap(paragraph,246,9))
+        height=max(30,12+len(desc)*14+len(detail)*13)
         if y+height>H-70:
             page,y=start();y=table_head(page,y)
         if template=='merchandise' and index%2==1:page.box(M,y,W-2*M,height,'#f8f9fa')
-        for i,line in enumerate(desc):page.text(M+8,y+17+i*14,line)
+        for i,line in enumerate(desc):page.text(M+8,y+17+i*14,line,10,'bold')
+        for i,line in enumerate(detail):page.text(M+8,y+17+len(desc)*14+i*13,line,9,'regular',MUTED)
         q=int(row['quantity_milli']);price=int(row['unit_minor'])
         gross=(q*price+500)//1000
         page.text(321,y+17,decimal(q,3),10,'regular',INK,'right')

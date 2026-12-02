@@ -10,7 +10,7 @@ $pilot=bh_inv_pilot($user)&&iw_bh_schema_ready()&&bh_inv_ready();
 $wid=max(0,(int)($_GET['workspace']??0));
 $ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];$issued=null;
 $tab=(string)($_GET['tab']??'invoices');
-if(!in_array($tab,['invoices','customers','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
+if(!in_array($tab,['invoices','customers','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string {
     return 'business-invoicing.php?'.http_build_query(['workspace'=>$wid,'tab'=>$tab]+($draft?['draft'=>$draft]:[]));
 }
@@ -18,7 +18,7 @@ if(method_is('POST')) {
     require_csrf();
     if(!$pilot) { http_response_code(403);exit('Invoicing is not enabled.'); }
     $action=(string)($_POST['form_action']??'');
-    $ajax=in_array($action,['add_customer','add_item','draft'],true)&&($_POST['inline']??'')==='1';
+    $ajax=in_array($action,['add_customer','edit_customer','add_item','edit_item','draft'],true)&&($_POST['inline']??'')==='1';
     try {
         if($action==='workspace') {
             $wid=bh_inv_create_workspace($user,$_POST);
@@ -26,7 +26,9 @@ if(method_is('POST')) {
         }
         bh_inv_workspace($user,$wid);
         if($action==='add_customer') $result=bh_inv_add_customer($user,$wid,$_POST);
+        elseif($action==='edit_customer') $result=bh_inv_edit_customer($user,$wid,(int)($_POST['record_id']??0),$_POST);
         elseif($action==='add_item') $result=bh_inv_add_item($user,$wid,$_POST);
+        elseif($action==='edit_item') $result=bh_inv_save_item($user,$wid,(int)($_POST['record_id']??0),$_POST);
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
         elseif($action==='logo') { bh_inv_save_logo($user,$wid,$_FILES['logo']??[]);$result=[]; }
         elseif($action==='remove_logo') { bh_inv_remove_logo($user,$wid);$result=[]; }
@@ -107,6 +109,7 @@ if($pilot) {
         try {$ws=bh_inv_workspace($user,$wid);}
         catch(Throwable $e){http_response_code(404);exit('Workspace not found.');}
         if($tab==='editor'||$tab==='customers') $customers=bh_inv_list($user,$wid,'customers');
+        if($tab==='items') $items=bh_inv_list($user,$wid,'items');
         if($tab==='editor') {
             $items=bh_inv_list($user,$wid,'items');
             $draftId=max(0,(int)($_GET['draft']??($submitted['draft_id']??0)));

@@ -29,3 +29,6 @@ expect_bh('2027-03-31',bh_inv_occurrence('2027-01-31','monthly',2));
 expect_bh('2028-02-29',bh_inv_occurrence('2024-02-29','yearly',4));
 expect_bh('2026-12-09',bh_inv_occurrence('2026-12-02','weekly',1));
 echo "PASS: payment status and calendar-anchored recurrence calculations.\n";
+
+expect_bh("Storage\nEmail",bh_inv_item_detail("Storage\r\nEmail"));
+try{bh_inv_item_detail(str_repeat('x',601));throw new LogicException('Long item detail accepted');}catch(InvalidArgumentException $e){}

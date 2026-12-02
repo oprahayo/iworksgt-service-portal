@@ -3,13 +3,17 @@ const dataEl=document.getElementById('bhInvData');if(!dataEl)return;
 const data=JSON.parse(dataEl.textContent),$=id=>document.getElementById(id);
 const dialog=$('bhQuickDialog'),quick=$('bhQuickForm');let afterSave=null,priorFocus=null;
 const money=n=>'₦'+(Number(n)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
-function openQuick(kind,callback){
+function openQuick(kind,callback,record=null){
  priorFocus=document.activeElement;afterSave=callback;quick.reset();$('bhQuickError').textContent='';
- $('bhQuickAction').value=kind==='customer'?'add_customer':'add_item';
- $('bhQuickTitle').textContent=kind==='customer'?'Add customer':'Add item';
+ $('bhQuickAction').value=(record?'edit_':'add_')+kind;
+ $('bhQuickRecord').value=record?String(record.id):'';
+ $('bhQuickTitle').textContent=(record?'Edit ':'Add ')+(kind==='customer'?'customer':'product or service');
+ $('bhQuickName').maxLength=kind==='customer'?180:200;
  $('bhQuickContacts').hidden=kind!=='customer';$('bhQuickPrice').hidden=kind==='customer';
  $('bhQuickPhone').disabled=kind!=='customer';$('bhQuickEmail').disabled=kind!=='customer';
  $('bhQuickAmount').disabled=kind==='customer';$('bhQuickAmount').required=kind!=='customer';
+ $('bhQuickKind').disabled=kind==='customer';$('bhQuickDetail').disabled=kind==='customer';
+ if(record){$('bhQuickName').value=record.name;$('bhQuickPhone').value=record.phone||'';$('bhQuickEmail').value=record.email||'';$('bhQuickDetail').value=record.detail||'';$('bhQuickKind').value=record.kind||'service';$('bhQuickAmount').value=record.unit_minor===undefined?'':(Number(record.unit_minor)/100).toFixed(2);}
  dialog.showModal();$('bhQuickName').focus();
 }
 $('bhQuickClose').addEventListener('click',()=>dialog.close());
@@ -19,7 +23,22 @@ quick.addEventListener('submit',async e=>{
  try{const response=await fetch(data.url,{method:'POST',credentials:'same-origin',body:new FormData(quick)});const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.message||'Could not save.');const cb=afterSave;dialog.close();if(cb)cb(result.record);}
  catch(err){$('bhQuickError').textContent=err.message||'Could not save.';}finally{button.disabled=false;}
 });
-document.querySelectorAll('[data-bh-open=customer]').forEach(b=>b.addEventListener('click',()=>openQuick('customer',()=>location.reload())));
+const directory=$('bhCustomerDirectory')||$('bhItemDirectory');
+if(directory){
+ const kind=directory.dataset.kind,records=kind==='customer'?data.customers:data.items,search=$('bhDirectorySearch');
+ function show(){
+  directory.replaceChildren();const q=(search?.value||'').trim().toLowerCase();
+  const matches=records.filter(r=>[r.name,r.phone,r.email,r.detail,r.kind].filter(Boolean).join(' ').toLowerCase().includes(q));
+  matches.forEach(r=>{
+   const row=document.createElement('div');row.className='bh-list-row';const info=document.createElement('span'),name=document.createElement('strong'),sub=document.createElement('small');name.textContent=r.name;sub.textContent=kind==='customer'?[r.phone,r.email].filter(Boolean).join(' · '):[r.kind,r.detail].filter(Boolean).join(' · ');info.append(name,sub);row.append(info);
+   if(kind==='item'){const price=document.createElement('strong');price.textContent=money(r.unit_minor);row.append(price);}
+   const edit=document.createElement('button');edit.type='button';edit.className='btn btn-sm btn-outline-secondary';edit.textContent='Edit';edit.addEventListener('click',()=>openQuick(kind,saved=>{const i=records.findIndex(x=>String(x.id)===String(saved.id));if(i>=0)records[i]=saved;show();search?.focus();},r));row.append(edit);directory.append(row);
+  });
+  if(!matches.length){const p=document.createElement('p');p.className='small text-muted mb-0';p.textContent=q?'No matching records.':'No records saved yet.';directory.append(p);}
+ }
+ document.querySelectorAll('[data-bh-open]').forEach(b=>b.addEventListener('click',()=>openQuick(kind,r=>{records.push(r);show();})));
+ search?.addEventListener('input',show);show();
+}
 const editor=$('bhEditor');if(!editor)return;
 const initial=data.initial||{},customers=data.customers,items=data.items,lines=$('bhLines');let seq=0;
 function choose(input,hidden,record,extra){input.value=record.name;hidden.value=String(record.id);input.setCustomValidity('');if(extra)extra(record);input.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -33,9 +52,9 @@ function picker(input,hidden,results,records,kind,extra){
  function display(){
   results.replaceChildren();const q=hidden.value?'':input.value.trim().toLowerCase();
   const options=document.createElement('div');options.className='bh-picker-options';results.append(options);
-  const matches=records.filter(r=>[r.name,r.phone,r.email].filter(Boolean).join(' ').toLowerCase().includes(q)).slice(0,30);
+  const matches=records.filter(r=>[r.name,r.phone,r.email,r.detail,r.kind].filter(Boolean).join(' ').toLowerCase().includes(q)).slice(0,30);
   function opt(label,detail,action,create=false){const b=document.createElement('button');b.type='button';b.textContent=label;if(detail){const s=document.createElement('small');s.textContent=detail;b.append(s);}b.addEventListener('click',()=>{close();action();});if(create){b.className='bh-picker-create';results.append(b);}else options.append(b);}
-  matches.forEach(r=>opt(r.name,kind==='item'?money(r.unit_minor):[r.phone,r.email].filter(Boolean).join(' · '),()=>choose(input,hidden,r,extra)));
+  matches.forEach(r=>opt(r.name,kind==='item'?[money(r.unit_minor),r.detail].filter(Boolean).join(' · '):[r.phone,r.email].filter(Boolean).join(' · '),()=>choose(input,hidden,r,extra)));
   if(!matches.length){const empty=document.createElement('p');empty.className='bh-picker-empty';empty.textContent='No matching records';options.append(empty);}
   opt(kind==='customer'?'+ Create new customer':'+ Create new product or service','',()=>{const typed=hidden.value?'':input.value;openQuick(kind,r=>{records.push(r);choose(input,hidden,r,extra);close();});$('bhQuickName').value=typed;},true);results.hidden=false;input.setAttribute('aria-expanded','true');
  }
@@ -51,6 +70,7 @@ function showCustomer(record){$('bhCustomerSummary').hidden=!record;$('bhCustome
 const initialCustomer=customers.find(c=>String(c.id)===String(initial.customer_id));if(initialCustomer){choose(customerInput,customerId,initialCustomer);showCustomer(initialCustomer);}
 picker(customerInput,customerId,$('bhCustomerResults'),customers,'customer',showCustomer);
 customerInput.addEventListener('input',()=>showCustomer(null));
+$('bhEditCustomer').addEventListener('click',()=>{const current=customers.find(c=>String(c.id)===customerId.value);if(!current)return;openQuick('customer',r=>{const i=customers.findIndex(c=>String(c.id)===String(r.id));if(i>=0)customers[i]=r;choose(customerInput,customerId,r,showCustomer);},current);});
 $('bhChangeCustomer').addEventListener('click',()=>{customerInput.value='';customerId.value='';showCustomer(null);customerInput.focus();customerInput.dispatchEvent(new Event('input',{bubbles:true}));});
 function scaled(s,d,max){const v=String(s).trim();if(!new RegExp('^\\d{1,12}(?:\\.\\d{1,'+d+'})?$').test(v))return null;const [a,b='']=v.split('.');const n=BigInt(a)*10n**BigInt(d)+BigInt(b.padEnd(d,'0'));return n<=BigInt(max)?n:null;}
 function rounded(n,d){return (n+d/2n)/d;}
@@ -60,17 +80,18 @@ function totals(){
   const q=scaled(row.querySelector('[data-qty]').value,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
   if(q===null||p===null||q===0n){row.querySelector('output').textContent='—';continue;}
   const g=rounded(q*p,1000n),t=mode==='none'?0n:rounded(g*bps,mode==='inclusive'?10000n+bps:10000n),n=mode==='inclusive'?g-t:g;
-  net+=n;tax+=t;total+=n+t;row.querySelector('output').textContent=money(n+t);
+  net+=n;tax+=t;total+=n+t;row.querySelector('output').textContent=money(g);
  }
  $('bhNet').textContent=money(net);$('bhTaxTotal').textContent=money(tax);$('bhTotal').textContent=money(total);
 }
 function addLine(record={}){
  if(lines.children.length>=50)return;const idx=seq++,row=document.createElement('div');row.className='bh-line';
- row.innerHTML='<div class="bh-picker"><label>Item</label><input class="form-control" data-description autocomplete="off" placeholder="Search or type description" required><input type="hidden" data-item><div class="bh-results" hidden></div></div><div><label>Qty</label><input class="form-control" data-qty inputmode="decimal" aria-label="Quantity" required></div><div><label>Price (₦)</label><input class="form-control" data-price inputmode="decimal" aria-label="Unit price" required></div><div class="bh-line-amount"><label>Amount</label><output>₦0.00</output></div><button class="bh-remove" type="button" aria-label="Remove item"><i class="bi bi-x-lg"></i></button>';
- const desc=row.querySelector('[data-description]'),item=row.querySelector('[data-item]'),qty=row.querySelector('[data-qty]'),price=row.querySelector('[data-price]');
- for(const [el,key,val] of [[desc,'description',record.description||''],[item,'item_id',record.item_id||''],[qty,'quantity',record.quantity||'1'],[price,'price',record.price||'0.00']]){el.name='lines['+idx+']['+key+']';el.value=val;}
- desc.setAttribute('aria-label','Item description');desc.maxLength=300;
- picker(desc,item,row.querySelector('.bh-results'),items,'item',r=>{price.value=(Number(r.unit_minor)/100).toFixed(2);totals();});
+ row.innerHTML='<div class="bh-picker"><label>Item</label><input class="form-control" data-description autocomplete="off" placeholder="Search or type description" required><input type="hidden" data-item><div class="bh-results" hidden></div><details class="bh-line-detail"><summary>Item details</summary><textarea class="form-control" rows="2" data-detail maxlength="600" aria-label="Item details" placeholder="Optional description"></textarea></details></div><div><label>Qty</label><input class="form-control" data-qty inputmode="decimal" aria-label="Quantity" required></div><div><label>Price (₦)</label><input class="form-control" data-price inputmode="decimal" aria-label="Unit price" required></div><div class="bh-line-amount"><label>Amount</label><output>₦0.00</output></div><button class="bh-remove" type="button" aria-label="Remove item"><i class="bi bi-x-lg"></i></button>';
+ const desc=row.querySelector('[data-description]'),item=row.querySelector('[data-item]'),qty=row.querySelector('[data-qty]'),price=row.querySelector('[data-price]'),detail=row.querySelector('[data-detail]');
+ for(const [el,key,val] of [[desc,'description',record.description||''],[detail,'detail',record.detail||''],[item,'item_id',record.item_id||''],[qty,'quantity',record.quantity||'1'],[price,'price',record.price||'0.00']]){el.name='lines['+idx+']['+key+']';el.value=val;}
+ desc.setAttribute('aria-label','Item name');desc.maxLength=300;
+ if(detail.value)detail.closest('details').open=true;
+ picker(desc,item,row.querySelector('.bh-results'),items,'item',r=>{price.value=(Number(r.unit_minor)/100).toFixed(2);detail.value=r.detail||'';detail.closest('details').open=Boolean(detail.value);totals();});
  row.querySelector('.bh-remove').addEventListener('click',()=>{row.remove();if(!lines.children.length)addLine();totals();editor.dispatchEvent(new Event('change',{bubbles:true}));});
  lines.append(row);totals();
 }
@@ -148,7 +169,7 @@ function renderPreview(){
  const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n;
  for(const row of lines.querySelectorAll('.bh-line')){
   const desc=row.querySelector('[data-description]').value,qText=row.querySelector('[data-qty]').value,q=scaled(qText,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
-  const r=add(tbody,'tr','');add(r,'td','',desc||'Item');add(r,'td','',qText||'—');add(r,'td','',p===null?'—':money(p));
+  const r=add(tbody,'tr','');const cell=add(r,'td','');add(cell,'strong','',desc||'Item');const extra=row.querySelector('[data-detail]').value.trim();if(extra)add(cell,'div','bh-paper-detail',extra);add(r,'td','',qText||'—');add(r,'td','',p===null?'—':money(p));
   if(q===null||p===null||q===0n){add(r,'td','','—');continue;}
   const g=rounded(q*p,1000n),t=mode==='none'?0n:rounded(g*bps,mode==='inclusive'?10000n+bps:10000n),n=mode==='inclusive'?g-t:g;
   net+=n;tax+=t;total+=n+t;add(r,'td','',money(g));
