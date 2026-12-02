@@ -1,0 +1,31 @@
+<?php
+/** Customer statement: authenticated workspace, no mutations. */
+$statementUrl='business-statement-export.php?'.http_build_query(['workspace'=>$wid,'customer'=>$statementCustomer,'from'=>$statementFrom,'to'=>$statementTo]);
+?>
+<style>
+.bh-statement-filter{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}.bh-statement-filter label{display:grid;gap:4px;font-size:12px;font-weight:600;min-width:0}.bh-statement-filter input,.bh-statement-filter select{min-width:0;width:100%}.bh-statement-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.bh-statement-stat{border:1px solid #e4e6eb;padding:12px;border-radius:8px;min-width:0}.bh-statement-stat small{display:block;color:#626e7a}.bh-statement-stat strong{font-size:clamp(15px,2vw,22px);overflow-wrap:anywhere}.bh-statement-stat:last-child{background:#fff5eb;border-color:#f0d7c6}.bh-statement-table{font-size:13px;width:100%;border-collapse:collapse}.bh-statement-table th,.bh-statement-table td{padding:9px 7px;border-bottom:1px solid #e5e7eb;vertical-align:top}.bh-statement-table th{font-size:11px;color:#596675}.bh-statement-table td small{display:block;color:#596675}.bh-statement-table .amount{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.bh-statement-sheet{min-width:0}.bh-statement-sheet header{display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap}.bh-statement-sheet h3{font-size:20px;margin:0}.bh-statement-print{display:none}@media(max-width:700px){.bh-statement-filter{grid-template-columns:1fr 1fr}.bh-statement-filter label:first-child,.bh-statement-filter button{grid-column:1/-1}.bh-statement-totals{grid-template-columns:1fr 1fr}.bh-statement-table{font-size:12px;table-layout:fixed}.bh-statement-table th,.bh-statement-table td{padding:7px 3px;overflow-wrap:anywhere}.bh-statement-table th:first-child{width:37%}.bh-statement-table th:nth-child(2){width:29%}.bh-statement-table th:nth-child(3){width:34%}}@media print{body *{visibility:hidden}.bh-statement-sheet,.bh-statement-sheet *{visibility:visible}.bh-statement-sheet{position:absolute;inset:0 auto auto 0;width:100%;border:0!important;box-shadow:none!important;padding:0!important}.bh-statement-sheet .bh-statement-actions{display:none}.bh-statement-print{display:block}.bh-statement-table tr{break-inside:avoid}.bh-statement-table thead{display:table-header-group}}
+</style>
+<div class="bh-inv-head"><div><h2 class="h5 mb-0">Customer statements</h2><p class="small text-muted mb-0">Invoice activity, payments and balances for a selected period.</p></div></div>
+<section class="bh-panel">
+<form class="bh-statement-filter" method="get" action="business-invoicing.php">
+<input type="hidden" name="workspace" value="<?= (int)$wid ?>"><input type="hidden" name="tab" value="statements">
+<label>Customer<select class="form-select" name="customer" required><option value="">Select customer</option><?php foreach($customers as $customer): ?><option value="<?= (int)$customer['id'] ?>" <?= (int)$customer['id']===$statementCustomer?'selected':'' ?>><?= e($customer['name']) ?></option><?php endforeach; ?></select></label>
+<label>From<input type="date" name="from" class="form-control" value="<?= e($statementFrom) ?>" max="<?= e($today) ?>" required></label>
+<label>To<input type="date" name="to" class="form-control" value="<?= e($statementTo) ?>" max="<?= e($today) ?>" required></label>
+<button class="btn bh-primary" type="submit">View statement</button>
+</form>
+</section>
+<?php if($statementError): ?><div class="alert alert-warning mt-2" role="alert"><?= e($statementError) ?></div><?php elseif($statement): ?>
+<section class="bh-panel bh-statement-sheet mt-3">
+<header><div><h3>Statement of account</h3><strong><?= e($statement['business_name']) ?></strong><p class="small text-muted mb-0"><?= e($statement['customer_name']) ?> · <?= e($statement['from']) ?> to <?= e($statement['to']) ?> · NGN</p></div>
+<div class="bh-statement-actions d-flex flex-wrap gap-2"><a class="btn bh-primary btn-sm" href="<?= e($statementUrl) ?>"><i class="bi bi-download"></i> Download PDF</a><button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">Print</button></div></header>
+<div class="bh-statement-totals"><?php foreach(['Opening balance'=>'opening_minor','Invoiced'=>'invoiced_minor','Payments'=>'payments_minor','Closing balance'=>'closing_minor'] as $label=>$key): ?><div class="bh-statement-stat"><small><?= e($label) ?></small><strong><?= e(bh_statement_money($statement[$key])) ?></strong></div><?php endforeach; ?></div>
+<?php if($statement['reversed_minor']): ?><p class="small text-muted">Payment reversals: <?= e(bh_statement_money($statement['reversed_minor'])) ?> (added back to the balance).</p><?php endif; ?>
+<table class="bh-statement-table"><thead><tr><th>Transaction</th><th class="amount">Change</th><th class="amount">Balance</th></tr></thead><tbody>
+<tr><td>Opening balance</td><td class="amount">—</td><td class="amount"><?= e(bh_statement_money($statement['opening_minor'])) ?></td></tr>
+<?php foreach($statement['rows'] as $event): ?><tr><td><strong><?= e(['invoice'=>'Invoice','payment'=>'Payment','reversal'=>'Payment reversal'][$event['kind']]) ?></strong><small><?= e($event['date']) ?> · <a href="<?= e(bh_inv_link($wid,'issued',$event['invoice_id'])) ?>"><?= e($event['number']) ?></a></small></td><td class="amount"><?= e(($event['kind']==='payment'?'−':'+').bh_statement_money($event['amount_minor'])) ?></td><td class="amount"><?= e(bh_statement_money($event['balance_minor'])) ?></td></tr><?php endforeach; ?>
+<?php if(!$statement['rows']): ?><tr><td colspan="3" class="text-muted">No transactions in this period.</td></tr><?php endif; ?>
+<tr><td><strong>Closing balance</strong></td><td></td><td class="amount"><strong><?= e(bh_statement_money($statement['closing_minor'])) ?></strong></td></tr>
+</tbody></table><p class="small text-muted mt-2 mb-0">Issued invoices and recorded payments only. Negative balances represent credit. Drafts and estimates are excluded.</p>
+</section>
+<?php else: ?><div class="bh-empty"><i class="bi bi-file-earmark-text"></i><h3>Select a customer</h3><p>Choose a customer and period to preview a statement.</p></div><?php endif; ?>
