@@ -10,7 +10,8 @@ PREVIOUS=a0d2323e66226f9a2d43014786e728020a0f2909
 LEGACY_RELEASE=b6629ce8b5b95bd4b191b82f6aacb244b52e2cd0
 TAX_PROFILE_RELEASE=d5d226550946a1b2d69a758c0ff7378b0e6480e0
 ITEM_TAX_RELEASE=b01da3d1aad1802fbc45ebe283848ed70d7fcb63
-RELEASE=b118197176fdafdb93c2bd5f3496706fa046888e
+CUSTOMIZATION_RELEASE=b118197176fdafdb93c2bd5f3496706fa046888e
+RELEASE=4d19b3e86cd629f808bf589e2ff3b4310f39a8de
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PUBLIC="$(readlink -f "$HOME/public_html")"
 ROOT="$(readlink -f "$PUBLIC/portal.iworksgt.com")"
@@ -27,7 +28,7 @@ LOCK="$OPS/.release-lock"; ALOCK="$OPS/.academy-release-lock"
 mkdir "$LOCK" 2>/dev/null || { echo 'BLOCK: existing portal release lock'; exit 3; }
 if ! mkdir "$ALOCK" 2>/dev/null; then rmdir "$LOCK"; echo 'BLOCK: existing Academy release lock'; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0
-NEW=(app/business_hub.php app/bh_invoicing.php app/bh_invoice_exports.php business-hub.php business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-invoice-share.php views/business-hub.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php assets/css/bh-invoicing.css assets/js/bh-invoicing.js assets/js/bh-invoice-insights.js assets/js/bh-invoice-payments.js assets/js/bh-invoice-recipient.js assets/js/bh-invoice-share-owner.js assets/js/bh-estimate-final.js assets/js/bh-tax-profiles.js scripts/render_bh_invoice.py scripts/run_bh_recurring.php)
+NEW=(app/bh_statements.php views/business-statements.php business-statement-export.php scripts/render_bh_statement.py app/business_hub.php app/bh_invoicing.php app/bh_invoice_exports.php business-hub.php business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-invoice-share.php views/business-hub.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php assets/css/bh-invoicing.css assets/js/bh-invoicing.js assets/js/bh-invoice-insights.js assets/js/bh-invoice-payments.js assets/js/bh-invoice-recipient.js assets/js/bh-invoice-share-owner.js assets/js/bh-estimate-final.js assets/js/bh-tax-profiles.js scripts/render_bh_invoice.py scripts/run_bh_recurring.php)
 PATCHED=(app/file_access.php views/client-dashboard.php views/partials/client-header.php)
 FILES=("${NEW[@]}" "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
@@ -66,7 +67,7 @@ for f in "${NEW[@]}"; do
   if [[ -f "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/release/$f"; then
     # Only exact known previous versions may be replaced. Unknown local edits block.
     known=0
-    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE" "$ITEM_TAX_RELEASE"; do
+    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE" "$ITEM_TAX_RELEASE" "$CUSTOMIZATION_RELEASE"; do
       if fetch "$prior" "$f" "$WORK/base/$f" 2>/dev/null && cmp -s "$ROOT/$f" "$WORK/base/$f"; then known=1; break; fi
     done
     [[ "$known" == 1 ]] || { echo "BLOCK: existing file differs from approved releases: $f"; exit 3; }
@@ -115,6 +116,8 @@ for f in "${FILES[@]}"; do
 done
 fetch "$RELEASE" tests/bh_invoicing_test.php "$WORK/stage/tests/bh_invoicing_test.php"
 "$PHP" "$WORK/stage/tests/bh_invoicing_test.php"
+fetch "$RELEASE" tests/bh_statements_test.php "$WORK/stage/tests/bh_statements_test.php"
+"$PHP" "$WORK/stage/tests/bh_statements_test.php"
 # Renderer prerequisites are checked without installing or upgrading Academy dependencies.
 PYTHON="$HOME/.iworks-academy-renderer/bin/python"
 FONTS="$HOME/.local/share/fonts/iworks-academy"
@@ -214,7 +217,7 @@ status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' 'https://portal.
 case "$status" in 200|301|302|303|307|308) echo "PASS login HTTP $status";; *) echo "BLOCK login HTTP $status"; exit 3;; esac
 status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' 'https://portal.iworksgt.com/business-hub.php')"
 case "$status" in 302|303|401|403) echo "PASS unauthenticated Business Hub HTTP $status";; *) echo "BLOCK unauthenticated Business Hub HTTP $status"; exit 3;; esac
-for path in business-invoicing.php business-invoice-export.php business-invoice-receipt.php; do
+for path in business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-statement-export.php; do
   status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' "https://portal.iworksgt.com/$path")"
   case "$status" in 302|303|401|403) echo "PASS protected $path HTTP $status";; *) echo "BLOCK $path HTTP $status"; exit 3;; esac
 done
@@ -222,6 +225,6 @@ done
 status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' -X POST --data 'token=invalid' 'https://portal.iworksgt.com/business-invoice-share.php')"
 [[ "$status" == 404 ]] || { echo "BLOCK invalid share token HTTP $status"; exit 3; }
 STARTED=0
-echo "SUCCESS: cumulative Business Hub + invoicing + customization installed; pilot OFF. Backup: $BACKUP"
+echo "SUCCESS: cumulative Business Hub + invoicing + customer statements installed; pilot OFF. Backup: $BACKUP"
 echo 'No live subscription charges, payment collection or recurring cron activated.'
 echo 'Activate a single test customer separately only after reviewing installation output.'
