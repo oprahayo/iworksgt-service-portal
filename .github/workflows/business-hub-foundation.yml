@@ -6,6 +6,7 @@ on:
       - feature/business-hub-invoice-customization
       - feature/business-hub-customer-statements
       - feature/business-hub-invoice-templates
+      - feature/business-hub-rollout
   pull_request:
     paths:
       - 'app/business_hub.php'
@@ -105,6 +106,7 @@ jobs:
           php tests/bh_statements_test.php
           node --check assets/js/bh-invoicing.js
           node --check assets/js/bh-template-picker.js
+          node --check assets/js/bh-setup.js
           node --check assets/js/bh-tax-profiles.js
           node --check assets/js/bh-invoice-insights.js
 
@@ -149,7 +151,7 @@ jobs:
           python tests/bh_statement_render_test.py /usr/share/fonts/truetype/lato
 
   template-browser:
-    if: github.ref == 'refs/heads/feature/business-hub-invoice-templates'
+    if: github.ref == 'refs/heads/feature/business-hub-invoice-templates' || github.ref == 'refs/heads/feature/business-hub-rollout'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
