@@ -16,21 +16,10 @@ declare(strict_types=1);
  */
 function iworks_catalogue_market_currency(): string
 {
-    $user = function_exists('current_user') ? current_user() : null;
-    if (is_array($user) && ($user['role'] ?? '') === 'client'
-        && function_exists('iworks_client_country_currency')) {
-        return iworks_client_country_currency($user) ?: 'NGN';
-    }
-    $hint = function_exists('iw_chat_country_code') ? (string)iw_chat_country_code() : '';
-    if ($hint === '') {
-        foreach (['GEOIP_COUNTRY_CODE','MM_COUNTRY_CODE','HTTP_CF_IPCOUNTRY'] as $key) {
-            $candidate = strtoupper(trim((string)($_SERVER[$key] ?? '')));
-            if (preg_match('/^[A-Z]{2}$/D', $candidate) && !in_array($candidate,['XX','ZZ'],true)) {
-                $hint=$candidate;break;
-            }
-        }
-    }
-    return $hint !== '' && !in_array($hint, ['NG','XX','ZZ','T1'], true) ? 'USD' : 'NGN';
+    require_once __DIR__.'/regional_pricing.php';
+    iw_pricing_no_shared_cache();
+    $user=function_exists('current_user')?current_user():null;
+    return iw_pricing_market(is_array($user)?$user:null);
 }
 
 function iworks_customer_published_service(array $service): ?array
