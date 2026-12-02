@@ -15,6 +15,7 @@ function render_region(string $country):string{
 $plans=iw_business_launch_plans();
 foreach(['NG'=>'NGN','ES'=>'USD','XX'=>'USD'] as $country=>$market){
  $html=render_region($country);
+ if(($dir=getenv('IW_LAUNCH_FIXTURES'))&&is_dir($dir))file_put_contents($dir.'/'.$country.'.html','<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:15px Arial,sans-serif}</style>'.$html);
  foreach($plans as $plan){
   $expected=iw_business_launch_amount($plan[$market],$market);
   $other=$market==='NGN'?'USD':'NGN';
