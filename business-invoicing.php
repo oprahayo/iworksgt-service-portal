@@ -98,7 +98,12 @@ if(method_is('POST')) {
                 $result=['id'=>$id,'revision'=>$savedRevision];
             } else {
                 flash('success',$action==='estimate'?'Estimate saved.':'Draft saved.');
-                redirect(bh_inv_link($wid,$action==='estimate'?'estimate_editor':'editor',$id));
+                $next=$_POST['save_next']??'';
+                $editorTab=$action==='estimate'?'estimate_editor':'editor';
+                if($next==='review')redirect(bh_inv_link($wid,$action==='estimate'?'estimate_review':'review',$id));
+                if($next==='new')redirect(bh_inv_link($wid,$editorTab));
+                if($next==='list')redirect(bh_inv_link($wid,$action==='estimate'?'estimates':'invoices'));
+                redirect(bh_inv_link($wid,$editorTab,$id));
             }
         } else throw new InvalidArgumentException('Invalid action.');
         if($ajax) {
