@@ -285,6 +285,8 @@ bh_assert(bh_inv_issued($one,$w1,$sf)['snapshot_json']===$originalStatementInvoi
 echo "PASS: new template defaults persist without changing earlier issued snapshots.\n";
 
 require dirname(__DIR__).'/app/bh_verification.php';
+db_execute('CREATE TABLE IF NOT EXISTS users (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(200) NOT NULL, email VARCHAR(254) NOT NULL)');
+db_execute("INSERT INTO users (id,full_name,email) VALUES (101,'Example client','client@example.invalid'),(102,'Another client','other@example.invalid')");
 $admin=['role'=>'admin','id'=>1001];
 $staff=['role'=>'agent','id'=>1002];
 $reviewId=iw_bh_add_company($one,array_replace($input,['registration_number'=>'RC987654']));
