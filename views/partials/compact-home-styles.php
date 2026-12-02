@@ -18,12 +18,12 @@
 .iw-launch-cta:hover{background:#983b08}
 .iw-launch-cta:focus-visible,.iw-launch-layout a:focus-visible,.iw-welcome button:focus-visible{outline:3px solid #a74412;outline-offset:3px}
 .iw-clean-home .iw-clean-services{padding-block:30px!important}
-.iw-clean-home .iw-launch-main .iw-clean-service-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
-.iw-clean-home .iw-launch-main .iw-clean-service{min-height:0!important;padding:14px!important;gap:7px!important;display:flex!important;flex-direction:column!important;justify-content:flex-start!important}
-.iw-clean-home .iw-launch-main .iw-clean-service-icon{width:34px!important;height:34px!important;min-height:34px!important;font-size:17px!important;margin:0!important}
-.iw-clean-home .iw-launch-main .iw-clean-service h3{font-size:16px!important;margin:0!important;line-height:1.3}
-.iw-clean-home .iw-launch-main .iw-clean-service p{font-size:12px!important;margin:0!important;line-height:1.45}
-.iw-clean-home .iw-launch-main .iw-clean-service>span:last-child{font-size:12px!important;margin-top:auto!important}
+.iw-clean-home .iw-launch-main .iw-clean-service-grid{display:grid!important;grid-template-columns:1fr!important;gap:9px!important}
+.iw-clean-home .iw-launch-main .iw-clean-service{min-height:0!important;padding:12px!important;gap:3px 12px!important;display:grid!important;grid-template-columns:34px minmax(0,1fr);align-content:center!important;align-items:center!important;text-align:left!important}
+.iw-clean-home .iw-launch-main .iw-clean-service-icon{grid-row:1/4;grid-column:1;align-self:start;width:34px!important;height:34px!important;min-height:34px!important;font-size:17px!important;margin:0!important}
+.iw-clean-home .iw-launch-main .iw-clean-service h3{grid-column:2;font-size:16px!important;margin:0!important;line-height:1.3}
+.iw-clean-home .iw-launch-main .iw-clean-service p{grid-column:2;font-size:12px!important;margin:0!important;line-height:1.45}
+.iw-clean-home .iw-launch-main .iw-clean-service>span:last-child{grid-column:2;font-size:12px!important;margin-top:auto!important}
 .iw-client-launch .iw-client-catalog-tools{margin:0 0 12px!important;display:flex;gap:8px;flex-wrap:wrap}
 .iw-client-launch .iw-client-catalog-search{flex:1 1 160px;min-width:0}
 .iw-client-launch .iw-client-catalog-filter{flex:0 1 170px;min-width:0}
@@ -50,6 +50,6 @@
 @keyframes iw-launch-fall{0%{transform:translate3d(0,-25px,0) rotate(0deg);opacity:1}85%{opacity:1}100%{transform:translate3d(var(--dx),105vh,0) rotate(var(--r));opacity:0}}
 @media(prefers-reduced-motion:reduce){.iw-confetti{display:none!important}.iw-confetti i{animation:none!important}}
 @media(max-width:1100px){.iw-launch-layout{grid-template-columns:minmax(0,1fr) minmax(225px,270px);gap:14px}.iw-launch-side{padding:16px}}
-@media(max-width:900px){.iw-launch-layout{grid-template-columns:minmax(0,1fr)}.iw-launch-side{gap:8px;padding:14px}.iw-launch-side ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.iw-launch-side li{font-size:12px}.iw-launch-price strong{font-size:20px}.iw-client-launch .iw-launch-side{grid-row:1}}
+@media(max-width:900px){.iw-launch-layout{grid-template-columns:minmax(0,1fr)}.iw-launch-side{gap:8px;padding:14px}.iw-launch-side ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.iw-launch-side li{font-size:12px}.iw-launch-price strong{font-size:20px}.iw-client-launch .iw-launch-side{grid-row:1}.iw-client-launch .iw-launch-side ul{display:none}.iw-client-launch .iw-launch-side p{max-width:65ch}.iw-client-launch .iw-launch-side .iw-launch-badge{display:none}}
 @media(max-width:480px){.iw-clean-home .iw-launch-main .iw-clean-service-grid{grid-template-columns:1fr!important}.iw-client-launch .iw-client-catalog{grid-template-columns:1fr!important}.iw-client-launch .iw-client-catalog-item{padding:10px!important}.iw-client-launch .iw-client-catalog-item p{-webkit-line-clamp:1}.iw-client-launch .iw-client-service-bottom{justify-content:space-between}.iw-client-launch .iw-client-catalog-tools{gap:6px}.iw-client-launch .iw-client-catalog-filter{flex:1 1 130px}.iw-client-launch .iw-client-catalog-actions a{min-height:44px}}
 </style>
