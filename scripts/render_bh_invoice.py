@@ -207,7 +207,7 @@ def layout(data):
     accent=b.get('color','#EA580C')
     if not re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#EA580C'
     template=b.get('template','professional')
-    if template not in ('professional','merchandise','minimal','executive','studio','classic'):template='professional'
+    if template not in ('professional','merchandise','minimal','executive','studio','classic','letterhead'):template='professional'
     pages=[]
     def start(first=False):
         page=Page();pages.append(page)
@@ -218,30 +218,56 @@ def layout(data):
         elif template=='classic':page.box(M,27,W-2*M,1,accent);page.box(M,31,W-2*M,1,accent)
         else:page.box(M,28,20,3,accent)
         if first:
-            top=42
-            if image:
-                ratio=min(150/image.width,45/image.height,1.0)
-                page.logo(M,top,image.width*ratio,image.height*ratio,image)
-                top+=image.height*ratio+16
-            y=page.multiline(M,top+14,b['name'],300,17,'bold')
-            for key in ('business_address','business_contact','tax_number'):
-                if doc.get(key):y=page.multiline(M,y+3,('Tax ID: ' if key=='tax_number' else '')+doc[key],260,9,'regular',MUTED)
-            if not any(doc.get(k) for k in ('subtitle','business_address','business_contact','tax_number')) and heading==title:
-                page.text(W-M,62,title,27 if template=='minimal' else 24,'bold',INK,'right')
-                page.text(W-M,82,data['number'],11,'bold',MUTED,'right')
-                y=max(y+6,107)
+            if template=='letterhead':
+                y=42
+                if image:
+                    ratio=min(150/image.width,45/image.height,1.0)
+                    page.logo((W-image.width*ratio)/2,y,image.width*ratio,image.height*ratio,image)
+                    y+=image.height*ratio+14
+                def centered(value,size=10,weight='regular',color=INK):
+                    nonlocal y
+                    for line in wrap(value,W-2*M,size,weight):
+                        y+=size+4
+                        offset=pdfmetrics.stringWidth(line,FONT_NAMES[weight],size)/2
+                        page.text(W/2-offset,y,line,size,weight,color)
+                centered(b['name'],20,'bold')
+                for key in ('business_address','business_contact','tax_number'):
+                    if doc.get(key):centered(('Tax ID: ' if key=='tax_number' else '')+doc[key],9,color=MUTED)
+                y+=20
+                title_lines=wrap(heading,300,18,'bold')
+                subtitle_lines=wrap(doc['subtitle'],300,9) if doc.get('subtitle') else []
+                band=25+len(title_lines)*22+len(subtitle_lines)*13
+                page.box(M,y,W-2*M,band,FILL);page.box(M,y,W-2*M,3,accent)
+                hy=y+24
+                for line in title_lines:page.text(M+9,hy,line,18,'bold');hy+=22
+                for line in subtitle_lines:page.text(M+9,hy,line,9,'regular',MUTED);hy+=13
+                page.text(W-M-9,y+24,data['number'],11,'bold',INK,'right')
+                y+=band
             else:
-                hy=42
-                for line in wrap(heading,220,18,'bold'):
-                    page.text(W-M,hy+18,line,18,'bold',INK,'right');hy+=22
-                if doc.get('subtitle'):
-                    for line in wrap(doc['subtitle'],220,10):
-                        page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
-                page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
-                y=max(y+6,hy+36,107)
-            if template=='classic':page.box(M,y,W-2*M,1,accent);page.box(M,y+4,W-2*M,1,accent)
-            elif template=='studio':page.box(M,y,W-2*M,1,LINE)
-            else:page.box(M,y,W-2*M,2,accent)
+                top=42
+                if image:
+                    ratio=min(150/image.width,45/image.height,1.0)
+                    page.logo(M,top,image.width*ratio,image.height*ratio,image)
+                    top+=image.height*ratio+16
+                y=page.multiline(M,top+14,b['name'],300,17,'bold')
+                for key in ('business_address','business_contact','tax_number'):
+                    if doc.get(key):y=page.multiline(M,y+3,('Tax ID: ' if key=='tax_number' else '')+doc[key],260,9,'regular',MUTED)
+                if not any(doc.get(k) for k in ('subtitle','business_address','business_contact','tax_number')) and heading==title:
+                    page.text(W-M,62,title,27 if template=='minimal' else 24,'bold',INK,'right')
+                    page.text(W-M,82,data['number'],11,'bold',MUTED,'right')
+                    y=max(y+6,107)
+                else:
+                    hy=42
+                    for line in wrap(heading,220,18,'bold'):
+                        page.text(W-M,hy+18,line,18,'bold',INK,'right');hy+=22
+                    if doc.get('subtitle'):
+                        for line in wrap(doc['subtitle'],220,10):
+                            page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
+                    page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
+                    y=max(y+6,hy+36,107)
+                if template=='classic':page.box(M,y,W-2*M,1,accent);page.box(M,y+4,W-2*M,1,accent)
+                elif template=='studio':page.box(M,y,W-2*M,1,LINE)
+                else:page.box(M,y,W-2*M,2,accent)
             y+=25
             page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
@@ -267,7 +293,7 @@ def layout(data):
     def table_head(page,y):
         if template=='executive':page.box(M,y,W-2*M,25,INK)
         elif template=='classic':page.box(M,y,W-2*M,1,INK)
-        elif template not in ('minimal','studio'):page.box(M,y,W-2*M,25,FILL)
+        elif template not in ('minimal','studio','letterhead'):page.box(M,y,W-2*M,25,FILL)
         page.box(M,y+24,W-2*M,1.5,accent)
         head_cell(page,M+8,y+16,doc.get('column_description') or 'Description',desc_width)
         if custom_column:head_cell(page,198,y+16,custom_column,77)
