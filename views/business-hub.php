@@ -29,7 +29,7 @@ $types=['business_name'=>'Business name','limited_company'=>'Limited company','i
 <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="authority" value="1" required> I am authorized to manage this business.</label></div>
 <div class="col-12"><button class="btn btn-primary">Save business</button></div></form></div>
 <div class="bh-hub-businesses"><?php foreach($companies as $item): $state=iw_bh_portfolio_state($item,iw_bh_obligations($user,(int)$item['id']),$today); ?>
-<a class="bh-hub-business" href="business-hub.php?id=<?= (int)$item['id'] ?>"><span class="bh-hub-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span><span class="bh-hub-company"><strong><?= e($item['name']) ?></strong><small><?= e($item['registration_number']) ?> · <?= e($types[$item['entity_type']] ?? 'Registered business') ?></small><small class="bh-state"><?= e($labels[$state]) ?></small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+<a class="bh-hub-business" href="business-hub.php?id=<?= (int)$item['id'] ?>"><span class="bh-hub-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span><span class="bh-hub-company"><strong><?= e($item['name']) ?></strong><small><?= e($item['registration_number']) ?> · <?= e($types[$item['entity_type']] ?? 'Registered business') ?></small><small class="bh-state"><?= e(iw_bh_review_labels()[$item['review_state']]??'Awaiting review') ?></small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
 <?php endforeach; ?></div>
 </section>
 <?php else: $state=iw_bh_portfolio_state($company,$obligations,$today); ?>
@@ -37,6 +37,12 @@ $types=['business_name'=>'Business name','limited_company'=>'Limited company','i
 <section class="card p-3 mb-3"><div class="d-flex align-items-center justify-content-between flex-wrap gap-2"><strong><?= e($company['registration_number']) ?></strong><span class="badge text-bg-<?= e($tones[$state]) ?>"><?= e($labels[$state]) ?></span></div>
 <p class="small text-muted mb-0"><?= e($types[$company['entity_type']] ?? 'Registered business') ?> · Registered <?= e($company['registered_on']) ?></p>
 <?php if($state==='unverified'): ?><p class="small mb-0 mt-2">Your filing history must be verified before compliance can be confirmed.</p><?php endif; ?></section>
+<section class="card p-3 mb-3"><div class="d-flex align-items-center gap-2"><i class="bi bi-shield-check fs-4 text-primary"></i><div class="flex-grow-1"><h2 class="h6 mb-1">Business verification</h2><strong class="small"><?= e(iw_bh_review_labels()[$company['review_state']]??'Awaiting review') ?></strong></div></div>
+<?php if($company['review_state']==='verified'): ?><p class="small text-muted mb-0 mt-2">Identity and authority reviewed by iWorks. This does not certify filing compliance.</p>
+<?php elseif($company['review_state']==='submitted'): ?><p class="small text-muted mb-0 mt-2">Your request is with our review team.</p>
+<?php else: ?><?php if(in_array($company['review_state'],['needs_information','rejected'],true)&&$reviewHistory): ?><p class="small mt-2 mb-2"><?= e($reviewHistory[0]['detail']) ?></p><?php endif; ?>
+<?php if(iw_bh_review_evidence($documents)): ?><form method="post" class="mt-2"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="submit_verification"><button class="btn btn-primary btn-sm">Submit for verification <i class="bi bi-arrow-right"></i></button></form>
+<?php else: ?><p class="small text-muted mt-2 mb-0">Upload your registration certificate or CAC status report below to request verification.</p><?php endif; ?><?php endif; ?></section>
 <section class="card p-3 mb-3"><h2 class="h6">Annual returns</h2>
 <?php if(!$obligations): ?><p class="small text-muted mb-0">No verified filing records yet.</p><?php endif; ?>
 <?php foreach($obligations as $row): $s=iw_bh_obligation_state($row,$today); ?>
