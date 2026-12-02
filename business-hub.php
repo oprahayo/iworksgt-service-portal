@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
 require __DIR__.'/app/business_hub.php';
+require __DIR__.'/app/bh_invoicing.php';
 require_roles(['client']);
 $user=current_user();
 header('Cache-Control: private, no-store');
@@ -33,6 +34,8 @@ $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format
 $companies=$company ? [] : iw_bh_list($user);
 $obligations=$company ? iw_bh_obligations($user,$id) : [];
 $documents=$company ? iw_bh_documents($user,$id) : [];
+$invoicingEnabled=bh_inv_ready()&&bh_inv_pilot($user);
+$invoiceWorkspaces=$invoicingEnabled?bh_inv_workspaces($user):[];
 // Only presentation state; navigation remains rooted in existing portal shell.
 $_GET['page']='business_hub';
 $title='Business Hub - '.app_name();
