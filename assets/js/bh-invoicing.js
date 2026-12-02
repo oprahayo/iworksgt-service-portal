@@ -213,7 +213,7 @@ if(initial.draft_id&&document.querySelector('.bh-inv .alert-danger')){dirty=true
 // Live preview uses text nodes only; financial calculation mirrors integer server rounding.
 const preview=$('bhPreviewPanel'),paper=$('bhPaper'),editPanel=$('bhEditPanel'),previewBtn=$('bhPreviewBtn');
 const brand=data.brand||{};
-const layout=['professional','merchandise','minimal','executive','studio','classic'].includes(brand.template)?brand.template:'professional';
+const layout=['professional','merchandise','minimal','executive','studio','classic','compact'].includes(brand.template)?brand.template:'professional';
 const add=(parent,tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=String(value);parent.append(el);return el;};
 function renderPreview(){
  const doc=key=>($('bhDoc-'+key)?.value||'').trim();
