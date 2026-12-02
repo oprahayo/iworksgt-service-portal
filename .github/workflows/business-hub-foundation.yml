@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/business-hub-item-tax
+      - feature/business-hub-invoice-customization
   pull_request:
     paths:
       - 'app/business_hub.php'
