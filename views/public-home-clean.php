@@ -284,13 +284,15 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
     <?php endif; ?>
   </section>
 
-  <section class="iw-clean-section" aria-labelledby="iwHomeLaunchTitle" style="padding-block:32px;background:#fff7f1"><div class="container public-container" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px"><div style="max-width:660px"><span class="iw-clean-overline">ENTREPRENEUR PACKAGES</span><h2 id="iwHomeLaunchTitle" style="font-size:clamp(24px,3.8vw,40px);margin:8px 0">iWorks Business Launch</h2><p style="color:#657386;margin:0">Start a Nigerian business from anywhere. Combine registration, branding and digital setup with a package designed for your stage of growth.</p></div><a class="iw-clean-btn iw-clean-btn-primary" href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>">Explore packages <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></section>
+  <?php require __DIR__ . '/partials/compact-home-styles.php'; ?>
   <section class="iw-clean-section iw-clean-services" aria-labelledby="iw-clean-services-title">
     <div class="container public-container">
       <div class="iw-clean-section-head">
         <h2 id="iw-clean-services-title"><?= e($serviceHeading) ?></h2>
         <p>Choose a starting point. Each service connects to your iWorks account.</p>
       </div>
+      <div class="iw-launch-layout">
+      <div class="iw-launch-main">
       <div class="iw-clean-service-grid">
         <a class="iw-clean-service" href="<?= e($businessUrl) ?>">
           <span class="iw-clean-service-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
@@ -313,6 +315,9 @@ if ($bannerTitle === '' || $bannerTitle === 'Launch faster with the right suppor
       </div>
       
       <a class="iw-clean-all-services" href="<?= e(public_url('services')) ?>">View all services <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <?php require __DIR__ . '/partials/business-launch-side.php'; ?>
+      </div>
 
     </div>
   </section>
