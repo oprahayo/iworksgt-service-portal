@@ -69,3 +69,9 @@ expect_bh($doc,bh_inv_document_read(json_encode($doc,JSON_THROW_ON_ERROR)));
 expect_bh('INVOICE',bh_inv_document_snapshot([])['invoice_title']);
 try{bh_inv_document_settings(['invoice_title'=>str_repeat('a',33)]);throw new LogicException('Long title accepted');}catch(InvalidArgumentException $e){}
 echo "PASS: document settings validation and legacy fallback.\n";
+
+expect_bh(['custom_value'=>'SKU-01'],bh_inv_custom_line(['custom_value'=>' SKU-01 ']));
+expect_bh([],bh_inv_custom_line([]));
+expect_bh('SKU-01',bh_inv_line_input(['quantity_milli'=>1000,'unit_minor'=>100,'description'=>'Sample','custom_value'=>'SKU-01'])['custom_value']);
+try{bh_inv_custom_line(['custom_value'=>str_repeat('x',41)]);throw new LogicException('Overlong reference accepted');}catch(InvalidArgumentException $e){}
+echo "PASS: optional custom column item values.\n";
