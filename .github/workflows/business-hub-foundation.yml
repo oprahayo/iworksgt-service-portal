@@ -6,6 +6,10 @@ on:
       - 'app/bh_invoicing.php'
       - 'app/bh_invoice_exports.php'
       - 'business-invoice-export.php'
+      - 'business-invoice-share.php'
+      - 'views/business-invoice-recipient.php'
+      - 'assets/js/bh-invoice-recipient.js'
+      - 'assets/js/bh-invoice-share-owner.js'
       - 'scripts/render_bh_invoice.py'
       - 'tests/bh_invoice_render_test.py'
       - 'business-invoicing.php'
@@ -55,6 +59,10 @@ jobs:
           php -l app/bh_invoicing.php
           php -l app/bh_invoice_exports.php
           php -l business-invoice-export.php
+          php -l business-invoice-share.php
+          php -l views/business-invoice-recipient.php
+          node --check assets/js/bh-invoice-recipient.js
+          node --check assets/js/bh-invoice-share-owner.js
           php -l business-invoicing.php
           php -l views/business-invoicing.php
           php -l views/business-invoice-paper.php

@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -308,6 +308,37 @@ function bh_inv_duplicate(array $user,int $wid,int $id): int {
     return bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
         'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]);
 }
+/** Recipient links are bearer capabilities, not customer account access.
+ * Store only the hash; rotation invalidates the previous link immediately.
+ */
+function bh_inv_share_create(array $user,int $wid,int $id): string {
+    if(!bh_inv_issued($user,$wid,$id))throw new RuntimeException('Invoice not found.',404);
+    $token=bin2hex(random_bytes(32));
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $row=db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND id=:id FOR UPDATE',['wid'=>$wid,'id'=>$id]);
+        if(!$row)throw new RuntimeException('Invoice not found.',404);
+        db_execute('INSERT INTO bh_inv_shares(issued_id,token_hash,expires_at,created_at)
+            VALUES (:id,:hash,UTC_TIMESTAMP()+INTERVAL 7 DAY,UTC_TIMESTAMP())
+            ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),expires_at=VALUES(expires_at),created_at=VALUES(created_at)',
+            ['id'=>$id,'hash'=>hash('sha256',$token)]);
+        $pdo->commit();return $token;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_share_revoke(array $user,int $wid,int $id):void {
+    if(!bh_inv_issued($user,$wid,$id))throw new RuntimeException('Invoice not found.',404);
+    db_execute('DELETE FROM bh_inv_shares WHERE issued_id=:id',['id'=>$id]);
+}
+function bh_inv_share_status(array $user,int $wid,int $id):?array {
+    if(!bh_inv_issued($user,$wid,$id))throw new RuntimeException('Invoice not found.',404);
+    return db_one('SELECT expires_at FROM bh_inv_shares WHERE issued_id=:id AND expires_at>UTC_TIMESTAMP()',['id'=>$id]);
+}
+function bh_inv_share_resolve(string $token):?array {
+    if(!preg_match('/^[a-f0-9]{64}$/D',$token))return null;
+    return db_one('SELECT i.snapshot_json,w.client_id FROM bh_inv_shares s
+        JOIN bh_inv_issued i ON i.id=s.issued_id JOIN bh_inv_workspaces w ON w.id=i.workspace_id
+        WHERE s.token_hash=:hash AND s.expires_at>UTC_TIMESTAMP() LIMIT 1',['hash'=>hash('sha256',$token)]);
+}
 function bh_inv_schema(): void {
     if(!iworks_schema_mutation_allowed()) throw new RuntimeException('Controlled migration required.');
     db_execute("CREATE TABLE IF NOT EXISTS bh_inv_workspaces (
@@ -347,5 +378,10 @@ function bh_inv_schema(): void {
     db_execute("CREATE TABLE IF NOT EXISTS bh_inv_brand_assets (
         workspace_id INT UNSIGNED PRIMARY KEY, logo_png MEDIUMBLOB NOT NULL,
         CONSTRAINT bh_inv_brand_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_shares (
+        issued_id INT UNSIGNED PRIMARY KEY, token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        expires_at DATETIME NOT NULL, created_at DATETIME NOT NULL,
+        UNIQUE KEY bh_inv_share_token(token_hash), CONSTRAINT bh_inv_share_invoice FOREIGN KEY(issued_id) REFERENCES bh_inv_issued(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

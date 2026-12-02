@@ -30,6 +30,18 @@ if(method_is('POST')) {
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
         elseif($action==='logo') { bh_inv_save_logo($user,$wid,$_FILES['logo']??[]);$result=[]; }
         elseif($action==='remove_logo') { bh_inv_remove_logo($user,$wid);$result=[]; }
+        elseif($action==='share_create'||$action==='share_revoke') {
+            $id=(int)($_POST['issued_id']??0);
+            if($action==='share_create'){
+                if(($_POST['confirm_share']??'')!=='1')throw new InvalidArgumentException('Confirm that the intended recipient may view this invoice.');
+                $token=bh_inv_share_create($user,$wid,$id);
+                flash('bh_share_'.$wid.'_'.$id,'https://portal.iworksgt.com/business-invoice-share.php#'.$token);
+            }else{
+                bh_inv_share_revoke($user,$wid,$id);
+                flash('success','Previous invoice link revoked.');
+            }
+            redirect(bh_inv_link($wid,'issued',$id));
+        }
         elseif($action==='issue') {
             if(($_POST['confirm_issue']??'')!=='1')throw new InvalidArgumentException('Confirm that the invoice is ready to issue.');
             $id=bh_inv_issue($user,$wid,(int)($_POST['draft_id']??0),(string)($_POST['revision']??''));
@@ -99,6 +111,8 @@ if($pilot) {
             $issued=bh_inv_issued($user,$wid,(int)($_GET['draft']??0));
             if(!$issued){http_response_code(404);exit('Invoice not found.');}
             $snapshot=json_decode($issued['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+            $shareStatus=bh_inv_share_status($user,$wid,(int)$issued['id']);
+            $shareLink=$shareStatus?flash('bh_share_'.$wid.'_'.(int)$issued['id']):null;
         }
         if($tab==='invoices') $drafts=bh_inv_list($user,$wid,'drafts');
     }

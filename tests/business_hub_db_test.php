@@ -85,3 +85,17 @@ bh_assert($copy!==$d&&(int)bh_inv_draft($one,$w1,$copy)['total_minor']===1075000
 $issued2=bh_inv_issue($one,$w1,$copy,bh_inv_issue_review(bh_inv_draft($one,$w1,$copy),bh_inv_workspace($one,$w1),$c));
 bh_assert(bh_inv_issued($one,$w1,$issued2)['invoice_number']==='INV-00002','Sequence skipped or reused');
 echo "PASS: immutable issued invoices, numbering, duplicates and tenant isolation.\n";
+
+$token=bh_inv_share_create($one,$w1,$issued);
+bh_assert(strlen($token)===64&&bh_inv_share_resolve($token)!==null,'Share link creation');
+$stored=db_one('SELECT token_hash FROM bh_inv_shares WHERE issued_id=:id',['id'=>$issued]);
+bh_assert($stored['token_hash']===hash('sha256',$token)&&$stored['token_hash']!==$token,'Raw share token stored');
+try{bh_inv_share_create($two,$w2,$issued);throw new LogicException('Cross-tenant share');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Share isolation');}
+$replacement=bh_inv_share_create($one,$w1,$issued);
+bh_assert($replacement!==$token&&bh_inv_share_resolve($token)===null&&bh_inv_share_resolve($replacement)!==null,'Share rotation');
+db_execute('UPDATE bh_inv_shares SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE issued_id=:id',['id'=>$issued]);
+bh_assert(bh_inv_share_resolve($replacement)===null,'Expired share still active');
+$replacement=bh_inv_share_create($one,$w1,$issued);
+bh_inv_share_revoke($one,$w1,$issued);
+bh_assert(bh_inv_share_resolve($replacement)===null,'Revoked share still active');
+echo "PASS: recipient link hashing, expiry, rotation, revocation, owner isolation.\n";
