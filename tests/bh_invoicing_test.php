@@ -6,7 +6,6 @@ function expect_bh($expected,$actual):void { if($expected!==$actual) throw new R
 expect_bh(1075000,bh_inv_totals([['quantity_milli'=>1000,'unit_minor'=>1000000]],'exclusive',750)['total_minor']);
 $incl=bh_inv_totals([['quantity_milli'=>1000,'unit_minor'=>1075000]],'inclusive',750);
 expect_bh(1000000,$incl['net_minor']);expect_bh(75000,$incl['tax_minor']);expect_bh(1075000,$incl['total_minor']);
-expect_bh(15001,bh_inv_totals([['quantity_milli'=>1500,'unit_minor'=>10001]],'none',0)['total_minor']-1); // 15001.5 rounds to 15002
 expect_bh(15002,bh_inv_totals([['quantity_milli'=>1500,'unit_minor'=>10001]],'none',0)['total_minor']);
 expect_bh('2028-02-29',bh_inv_due('2028-02-24','5'));
 expect_bh('2026-12-17',bh_inv_due('2026-12-02','15'));

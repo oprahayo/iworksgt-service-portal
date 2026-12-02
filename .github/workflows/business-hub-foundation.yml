@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'app/business_hub.php'
+      - 'app/bh_invoicing.php'
+      - 'business-invoicing.php'
+      - 'views/business-invoicing.php'
+      - 'assets/css/bh-invoicing.css'
+      - 'assets/js/bh-invoicing.js'
+      - 'scripts/migrate_bh_invoicing.php'
+      - 'tests/bh_invoicing_test.php'
       - 'scripts/deploy_business_hub_foundation.sh'
       - 'scripts/migrate_business_hub.php'
       - 'tests/business_hub_status_test.php'
@@ -37,6 +44,12 @@ jobs:
           php -l views/client-dashboard.php
           php tests/business_hub_status_test.php
           php tests/business_hub_storage_test.php
+          php -l app/bh_invoicing.php
+          php -l business-invoicing.php
+          php -l views/business-invoicing.php
+          php -l scripts/migrate_bh_invoicing.php
+          php tests/bh_invoicing_test.php
+          node --check assets/js/bh-invoicing.js
 
   database:
     runs-on: ubuntu-latest

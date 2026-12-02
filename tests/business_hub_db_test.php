@@ -37,3 +37,28 @@ bh_assert(count($docs)===1,'Missing document');
 try { iw_bh_resolve_document($two,(int)$docs[0]['id']); throw new LogicException('Cross-owner document read'); } catch (RuntimeException $e) { bh_assert($e->getCode()===404,'Incorrect document rejection'); }
 bh_assert(count(db_all('SELECT id FROM bh_events WHERE company_id=:id',['id'=>$id]))===1,'Duplicate audit event');
 echo "PASS: additive migrations, duplicate identities/years, owner isolation, document metadata isolation.\n";
+
+require dirname(__DIR__).'/app/bh_invoicing.php';
+bh_inv_schema();bh_inv_schema();
+$w1=bh_inv_create_workspace($one,['company_id'=>$id]);
+$w2=bh_inv_create_workspace($two,['company_id'=>$other]);
+bh_assert($w1===bh_inv_create_workspace($one,['company_id'=>$id]),'Duplicate workspace');
+try { bh_inv_workspace($two,$w1);throw new LogicException('Cross-owner workspace'); } catch(RuntimeException $e){bh_assert($e->getCode()===404,'Workspace rejection');}
+try { bh_inv_create_workspace($two,['company_id'=>$id]);throw new LogicException('Cross-owner company'); } catch(RuntimeException $e){bh_assert($e->getCode()===404,'Company rejection');}
+$c=bh_inv_add_customer($one,$w1,['name'=>'Walk-in']);
+$c2=bh_inv_add_customer($two,$w2,['name'=>'Different customer']);
+$i=bh_inv_add_item($one,$w1,['name'=>'Design','price'=>'10000']);
+$i2=bh_inv_add_item($two,$w2,['name'=>'Other item','price'=>'25']);
+bh_inv_defaults($one,$w1,['tax_mode'=>'exclusive','tax_rate'=>'7.5','term'=>'15','template'=>'professional','color'=>'#EA580C']);
+$payload=['customer_id'=>$c['id'],'issue_on'=>'2026-12-02','term'=>'15','lines'=>[['item_id'=>$i['id'],'description'=>'Design','quantity'=>'1','price'=>'10000']]];
+$d=bh_inv_save_draft($one,$w1,$payload);
+$draft=bh_inv_draft($one,$w1,$d);
+bh_assert((int)$draft['total_minor']===1075000&&$draft['due_on']==='2026-12-17','Incorrect tax or term');
+bh_assert(bh_inv_draft($two,$w2,$d)===null,'Draft leakage');
+bh_assert(bh_inv_save_draft($one,$w1,$payload+['draft_id'=>$d])===$d,'Draft update created duplicate');
+foreach([array_replace($payload,['customer_id'=>$c2['id']]),array_replace($payload,['lines'=>[['item_id'=>$i2['id'],'description'=>'Other','quantity'=>'1','price'=>'25']]])] as $bad){
+  try{bh_inv_save_draft($one,$w1,$bad);throw new LogicException('Cross-tenant reference accepted');}catch(InvalidArgumentException $e){}
+}
+bh_assert(count(bh_inv_list($one,$w1,'drafts'))===1,'Unexpected draft inserted');
+bh_assert(count(bh_inv_list($two,$w2,'customers'))===1,'Customer isolation');
+echo "PASS: invoice workspace, catalogue and draft database isolation, tax and saved defaults.\n";

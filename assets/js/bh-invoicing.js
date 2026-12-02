@@ -32,7 +32,7 @@ function picker(input,hidden,results,records,kind,extra){
   opt('+ Add '+kind,'',()=>openQuick(kind,r=>{records.push(r);choose(input,hidden,r,extra);results.hidden=true;}));results.hidden=false;
  }
  input.addEventListener('focus',display);
- input.addEventListener('input',()=>{hidden.value='';display();});
+ input.addEventListener('input',()=>{hidden.value='';input.setCustomValidity('');display();});
  input.addEventListener('keydown',e=>{if(e.key==='Escape')results.hidden=true;if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();results.querySelector('button')?.focus();}});
  input.closest('.bh-picker').addEventListener('focusout',e=>{if(!e.currentTarget.contains(e.relatedTarget))results.hidden=true;});
  document.addEventListener('pointerdown',e=>{if(!input.closest('.bh-picker').contains(e.target))results.hidden=true;});
