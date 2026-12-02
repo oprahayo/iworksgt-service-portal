@@ -7,7 +7,9 @@ MODE="${1:---check}"
 BASE=bea8a53acda253c67d6d4c49fbad72ef0ad8a110
 FOUNDATION=41e4ab5370d40ee58d1e7a7e803ea7c2d90408ab
 PREVIOUS=a0d2323e66226f9a2d43014786e728020a0f2909
-RELEASE=b6629ce8b5b95bd4b191b82f6aacb244b52e2cd0
+LEGACY_RELEASE=b6629ce8b5b95bd4b191b82f6aacb244b52e2cd0
+TAX_PROFILE_RELEASE=d5d226550946a1b2d69a758c0ff7378b0e6480e0
+RELEASE=b01da3d1aad1802fbc45ebe283848ed70d7fcb63
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PUBLIC="$(readlink -f "$HOME/public_html")"
 ROOT="$(readlink -f "$PUBLIC/portal.iworksgt.com")"
@@ -24,7 +26,7 @@ LOCK="$OPS/.release-lock"; ALOCK="$OPS/.academy-release-lock"
 mkdir "$LOCK" 2>/dev/null || { echo 'BLOCK: existing portal release lock'; exit 3; }
 if ! mkdir "$ALOCK" 2>/dev/null; then rmdir "$LOCK"; echo 'BLOCK: existing Academy release lock'; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0
-NEW=(app/business_hub.php app/bh_invoicing.php app/bh_invoice_exports.php business-hub.php business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-invoice-share.php views/business-hub.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php assets/css/bh-invoicing.css assets/js/bh-invoicing.js assets/js/bh-invoice-insights.js assets/js/bh-invoice-payments.js assets/js/bh-invoice-recipient.js assets/js/bh-invoice-share-owner.js assets/js/bh-estimate-final.js scripts/render_bh_invoice.py scripts/run_bh_recurring.php)
+NEW=(app/business_hub.php app/bh_invoicing.php app/bh_invoice_exports.php business-hub.php business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-invoice-share.php views/business-hub.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php assets/css/bh-invoicing.css assets/js/bh-invoicing.js assets/js/bh-invoice-insights.js assets/js/bh-invoice-payments.js assets/js/bh-invoice-recipient.js assets/js/bh-invoice-share-owner.js assets/js/bh-estimate-final.js assets/js/bh-tax-profiles.js scripts/render_bh_invoice.py scripts/run_bh_recurring.php)
 PATCHED=(app/file_access.php views/client-dashboard.php views/partials/client-header.php)
 FILES=("${NEW[@]}" "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
@@ -63,7 +65,7 @@ for f in "${NEW[@]}"; do
   if [[ -f "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/release/$f"; then
     # Only exact known previous versions may be replaced. Unknown local edits block.
     known=0
-    for prior in "$FOUNDATION" "$PREVIOUS"; do
+    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE"; do
       if fetch "$prior" "$f" "$WORK/base/$f" 2>/dev/null && cmp -s "$ROOT/$f" "$WORK/base/$f"; then known=1; break; fi
     done
     [[ "$known" == 1 ]] || { echo "BLOCK: existing file differs from approved releases: $f"; exit 3; }
@@ -72,6 +74,25 @@ for f in "${NEW[@]}"; do
 done
 for f in "${PATCHED[@]}"; do
   [[ -f "$ROOT/$f" ]] || { echo "BLOCK: missing live file $f"; exit 3; }
+  # Compact-home is already installed on production. Preserve it exactly,
+  # including welcome and launch sidebar; add only missing Business Hub access.
+  if [[ "$f" == views/client-dashboard.php ]] && grep -Fq 'iw-launch-layout iw-client-launch' "$ROOT/$f"; then
+    cp "$ROOT/$f" "$WORK/stage/$f"
+    if ! grep -Fq 'href="business-hub.php"' "$WORK/stage/$f"; then
+      "$PHP" -r '
+        $path=$argv[1];$text=file_get_contents($path);
+        $anchor="<div class=\"iw-launch-layout iw-client-launch\">";
+        if(substr_count($text,$anchor)!==1)exit(3);
+        $card=<<<"CARD"
+<div class="card p-2 mb-3"><div class="d-flex align-items-center justify-content-between flex-wrap gap-2"><div><strong><i class="bi bi-buildings"></i> My businesses</strong><p class="small text-muted mb-0">Manage company records, documents and invoicing.</p></div><a href="business-hub.php" class="iw-client-subtle-link">Business Hub <i class="bi bi-arrow-right"></i></a></div></div>
+CARD;
+        $next=str_replace($anchor,$card."\n".$anchor,$text);
+        if(file_put_contents($path,$next)!==strlen($next))exit(3);
+      ' "$WORK/stage/$f"
+    fi
+    echo 'PASS: existing compact homepage retained'
+    continue
+  fi
   fetch "$BASE" "$f" "$WORK/base/$f"
   if cmp -s "$ROOT/$f" "$WORK/release/$f"; then cp "$ROOT/$f" "$WORK/stage/$f"
   else
@@ -172,7 +193,7 @@ try {
     require $argv[2];
     bh_inv_schema();
     if(!bh_inv_ready())throw new RuntimeException("Invoice schema incomplete.");
-    foreach(["bh_inv_workspaces","bh_inv_customers","bh_inv_items","bh_inv_drafts","bh_inv_issued","bh_inv_brand_assets","bh_inv_shares","bh_inv_payments","bh_inv_schedules","bh_inv_occurrences","bh_inv_item_details","bh_inv_estimates","bh_inv_estimate_issued"] as $t){
+    foreach(["bh_inv_workspaces","bh_inv_customers","bh_inv_items","bh_inv_drafts","bh_inv_issued","bh_inv_brand_assets","bh_inv_shares","bh_inv_payments","bh_inv_schedules","bh_inv_occurrences","bh_inv_item_details","bh_inv_estimates","bh_inv_estimate_issued","bh_inv_tax_profiles"] as $t){
         $r=db_one("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:table",["table"=>$t]);
         if(strtolower((string)($r["ENGINE"]??""))!=="innodb")throw new RuntimeException("Invoice table engine invalid.");
     }
@@ -200,6 +221,6 @@ done
 status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' -X POST --data 'token=invalid' 'https://portal.iworksgt.com/business-invoice-share.php')"
 [[ "$status" == 404 ]] || { echo "BLOCK invalid share token HTTP $status"; exit 3; }
 STARTED=0
-echo "SUCCESS: cumulative Business Hub + invoicing installed; pilot OFF. Backup: $BACKUP"
+echo "SUCCESS: cumulative Business Hub + invoicing + item taxes installed; pilot OFF. Backup: $BACKUP"
 echo 'No live subscription charges, payment collection or recurring cron activated.'
 echo 'Activate a single test customer separately only after reviewing installation output.'
