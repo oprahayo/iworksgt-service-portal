@@ -24,6 +24,7 @@ foreach(['NG'=>'NGN','ES'=>'USD','XX'=>'USD'] as $country=>$market){
  if(!str_contains($html,'id="launch-request"')||!str_contains($html,'id="iwCompareTitle"')||!str_contains($html,'name="csrf_token"'))throw new RuntimeException('Missing launch form or comparison');
  if(!preg_match('/const plans=(.*?);/s',$html,$m))throw new RuntimeException('Missing browser price data');
  $json=json_decode($m[1],true,512,JSON_THROW_ON_ERROR);
- foreach($json as $plan)if(array_keys($plan)!==['name','fee'])throw new RuntimeException('Browser received unexpected tariff data');
+ foreach($json as $plan)if(array_keys($plan)!==['name','fee','items'])throw new RuntimeException('Browser received unexpected tariff data');
+ if(!str_contains($html,'data-selected-items')||!str_contains($html,'Full package details'))throw new RuntimeException('Compact package selection unavailable');
  echo "PASS: $country HTML, single-market browser payload and comparison\n";
 }
