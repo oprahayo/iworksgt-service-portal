@@ -126,8 +126,78 @@ class Page:
         for i,line in enumerate(lines):self.text(x,y+i*(size+4),line,size,weight,color)
         return y+len(lines)*(size+4)
 
+def compact_layout(data):
+    """80 mm document, stacked item details, not a payment receipt."""
+    width=227; margin=12; right=width-margin; max_y=700
+    pages=[];doc=data.get('document_settings',{});b=data['business'];customer=data['customer']
+    estimate=data.get('document_type')=='estimate'
+    title=doc.get('estimate_title' if estimate else 'invoice_title') or ('ESTIMATE' if estimate else 'INVOICE')
+    def start():
+        nonlocal page,y
+        page=Page();page.width=width;page.height=750;pages.append(page);y=20
+    def end():
+        nonlocal y
+        y+=8;page.box(margin,y,width-2*margin,1,LINE);y+=12
+        for line in wrap('Quotation only' if estimate else 'Invoice — not a payment receipt',width-2*margin,8):
+            page.text(margin,y,line,8,'regular',MUTED);y+=11
+        page.height=max(180,int(y+16))
+    def ensure(height):
+        if y+height>max_y:
+            end();start();page.text(margin,y,data['number']+' (continued)',9,'bold');y+=17
+    def block(value,size=9,weight='regular',color=INK,center=False):
+        nonlocal y
+        for line in wrap(value,width-2*margin,size,weight):
+            ensure(size+5)
+            if center:
+                offset=pdfmetrics.stringWidth(line,FONT_NAMES[weight],size)/2
+                page.text(width/2-offset,y,line,size,weight,color)
+            else:page.text(margin,y,line,size,weight,color)
+            y+=size+4
+    def rule():
+        nonlocal y
+        ensure(12);page.box(margin,y,width-2*margin,0.8,LINE);y+=12
+    def amount(label,n,sign='',bold=False):
+        nonlocal y
+        block(label,9,'bold' if bold else 'regular',MUTED)
+        ensure(16);page.text(right,y,sign+cash(n),13 if bold else 10,'bold',INK,'right');y+=18
+    page=None;y=0;start()
+    image=logo_image(b)
+    if image:
+        ratio=min(120/image.width,42/image.height,1.0);page.logo((width-image.width*ratio)/2,y,image.width*ratio,image.height*ratio,image);y+=image.height*ratio+17
+    block(b['name'],13,'bold',center=True)
+    for k in ('business_address','business_contact','tax_number'):
+        if doc.get(k):block(('Tax ID: ' if k=='tax_number' else '')+doc[k],8,color=MUTED,center=True)
+    block(title,14,'bold',center=True)
+    if doc.get('subtitle'):block(doc['subtitle'],9,center=True)
+    block(data['number'],10,'bold',center=True);rule()
+    block('Customer: '+customer['name'])
+    for k in ('billing_address','email','phone'):
+        if customer.get(k):block(customer[k],8,color=MUTED)
+    block('Date: '+data['issue_on']);block(('Valid until: ' if estimate else 'Due: ')+data['due_on']);rule()
+    for row in data['lines']:
+        block(row['description'],10,'bold')
+        if row.get('detail'):block(row['detail'],8,color=MUTED)
+        if doc.get('custom_column') and row.get('custom_value'):block(doc['custom_column']+': '+row['custom_value'],8)
+        q=int(row['quantity_milli']);price=int(row['unit_minor'])
+        block(decimal(q,3)+' × '+cash(price),9)
+        amount('Line amount',(q*price+500)//1000)
+        if 'line_tax_mode' in row:
+            lm=row['line_tax_mode'];block('No tax' if lm=='none' else (row.get('line_tax_label') or 'Tax')+' '+decimal(row['line_tax_bps'],2)+'% ('+('included' if lm=='inclusive' else 'added')+')',8)
+        rule()
+    discount=sum(int(r.get('discount_minor',0)) for r in data['lines'])
+    if discount:amount('Discount applied',discount,'−')
+    amount('Subtotal before tax',data['net_minor'])
+    if data['tax_mode']!='none' or any('line_tax_mode' in row for row in data['lines']):amount('Tax',data['tax_minor'])
+    amount('Estimated total' if estimate else 'Total payable',data['total_minor'],bold=True)
+    for label,value in [('Payment instructions',doc.get('payment_instructions','') if not estimate else ''),('Notes',data.get('notes','')),('Message',doc.get('footer',''))]:
+        if value:rule();block(label,9,'bold');block(value,9)
+    end()
+    if len(pages)>20:raise ValueError('Compact invoice too long')
+    return pages
+
 def layout(data):
     validate(data)
+    if data['business'].get('template')=='compact':return compact_layout(data)
     estimate=data.get('document_type')=='estimate'
     title='ESTIMATE' if estimate else 'INVOICE'
     doc=data.get('document_settings',{})
@@ -291,21 +361,23 @@ def pdf_export(pages,out):
     c=canvas.Canvas(str(out),pagesize=(W,H),pageCompression=1)
     c.setTitle('Invoice')
     for page in pages:
+        w,h=getattr(page,'width',W),getattr(page,'height',H)
+        c.setPageSize((w,h))
         for op in page.ops:
             kind,*v=op
             if kind=='text':
                 x,y,text,size,weight,color,align=v
                 c.setFont(FONT_NAMES[weight],size);c.setFillColor(HexColor(color))
-                (c.drawRightString if align=='right' else c.drawString)(x,H-y,text)
+                (c.drawRightString if align=='right' else c.drawString)(x,getattr(page,'height',H)-y,text)
             elif kind=='box':
-                x,y,w,h,color=v;c.setFillColor(HexColor(color));c.rect(x,H-y-h,w,h,fill=1,stroke=0)
+                x,y,w,h,color=v;c.setFillColor(HexColor(color));c.rect(x,getattr(page,'height',H)-y-h,w,h,fill=1,stroke=0)
             elif kind=='logo':
-                x,y,w,h,im=v;c.drawImage(ImageReader(im),x,H-y-h,w,h,mask='auto')
+                x,y,w,h,im=v;c.drawImage(ImageReader(im),x,getattr(page,'height',H)-y-h,w,h,mask='auto')
         c.showPage()
     c.save()
 
 def png_page(page,fonts):
-    image=Image.new('RGB',(W*S,H*S),WHITE);draw=ImageDraw.Draw(image);cache={}
+    image=Image.new('RGB',(getattr(page,'width',W)*S,getattr(page,'height',H)*S),WHITE);draw=ImageDraw.Draw(image);cache={}
     for op in page.ops:
         kind,*v=op
         if kind=='text':
