@@ -8,6 +8,8 @@ $__settings_cache = [];
 require $root.'/app/launch_packages.php';
 require $root.'/app/customer_service_policy.php';
 function launch_check(bool $ok, string $why):void { if (!$ok) throw new RuntimeException($why); }
+$_SERVER['REMOTE_ADDR']='173.245.48.1';
+$_SERVER['HTTP_CF_IPCOUNTRY']='NG';
 launch_check(iworks_client_country_currency(['role'=>'client','country'=>'Nigeria'])==='NGN','Domestic country must use NGN.');
 foreach(['United Kingdom','United States','Canada','Germany','Australia'] as $country) {
     launch_check(iworks_client_country_currency(['role'=>'client','country'=>$country])==='USD',
