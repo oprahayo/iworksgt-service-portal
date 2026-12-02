@@ -1,0 +1,30 @@
+name: Regional pricing and launch comparison
+on:
+  push:
+    branches:
+      - feature/business-launch-geo-comparison
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        php: ['8.2','8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+      - name: PHP and Bash syntax
+        run: |
+          for f in app/regional_pricing.php app/business_launch.php app/helpers.php app/customer_service_policy.php index.php views/public-business-launch.php views/public-service-detail.php views/partials/business-launch-side.php views/partials/footer.php views/partials/public-footer.php scripts/import_nigeria_ip_ranges.php; do php -l "$f"; done
+          bash -n scripts/deploy_geo_business_launch.sh
+      - name: Regional enforcement and browser payload
+        run: |
+          php tests/regional_pricing_test.php
+          php tests/launch_geo_view_test.php
+          php tests/business_launch_test.php
+          php tests/launch_product_order_contract_test.php
