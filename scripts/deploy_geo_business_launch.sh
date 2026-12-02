@@ -5,7 +5,7 @@ umask 077
 MODE="${1:---apply}"
 [[ "$MODE" == --apply || "$MODE" == --check ]] || exit 2
 BASE=68e7f454a07a6a6e43cefd8f209b685a49a01850
-RELEASE=4370cc59fc010caccef585df4bb8370ce9ee290d
+RELEASE=e0e2b68e2fb6a792971c4b4babbb30e1be0f18d2
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ -f "$ROOT/app/config.php" && -f "$ROOT/index.php" && "$ROOT" == "$HOME/public_html/"* ]] || { echo 'BLOCK: portal root missing'; exit 3; }
@@ -22,7 +22,7 @@ if ! mkdir "$ALOCK"; then rmdir "$LOCK"; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0
 GEO="$HOME/.iworks-ip-country"
 PATCHED=(app/helpers.php app/customer_service_policy.php index.php views/public-service-detail.php views/partials/business-launch-side.php views/partials/public-footer.php views/partials/footer.php)
-FILES=(app/regional_pricing.php app/business_launch.php views/public-business-launch.php "${PATCHED[@]}")
+FILES=(app/regional_pricing.php app/business_launch.php views/public-business-launch.php views/public-home-clean.php "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
 finish(){
  rc=$?
@@ -73,6 +73,9 @@ for f in "${FILES[@]}"; do
   app/regional_pricing.php)
    if [[ -f "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo 'BLOCK: unknown regional pricing implementation'; exit 3; fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
+  views/public-home-clean.php)
+   fetch "$RELEASE" scripts/remove_duplicate_launch_ad.php "$WORK/remove-ad.php"
+   "$PHP" "$WORK/remove-ad.php" "$ROOT/$f" "$WORK/stage/$f";;
   views/public-business-launch.php)
    grep -Fq 'business_launch_request' "$ROOT/$f"
    grep -Fq 'iw_business_launch_plans' "$ROOT/$f"
@@ -126,9 +129,13 @@ for f in "${FILES[@]}"; do
  cmp -s "$ROOT/$f" "$WORK/stage/$f"
  echo "Installed: $f"
 done
-curl -fsSL --max-time 35 -D "$WORK/headers" https://iworksgt.com/services/business-launch -o "$WORK/live.html"
+curl -fsSL --max-time 35 -H "Cache-Control: no-cache" -D "$WORK/headers" "https://iworksgt.com/services/business-launch?release=$RELEASE" -o "$WORK/live.html"
 grep -Fq 'id="iwCompareTitle"' "$WORK/live.html"
 grep -Fq 'id="launch-request"' "$WORK/live.html"
+grep -Fq 'data-selected-items' "$WORK/live.html"
+curl -fsSL --max-time 35 -H 'Cache-Control: no-cache' "https://iworksgt.com/?release=$RELEASE" -o "$WORK/home.html"
+[[ "$(grep -o 'class="iw-launch-side"' "$WORK/home.html" | wc -l)" == 1 ]] || { echo 'BLOCK: homepage sidebar missing or duplicated'; exit 3; }
+if grep -Fq 'Starting a business? Get registration, branding and digital setup in one package.' "$WORK/home.html"; then echo 'BLOCK: duplicate legacy advert remains on homepage'; exit 3; fi
 grep -qi '^cache-control:.*no-store' "$WORK/headers"
 STARTED=0
 echo "SUCCESS: regional pricing and Business Launch comparison installed. Backup: $BACKUP"
