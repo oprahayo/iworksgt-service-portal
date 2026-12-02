@@ -7,6 +7,7 @@ on:
       - feature/business-hub-customer-statements
       - feature/business-hub-invoice-templates
       - feature/business-hub-rollout
+      - feature/bh-wave-usability-refinement
   pull_request:
     paths:
       - 'app/business_hub.php'
@@ -152,7 +153,7 @@ jobs:
           python tests/bh_statement_render_test.py /usr/share/fonts/truetype/lato
 
   template-browser:
-    if: github.ref == 'refs/heads/feature/business-hub-invoice-templates' || github.ref == 'refs/heads/feature/business-hub-rollout'
+    if: github.ref == 'refs/heads/feature/business-hub-invoice-templates' || github.ref == 'refs/heads/feature/business-hub-rollout' || github.ref == 'refs/heads/feature/bh-wave-usability-refinement'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
