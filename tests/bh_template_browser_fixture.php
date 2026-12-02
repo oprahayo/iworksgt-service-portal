@@ -8,6 +8,8 @@ function csrf_token():string{return 'synthetic';}
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string{return '?workspace='.$wid.'&tab='.$tab;}
 $pilot=true;$wid=1;$tab='branding';$taxProfiles=[];
 $ws=['id'=>1,'name'=>'Example business','template'=>'professional','accent_color'=>'#EA580C','default_term'=>15,'tax_mode'=>'none','tax_bps'=>0];
+$draft=null;$customers=[['id'=>1,'name'=>'Example customer','phone'=>'','email'=>'','billing_address'=>'Example billing address']];$items=[['id'=>1,'name'=>'Logo design','unit_minor'=>6000000,'detail'=>'Corporate logo','kind'=>'service']];
+if(($_GET['editor']??'')==='1')$tab='editor';
 $workspaces=[$ws];$companies=[['id'=>17,'name'=>'Example registered company']];
 if(($_GET['setup']??'')==='1'){$ws=null;$wid=0;}
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><style>body{margin:0;padding:8px;font:14px Arial,sans-serif}*{box-sizing:border-box}input,select,button{max-width:100%}.row{display:flex;flex-wrap:wrap;gap:8px}.col-12{width:100%}.col-6{width:47%}.form-control{display:block;width:100%}</style></head><body><?php require __DIR__.'/../views/business-invoicing.php'; ?></body></html>
