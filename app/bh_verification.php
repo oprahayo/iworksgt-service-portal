@@ -20,7 +20,8 @@ function iw_bh_review_history(int $id):array {
 }
 function iw_bh_review_revision(array $company,array $docs):string {
     $ids=array_map(static fn($d)=>(int)$d['id'],$docs);sort($ids,SORT_NUMERIC);
-    return hash('sha256',json_encode([(int)$company['id'],$company['review_state'],$company['updated_at'],$ids],JSON_THROW_ON_ERROR));
+    $last=db_one("SELECT MAX(id) AS last_id FROM bh_events WHERE company_id=:id AND event_key LIKE 'review:%'",['id'=>(int)$company['id']]);
+    return hash('sha256',json_encode([(int)$company['id'],$company['review_state'],$company['updated_at'],$ids,(int)($last['last_id']??0)],JSON_THROW_ON_ERROR));
 }
 function iw_bh_review_docs(int $id):array {
     return db_all('SELECT id,kind,original_name,byte_size,created_at FROM bh_documents WHERE company_id=:id ORDER BY id DESC',['id'=>$id]);
