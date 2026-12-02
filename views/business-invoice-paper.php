@@ -2,7 +2,7 @@
 /** Owner-authorized snapshot, server rendered. Browser print is not a PNG export. */
 $brand=$snapshot['business'];
 $accent=preg_match('/^#[a-fA-F0-9]{6}$/D',(string)$brand['color'])?$brand['color']:'#EA580C';
-$layout=in_array($brand['template'],['professional','merchandise','minimal'],true)?$brand['template']:'professional';
+$layout=bh_inv_template((string)($brand['template']??''));
 $final=$tab==='issued';
 ?>
 <div class="bh-inv-head bh-print-hide"><h2 class="h5 mb-0"><?= $final?e($snapshot['number']):'Review saved draft' ?></h2><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid,$final?'invoices':'editor',$final?0:(int)$draft['id'])) ?>">Back</a></div>
