@@ -1,5 +1,5 @@
 <?php
-$tabs=['invoices'=>'Invoicing','estimates'=>'Estimates','customers'=>'Customers','items'=>'Products & services','branding'=>'Branding & defaults','recurring'=>'Recurring','reminders'=>'Reminders'];
+$tabs=['invoices'=>'Invoicing','estimates'=>'Estimates','customers'=>'Customers','statements'=>'Statements','items'=>'Products & services','branding'=>'Branding & defaults','recurring'=>'Recurring','reminders'=>'Reminders'];
 $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
@@ -7,7 +7,7 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <div class="bh-inv">
 <div class="bh-inv-head"><div><a class="small text-decoration-none" href="business-hub.php"><i class="bi bi-arrow-left"></i> Business Hub</a><h1>Invoicing</h1></div>
 <?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><?php endif; ?></div>
-<nav class="bh-inv-tabs" aria-label="Invoicing sections"><?php foreach($tabs as $k=>$label): ?><?php if($pilot&&$ws&&in_array($k,['invoices','estimates','customers','items','branding','recurring','reminders'],true)): ?><a class="<?= ($tab===$k||($k==='invoices'&&$tab==='editor')||($k==='estimates'&&in_array($tab,['estimate_editor','estimate_review','estimate_final'],true)))?'active':'' ?>" href="<?= e(bh_inv_link($wid,$k)) ?>"><?= e($label) ?></a><?php else: ?><span aria-disabled="true"><?= e($label) ?> <i class="bi bi-lock small"></i></span><?php endif; ?><?php endforeach; ?></nav>
+<nav class="bh-inv-tabs" aria-label="Invoicing sections"><?php foreach($tabs as $k=>$label): ?><?php if($pilot&&$ws&&in_array($k,['invoices','estimates','customers','statements','items','branding','recurring','reminders'],true)): ?><a class="<?= ($tab===$k||($k==='invoices'&&$tab==='editor')||($k==='estimates'&&in_array($tab,['estimate_editor','estimate_review','estimate_final'],true)))?'active':'' ?>" href="<?= e(bh_inv_link($wid,$k)) ?>"><?= e($label) ?></a><?php else: ?><span aria-disabled="true"><?= e($label) ?> <i class="bi bi-lock small"></i></span><?php endif; ?><?php endforeach; ?></nav>
 <?php if(!$pilot): ?>
 <section class="bh-inv-offer"><div><span class="bh-kicker">COMING SOON</span><h2>Send invoices and get paid.</h2><p>Professional invoices, reusable customers and items, your branding and payment tracking.</p></div><div class="bh-offer-card"><h3>Your first 12 months free</h3><p>Activation and renewal pricing will be available when invoicing launches. No billing information or payment is collected here.</p><span class="badge text-bg-secondary">Not yet available</span></div></section>
 <?php elseif(!$ws): ?>
@@ -33,7 +33,9 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <?php elseif($tab==='customers'): ?>
 <div class="bh-inv-head"><h2 class="h5 mb-0">Customers</h2><button class="btn bh-primary" type="button" data-bh-open="customer"><i class="bi bi-plus"></i> Add customer</button></div>
 <label class="visually-hidden" for="bhDirectorySearch">Search customers</label><input id="bhDirectorySearch" class="form-control mb-2" type="search" placeholder="Search name, phone or email">
-<section class="bh-panel" id="bhCustomerDirectory" data-kind="customer"><?php foreach($customers as $c): ?><div class="bh-list-row"><span><strong><?= e($c['name']) ?></strong><small><?= e(implode(' · ',array_filter([$c['phone'],$c['email']]))) ?></small></span><button type="button" class="btn btn-sm btn-outline-secondary" data-record-id="<?= (int)$c['id'] ?>">Edit</button></div><?php endforeach; ?><?php if(!$customers): ?><p class="text-muted mb-0">No customers saved yet.</p><?php endif; ?></section>
+<section class="bh-panel" id="bhCustomerDirectory" data-kind="customer"><?php foreach($customers as $c): ?><div class="bh-list-row"><span><strong><?= e($c['name']) ?></strong><small><?= e(implode(' · ',array_filter([$c['phone'],$c['email']]))) ?></small></span><span class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid,'statements').'&customer='.(int)$c['id']) ?>">Statement</a><button type="button" class="btn btn-sm btn-outline-secondary" data-record-id="<?= (int)$c['id'] ?>">Edit</button></span></div><?php endforeach; ?><?php if(!$customers): ?><p class="text-muted mb-0">No customers saved yet.</p><?php endif; ?></section>
+<?php elseif($tab==='statements'): ?>
+<?php require __DIR__.'/business-statements.php'; ?>
 <?php elseif($tab==='items'): ?>
 <div class="bh-inv-head"><h2 class="h5 mb-0">Products &amp; services</h2><button class="btn bh-primary" type="button" data-bh-open="item"><i class="bi bi-plus"></i> Add item</button></div>
 <label class="visually-hidden" for="bhDirectorySearch">Search products and services</label><input id="bhDirectorySearch" class="form-control mb-2" type="search" placeholder="Search product or service">
