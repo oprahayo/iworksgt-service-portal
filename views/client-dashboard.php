@@ -46,7 +46,6 @@ foreach ($clientCatalogue as $catalogItem) {
     $description = trim((string) preg_replace('/\b(?:banking|bank account opening)\b\s*,?\s*/i', '', $description));
     if ($description === '') { $description = 'View the requirements, fees and next steps for this service.'; }
     $priceDetails = iworks_customer_product_price($service);
-    $pricing = (string) $priceDetails['display'];
     $checkoutMode = (string) $priceDetails['checkout_mode'];
     $needsEnquiry = (bool) $priceDetails['is_enquiry'];
     // Unpriced and specialist services must not enter the generic invoice
@@ -69,7 +68,7 @@ foreach ($clientCatalogue as $catalogItem) {
     <h3><?= e($name) ?></h3>
     <p><?= e($description) ?></p>
     <div class="iw-client-service-bottom">
-      <span class="iw-client-catalog-price"><?= e($pricing) ?></span>
+      <span class="iw-client-catalog-price">Configure service</span>
       <div class="iw-client-catalog-actions">
         <a href="<?= e(public_url('service',['slug'=>$slug])) ?>" class="iw-client-catalog-learn" aria-label="Learn more about <?= e($name) ?>">Details</a>
         <a href="<?= e($startUrl) ?>" class="iw-client-service-action"><?= e($startLabel) ?> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
