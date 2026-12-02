@@ -305,6 +305,12 @@ function bh_inv_document_snapshot(array $snapshot):array {
 function bh_inv_document_column_exists(string $table):bool {
     return db_one('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:table AND COLUMN_NAME=:column',['table'=>$table,'column'=>'document_settings_json'])!==null;
 }
+function bh_inv_templates():array {
+    return ['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal','executive'=>'Executive','studio'=>'Creative studio','classic'=>'Classic ledger'];
+}
+function bh_inv_template(string $value):string {
+    return isset(bh_inv_templates()[$value])?$value:'professional';
+}
 function bh_inv_defaults(array $user,int $wid,array $input): void {
     $ws=bh_inv_workspace($user,$wid);
     $document=isset($input['document_settings'])?bh_inv_document_settings((array)$input['document_settings']):bh_inv_document_read($ws['document_settings_json']??null);
@@ -314,7 +320,7 @@ function bh_inv_defaults(array $user,int $wid,array $input): void {
     $template=(string)($input['template']??'professional');
     $color=(string)($input['color']??'#EA580C');
     if(!in_array($mode,['none','exclusive','inclusive'],true)||!in_array($term,['0','1','5','7','15','30','45','60','90'],true)
-       ||!in_array($template,['professional','merchandise','minimal'],true)||!preg_match('/^#[a-fA-F0-9]{6}$/D',$color))
+       ||!isset(bh_inv_templates()[$template])||!preg_match('/^#[a-fA-F0-9]{6}$/D',$color))
         throw new InvalidArgumentException('Invalid invoice defaults.');
     db_execute('UPDATE bh_inv_workspaces SET tax_mode=:mode,tax_bps=:rate,default_term=:term,template=:template,accent_color=:color,document_settings_json=:document WHERE id=:wid AND client_id=:client',
         ['mode'=>$mode,'rate'=>$mode==='none'?0:$rate,'term'=>(int)$term,'template'=>$template,'color'=>$color,'document'=>json_encode($document,JSON_THROW_ON_ERROR),'wid'=>$wid,'client'=>iw_bh_require_client($user)]);
