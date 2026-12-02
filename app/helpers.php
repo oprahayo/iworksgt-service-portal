@@ -698,7 +698,7 @@ function iworks_enforce_client_currency(string $requested, ?array $user): string
         return normalize_payment_currency($requested);
     }
     if (strtoupper(trim($requested)) !== $required) {
-        throw new RuntimeException('Orders for your registered country must use ' . $required . '. Contact support if your residence has changed.');
+        throw new RuntimeException('New orders for your pricing region must use ' . $required . '. Contact support if your residence has changed.');
     }
     return $required;
 }
@@ -710,6 +710,10 @@ function active_pay_currency(): string
     $user = function_exists('current_user') ? current_user() : null;
     $locked = iworks_client_country_currency(is_array($user) ? $user : null);
     if ($locked !== '') return $locked;
+    if (!$user || ($user['role'] ?? '') === 'client') {
+        require_once __DIR__.'/regional_pricing.php';
+        return iw_pricing_market(is_array($user)?$user:null);
+    }
     $sessionCurrency = $_SESSION['pay_currency'] ?? '';
     if (is_string($sessionCurrency) && $sessionCurrency !== '') {
         return normalize_payment_currency($sessionCurrency);
