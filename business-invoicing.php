@@ -18,7 +18,7 @@ if(method_is('POST')) {
     require_csrf();
     if(!$pilot) { http_response_code(403);exit('Invoicing is not enabled.'); }
     $action=(string)($_POST['form_action']??'');
-    $ajax=in_array($action,['add_customer','add_item'],true)&&($_POST['inline']??'')==='1';
+    $ajax=in_array($action,['add_customer','add_item','draft'],true)&&($_POST['inline']??'')==='1';
     try {
         if($action==='workspace') {
             $wid=bh_inv_create_workspace($user,$_POST);
@@ -29,9 +29,16 @@ if(method_is('POST')) {
         elseif($action==='add_item') $result=bh_inv_add_item($user,$wid,$_POST);
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
         elseif($action==='draft') {
+            // Autosave updates an existing draft only; first save is explicit.
+            if($ajax && (int)($_POST['draft_id']??0)<1) throw new InvalidArgumentException('Save the new draft first.');
             $id=bh_inv_save_draft($user,$wid,$_POST);
-            flash('success','Draft saved.');
-            redirect(bh_inv_link($wid,'editor',$id));
+            if($ajax) {
+                $saved=bh_inv_draft($user,$wid,$id);
+                $result=['id'=>$id,'revision'=>bh_inv_revision($saved)];
+            } else {
+                flash('success','Draft saved.');
+                redirect(bh_inv_link($wid,'editor',$id));
+            }
         } else throw new InvalidArgumentException('Invalid action.');
         if($ajax) {
             header('Content-Type: application/json; charset=UTF-8');
@@ -40,8 +47,8 @@ if(method_is('POST')) {
         flash('success','Saved.');
         redirect(bh_inv_link($wid,$tab));
     } catch(Throwable $e) {
-        $message=$e instanceof InvalidArgumentException?$e->getMessage():'Could not save your request. Please try again.';
-        if($ajax) { http_response_code(422);header('Content-Type: application/json; charset=UTF-8');echo json_encode(['ok'=>false,'message'=>$message]);exit; }
+        $message=$e instanceof InvalidArgumentException || $e->getCode()===409 ? $e->getMessage():'Could not save your request. Please try again.';
+        if($ajax) { http_response_code($e->getCode()===409?409:422);header('Content-Type: application/json; charset=UTF-8');echo json_encode(['ok'=>false,'message'=>$message]);exit; }
         // Render the submitted editor state after validation instead of discarding it.
         if($action==='draft'&&$wid) { $tab='editor';$formError=$message;$submitted=$_POST; }
         else { flash('error',$message);redirect(bh_inv_link($wid,$tab)); }

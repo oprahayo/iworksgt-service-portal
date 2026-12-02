@@ -55,7 +55,13 @@ $d=bh_inv_save_draft($one,$w1,$payload);
 $draft=bh_inv_draft($one,$w1,$d);
 bh_assert((int)$draft['total_minor']===1075000&&$draft['due_on']==='2026-12-17','Incorrect tax or term');
 bh_assert(bh_inv_draft($two,$w2,$d)===null,'Draft leakage');
-bh_assert(bh_inv_save_draft($one,$w1,$payload+['draft_id'=>$d])===$d,'Draft update created duplicate');
+$rev=bh_inv_revision($draft);
+bh_assert(bh_inv_save_draft($one,$w1,$payload+['draft_id'=>$d,'revision'=>$rev])===$d,'Draft update created duplicate');
+$changed=$payload;$changed['notes']='Different notes';
+bh_inv_save_draft($one,$w1,$changed+['draft_id'=>$d,'revision'=>$rev]);
+try{bh_inv_save_draft($one,$w1,$payload+['draft_id'=>$d,'revision'=>$rev]);throw new LogicException('Stale draft accepted');}
+catch(RuntimeException $e){bh_assert($e->getCode()===409,'Expected draft conflict');}
+bh_assert(bh_inv_draft($one,$w1,$d)['notes']==='Different notes','Stale write changed draft');
 foreach([array_replace($payload,['customer_id'=>$c2['id']]),array_replace($payload,['lines'=>[['item_id'=>$i2['id'],'description'=>'Other','quantity'=>'1','price'=>'25']]])] as $bad){
   try{bh_inv_save_draft($one,$w1,$bad);throw new LogicException('Cross-tenant reference accepted');}catch(InvalidArgumentException $e){}
 }

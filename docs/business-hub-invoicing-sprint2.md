@@ -1,0 +1,2 @@
+# Invoicing sprint 2
+Implemented: three selectable live draft preview layouts, brand color, safe text rendering, revision-checked draft updates and debounced autosave after initial explicit save. No local browser storage, no background billing, no issue or send. First save explicit, incomplete fields not auto-saved, stale writes rejected. NGN only; preview is not an issued invoice. Next: server-side immutable issuance, logo upload, exports, subscriptions. Verify CI, authenticated responsive layout, concurrent tabs and installer before deployment.

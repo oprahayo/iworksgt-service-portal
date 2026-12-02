@@ -136,6 +136,13 @@ function bh_inv_draft(array $user,int $wid,int $id): ?array {
     bh_inv_workspace($user,$wid);
     return db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid',['id'=>$id,'wid'=>$wid]);
 }
+/** Revision hash covers persisted draft values, independent of timestamp granularity. */
+function bh_inv_revision(array $draft): string {
+    $values=[];
+    foreach(['id','workspace_id','customer_id','customer_name','issue_on','due_on','lines_json','tax_mode','tax_bps','net_minor','tax_minor','total_minor','notes'] as $field)
+        $values[$field]=(string)($draft[$field]??'');
+    return hash('sha256',json_encode($values,JSON_THROW_ON_ERROR));
+}
 function bh_inv_save_draft(array $user,int $wid,array $input): int {
     $ws=bh_inv_workspace($user,$wid);
     $id=(int)($input['draft_id']??0);
@@ -163,9 +170,16 @@ function bh_inv_save_draft(array $user,int $wid,array $input): int {
     $p=['wid'=>$wid,'customer'=>(int)$customer['id'],'name'=>$customer['name'],'issue'=>$issue,'due'=>$due,
         'lines'=>json_encode($tot['lines'],JSON_THROW_ON_ERROR),'mode'=>$mode,'bps'=>$bps,'net'=>$tot['net_minor'],'tax'=>$tot['tax_minor'],'total'=>$tot['total_minor'],'notes'=>$notes];
     if($id) {
-        if(!bh_inv_draft($user,$wid,$id)) throw new RuntimeException('Draft not found.',404);
-        db_execute('UPDATE bh_inv_drafts SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid',$p+['id'=>$id]);
-        return $id;
+        $pdo=db();$pdo->beginTransaction();
+        try {
+            $current=db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]);
+            if(!$current) throw new RuntimeException('Draft not found.',404);
+            $revision=(string)($input['revision']??'');
+            if(!hash_equals(bh_inv_revision($current),$revision))
+                throw new RuntimeException('This draft changed in another session. Reopen it before saving.',409);
+            db_execute('UPDATE bh_inv_drafts SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid',$p+['id'=>$id]);
+            $pdo->commit();return $id;
+        } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();throw $e; }
     }
     db_execute('INSERT INTO bh_inv_drafts (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes)',$p);
     return db_last_id();

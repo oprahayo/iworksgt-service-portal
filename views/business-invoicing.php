@@ -3,7 +3,7 @@ $tabs=['invoices'=>'Invoicing','customers'=>'Customers','branding'=>'Branding & 
 $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
-<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=1">
+<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=2">
 <div class="bh-inv">
 <div class="bh-inv-head"><div><a class="small text-decoration-none" href="business-hub.php"><i class="bi bi-arrow-left"></i> Business Hub</a><h1>Invoicing</h1></div>
 <?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><?php endif; ?></div>
@@ -30,11 +30,11 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <div class="col-6"><label class="form-label" for="bhColor">Brand color</label><input class="form-control form-control-color" type="color" id="bhColor" name="color" value="<?= e($ws['accent_color']) ?>"></div>
 <div class="col-6"><label class="form-label" for="bhDefaultTax">Tax treatment</label><select class="form-select" name="tax_mode" id="bhDefaultTax"><?php foreach(['none'=>'No tax','exclusive'=>'Add tax','inclusive'=>'Tax included'] as $k=>$v): ?><option value="<?= e($k) ?>" <?= $ws['tax_mode']===$k?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select></div>
 <div class="col-6"><label class="form-label" for="bhDefaultRate">Tax rate (%)</label><input class="form-control" id="bhDefaultRate" name="tax_rate" inputmode="decimal" value="<?= e(number_format((int)$ws['tax_bps']/100,2,'.','')) ?>"></div>
-<div class="col-12"><label class="form-label" for="bhTemplate">Template preference</label><select class="form-select" id="bhTemplate" name="template"><?php foreach(['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal'] as $k=>$v): ?><option value="<?= e($k) ?>" <?= $ws['template']===$k?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select><small class="text-muted">Document rendering and logo upload are planned for the export sprint.</small></div>
+<div class="col-12"><label class="form-label" for="bhTemplate">Template preference</label><select class="form-select" id="bhTemplate" name="template"><?php foreach(['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal'] as $k=>$v): ?><option value="<?= e($k) ?>" <?= $ws['template']===$k?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select><small class="text-muted">Choose a layout for the draft preview. Logo upload and document exports are planned.</small></div>
 <div><button class="btn bh-primary">Save defaults</button></div></form></section>
 <?php elseif($tab==='editor'):
 $initial=$submitted??[
-'draft_id'=>(int)($draft['id']??0),'customer_id'=>(int)($draft['customer_id']??0),
+'draft_id'=>(int)($draft['id']??0),'revision'=>$draft?bh_inv_revision($draft):'','customer_id'=>(int)($draft['customer_id']??0),
 'issue_on'=>$draft['issue_on']??$today,'term'=>$draft?'custom':(string)$ws['default_term'],
 'due_on'=>$draft['due_on']??bh_inv_due($today,(string)$ws['default_term']),
 'tax_mode'=>$draft['tax_mode']??$ws['tax_mode'],'tax_rate'=>number_format((int)($draft['tax_bps']??$ws['tax_bps'])/100,2,'.',''),
@@ -42,10 +42,10 @@ $initial=$submitted??[
 ];
 $initial['lines']=is_array($initial['lines']??null)?array_values($initial['lines']):[];
 ?>
-<div class="bh-inv-head"><h2 class="h5 mb-0"><?= $draft?'Edit draft':'New invoice' ?></h2><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid)) ?>">Close</a></div>
+<div class="bh-inv-head"><h2 class="h5 mb-0"><?= $draft?'Edit draft':'New invoice' ?></h2><div class="d-flex align-items-center gap-2"><span class="bh-save-state" id="bhSaveState" role="status"><?= $draft?'Saved draft':'Unsaved draft' ?></span><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid)) ?>" aria-label="Close editor"><i class="bi bi-x-lg"></i></a></div></div>
 <?php if(isset($formError)): ?><div class="alert alert-danger" role="alert"><?= e($formError) ?></div><?php endif; ?>
 <form method="post" id="bhEditor" class="bh-panel bh-editor">
-<input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="draft"><input type="hidden" name="draft_id" value="<?= (int)$initial['draft_id'] ?>">
+<input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="draft"><input type="hidden" name="draft_id" value="<?= (int)$initial['draft_id'] ?>"><input type="hidden" name="revision" id="bhRevision" value="<?= e((string)($initial['revision']??'')) ?>">
 <div class="bh-editor-fields">
 <div class="bh-field bh-customer-field"><label for="bhCustomerSearch">Customer</label><div class="bh-picker"><input id="bhCustomerSearch" class="form-control" placeholder="Search or select customer" autocomplete="off" required><input type="hidden" name="customer_id" id="bhCustomerId" value="<?= (int)$initial['customer_id'] ?>"><div class="bh-results" id="bhCustomerResults" hidden></div></div></div>
 <div class="bh-field"><label for="bhIssue">Invoice date</label><input type="date" class="form-control" id="bhIssue" name="issue_on" value="<?= e((string)$initial['issue_on']) ?>" required></div>
@@ -56,14 +56,15 @@ $initial['lines']=is_array($initial['lines']??null)?array_values($initial['lines
 <div id="bhLines"></div><button class="btn btn-sm bh-add" type="button" id="bhAddLine"><i class="bi bi-plus-lg"></i> Add item</button>
 <details class="bh-options"><summary>Additional options <span class="small text-muted">Tax and notes</span></summary><div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="bhTax">Tax</label><select id="bhTax" name="tax_mode" class="form-select"><?php foreach(['none'=>'No tax','exclusive'=>'Add tax','inclusive'=>'Tax included'] as $k=>$v): ?><option value="<?= e($k) ?>" <?= $initial['tax_mode']===$k?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select></div><div class="col-6"><label class="form-label" for="bhRate">Tax rate (%)</label><input class="form-control" id="bhRate" name="tax_rate" inputmode="decimal" value="<?= e((string)$initial['tax_rate']) ?>"></div><div class="col-12"><label class="form-label" for="bhNotes">Notes</label><input class="form-control" id="bhNotes" name="notes" maxlength="1000" value="<?= e((string)$initial['notes']) ?>"></div></div></details>
 <div class="bh-totals"><span>Subtotal <strong id="bhNet">₦0.00</strong></span><span>Tax <strong id="bhTaxTotal">₦0.00</strong></span></div>
-<footer class="bh-editor-footer"><div><small>Total payable</small><strong id="bhTotal">₦0.00</strong></div><button type="submit" class="btn bh-primary">Save draft</button></footer>
+<footer class="bh-editor-footer"><div><small>Total payable</small><strong id="bhTotal">₦0.00</strong></div><div class="bh-editor-actions"><button type="button" class="btn btn-outline-secondary" id="bhPreviewBtn"><i class="bi bi-eye"></i> Preview</button><button type="submit" class="btn bh-primary" id="bhSaveBtn">Save draft</button></div></footer>
 <noscript><p class="alert alert-warning">JavaScript is required for the invoice editor.</p></noscript>
 </form>
+<dialog id="bhPreviewDialog" class="bh-preview-dialog" aria-labelledby="bhPreviewTitle"><div class="bh-preview-bar"><h2 id="bhPreviewTitle" class="h6 mb-0">Invoice preview</h2><div class="d-flex gap-2 align-items-center"><label for="bhPreviewTemplate" class="visually-hidden">Preview layout</label><select class="form-select form-select-sm" id="bhPreviewTemplate"><option value="professional">Professional</option><option value="merchandise">General merchandise</option><option value="minimal">Modern minimal</option></select><button type="button" class="btn btn-sm btn-outline-secondary" id="bhPreviewClose" aria-label="Close preview"><i class="bi bi-x-lg"></i></button></div></div><div class="bh-preview-scroll"><article id="bhPaper" class="bh-paper"></article></div><div class="bh-preview-bottom"><small>Draft preview · not an issued invoice</small><button type="button" class="btn bh-primary btn-sm" id="bhPreviewEdit">Continue editing</button></div></dialog>
 <?php else: ?><section class="bh-panel">This feature is coming soon.</section><?php endif; ?>
 <?php if(in_array($tab,['editor','customers'],true)): ?>
 <dialog id="bhQuickDialog" class="bh-dialog"><form id="bhQuickForm" method="post"><div class="bh-inv-head"><h2 id="bhQuickTitle" class="h5 mb-0">Add customer</h2><button type="button" class="btn btn-sm btn-outline-secondary" id="bhQuickClose" aria-label="Close"><i class="bi bi-x-lg"></i></button></div><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" id="bhQuickAction"><input type="hidden" name="inline" value="1"><label for="bhQuickName">Name</label><input class="form-control" id="bhQuickName" name="name" maxlength="180" required><div id="bhQuickContacts"><label for="bhQuickPhone">Phone (optional)</label><input class="form-control" id="bhQuickPhone" name="phone" type="tel"><label for="bhQuickEmail">Email (optional)</label><input class="form-control" id="bhQuickEmail" name="email" type="email"></div><div id="bhQuickPrice" hidden><label for="bhQuickAmount">Unit price (₦)</label><input class="form-control" id="bhQuickAmount" name="price" inputmode="decimal"></div><p id="bhQuickError" class="text-danger small" role="alert"></p><button class="btn bh-primary w-100" type="submit">Save and select</button></form></dialog>
-<script type="application/json" id="bhInvData"><?= json_encode(['customers'=>$customers,'items'=>$items,'initial'=>$initial??null,'url'=>bh_inv_link($wid,$tab)],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR) ?></script>
-<script src="assets/js/bh-invoicing.js?v=1" defer></script>
+<script type="application/json" id="bhInvData"><?= json_encode(['customers'=>$customers,'items'=>$items,'initial'=>$initial??null,'brand'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template']],'url'=>bh_inv_link($wid,$tab)],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR) ?></script>
+<script src="assets/js/bh-invoicing.js?v=2" defer></script>
 <?php endif; ?>
 <?php endif; ?>
 </div>
