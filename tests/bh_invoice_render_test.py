@@ -43,10 +43,11 @@ with tempfile.TemporaryDirectory() as d:
     except ValueError:pass
     data['lines']=[row]
     for key in ('net_minor','tax_minor','total_minor'):data[key]=row[key]
-    data['document_settings']={'invoice_title':'Service invoice','subtitle':'Monthly services','business_address':'Example address','tax_number':'ABC123','column_quantity':'Hours','payment_instructions':'Contact us for payment','footer':'Thank you for your business'}
+    data['lines']=[dict(row,custom_value='SKU-01')]
+    data['document_settings']={'custom_column':'Reference','invoice_title':'Service invoice','subtitle':'Monthly services','business_address':'Example address','tax_number':'ABC123','column_quantity':'Hours','payment_instructions':'Contact us for payment','footer':'Thank you for your business'}
     source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
     text=PdfReader(root/'invoice.pdf').pages[0].extract_text()
-    for phrase in ('Service invoice','Monthly services','Example address','ABC123','HOURS','Contact us for payment','Thank you for your business'):
+    for phrase in ('Service invoice','Monthly services','Example address','ABC123','HOURS','Contact us for payment','Thank you for your business','REFERENCE','SKU-01'):
         assert phrase in text,phrase
     data.pop('document_settings')
     data['lines']=[row]
