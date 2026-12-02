@@ -10,7 +10,7 @@ $ranges=[4=>[],16=>[]];$count=0;
 try{
     while(!gzeof($fh)){
         $row=str_getcsv(gzgets($fh)?:'',',','"','');
-        if(count($row)!==3||$row[2]!=='NG')continue;
+        if(count($row)!==3||trim($row[2])!=='NG')continue;
         $a=inet_pton($row[0]);$b=inet_pton($row[1]);
         if($a===false||$b===false||strlen($a)!==strlen($b)||strcmp($a,$b)>0)throw new RuntimeException('Invalid range');
         $ranges[strlen($a)][]=$a.$b;$count++;
