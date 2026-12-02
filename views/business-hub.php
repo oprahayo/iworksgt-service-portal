@@ -22,7 +22,7 @@ $types=['business_name'=>'Business name','limited_company'=>'Limited company','i
 <a class="iw-client-draft-line mt-2" href="business-hub.php?id=<?= (int)$item['id'] ?>"><span><strong><?= e($item['name']) ?></strong><small><?= e($item['registration_number']) ?> · <?= e($types[$item['entity_type']] ?? 'Registered business') ?></small></span><span class="badge text-bg-<?= e($tones[$state]) ?>"><?= e($labels[$state]) ?></span><i class="bi bi-arrow-right"></i></a>
 <?php endforeach; ?>
 </section>
-<section class="card p-3"><div class="d-flex gap-2 align-items-center"><i class="bi bi-receipt fs-4"></i><div class="flex-grow-1"><h2 class="h6 mb-1">Business invoicing</h2><p class="small text-muted mb-0">Create customized invoices for your own customers.</p></div><span class="badge text-bg-secondary">Coming soon</span></div></section>
+<section class="card p-3"><div class="d-flex gap-2 align-items-center"><i class="bi bi-receipt fs-4"></i><div class="flex-grow-1"><h2 class="h6 mb-1">Business invoicing</h2><p class="small text-muted mb-0">Create customized invoices for your own customers.</p></div><a class="btn btn-sm btn-outline-secondary" href="business-invoicing.php">Explore invoicing <i class="bi bi-arrow-right"></i></a></div></section>
 <?php else: $state=iw_bh_portfolio_state($company,$obligations,$today); ?>
 <section class="card p-3 mb-3"><div class="d-flex align-items-center justify-content-between flex-wrap gap-2"><strong><?= e($company['registration_number']) ?></strong><span class="badge text-bg-<?= e($tones[$state]) ?>"><?= e($labels[$state]) ?></span></div>
 <p class="small text-muted mb-0"><?= e($types[$company['entity_type']] ?? 'Registered business') ?> · Registered <?= e($company['registered_on']) ?></p>

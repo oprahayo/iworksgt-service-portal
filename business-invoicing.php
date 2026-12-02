@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/app/bootstrap.php';
+require __DIR__.'/app/business_hub.php';
+require __DIR__.'/app/bh_invoicing.php';
+require_roles(['client']);
+$user=current_user();
+header('Cache-Control: private, no-store');
+$pilot=bh_inv_pilot($user)&&iw_bh_schema_ready()&&bh_inv_ready();
+$wid=max(0,(int)($_GET['workspace']??0));
+$ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];
+$tab=(string)($_GET['tab']??'invoices');
+if(!in_array($tab,['invoices','customers','branding','recurring','reminders','editor'],true)) $tab='invoices';
+function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string {
+    return 'business-invoicing.php?'.http_build_query(['workspace'=>$wid,'tab'=>$tab]+($draft?['draft'=>$draft]:[]));
+}
+if(method_is('POST')) {
+    require_csrf();
+    if(!$pilot) { http_response_code(403);exit('Invoicing is not enabled.'); }
+    $action=(string)($_POST['form_action']??'');
+    $ajax=in_array($action,['add_customer','add_item'],true)&&($_POST['inline']??'')==='1';
+    try {
+        if($action==='workspace') {
+            $wid=bh_inv_create_workspace($user,$_POST);
+            redirect(bh_inv_link($wid));
+        }
+        bh_inv_workspace($user,$wid);
+        if($action==='add_customer') $result=bh_inv_add_customer($user,$wid,$_POST);
+        elseif($action==='add_item') $result=bh_inv_add_item($user,$wid,$_POST);
+        elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
+        elseif($action==='draft') {
+            $id=bh_inv_save_draft($user,$wid,$_POST);
+            flash('success','Draft saved.');
+            redirect(bh_inv_link($wid,'editor',$id));
+        } else throw new InvalidArgumentException('Invalid action.');
+        if($ajax) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['ok'=>true,'record'=>$result],JSON_THROW_ON_ERROR);exit;
+        }
+        flash('success','Saved.');
+        redirect(bh_inv_link($wid,$tab));
+    } catch(Throwable $e) {
+        $message=$e instanceof InvalidArgumentException?$e->getMessage():'Could not save your request. Please try again.';
+        if($ajax) { http_response_code(422);header('Content-Type: application/json; charset=UTF-8');echo json_encode(['ok'=>false,'message'=>$message]);exit; }
+        // Render the submitted editor state after validation instead of discarding it.
+        if($action==='draft'&&$wid) { $tab='editor';$formError=$message;$submitted=$_POST; }
+        else { flash('error',$message);redirect(bh_inv_link($wid,$tab)); }
+    }
+}
+if($pilot) {
+    $workspaces=bh_inv_workspaces($user);
+    if(!$wid&&$workspaces) $wid=(int)$workspaces[0]['id'];
+    if($wid) {
+        try {$ws=bh_inv_workspace($user,$wid);}
+        catch(Throwable $e){http_response_code(404);exit('Workspace not found.');}
+        if($tab==='editor'||$tab==='customers') $customers=bh_inv_list($user,$wid,'customers');
+        if($tab==='editor') {
+            $items=bh_inv_list($user,$wid,'items');
+            $draftId=max(0,(int)($_GET['draft']??($submitted['draft_id']??0)));
+            if($draftId) { $draft=bh_inv_draft($user,$wid,$draftId);if(!$draft){http_response_code(404);exit('Draft not found.');} }
+        }
+        if($tab==='invoices') $drafts=bh_inv_list($user,$wid,'drafts');
+    }
+    $companies=iw_bh_list($user);
+}
+$_GET['page']='business_hub';
+$title='Business invoicing - '.app_name();
+require __DIR__.'/views/partials/header.php';
+require __DIR__.'/views/business-invoicing.php';
+require __DIR__.'/views/partials/footer.php';
