@@ -250,18 +250,25 @@ function iw_bh_upload_document(array $user,int $id,string $kind,array $file): vo
     $name=trim(preg_replace('/[^A-Za-z0-9 _.-]/','_',$name) ?? '', ' .');
     $name=substr($name ?: 'document',0,160).'.'.$ext;
     if (!move_uploaded_file($tmp,$path)) throw new RuntimeException('Could not save document.');
+    $pdo=db();
     try {
+        $pdo->beginTransaction();
+        if(!db_one('SELECT id FROM bh_companies WHERE id=:id AND client_id=:client FOR UPDATE',['id'=>$id,'client'=>$client]))throw new RuntimeException('Business not found.',404);
         if (!chmod($path,0600)) throw new RuntimeException('Could not protect document.');
         db_execute('INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size)
             VALUES (:id,:actor,:kind,:storage,:name,:mime,:size)',
             ['id'=>$id,'actor'=>$client,'kind'=>$kind,'storage'=>$key,'name'=>$name,'mime'=>$mime,'size'=>$size]);
-    } catch (Throwable $e) { @unlink($path); throw $e; }
+        $pdo->commit();
+    } catch (Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); @unlink($path); throw $e; }
 }
 
 function iw_bh_resolve_document(array $user,int $id): array {
-    $client=iw_bh_require_client($user);
-    $row=db_one('SELECT d.* FROM bh_documents d JOIN bh_companies c ON c.id=d.company_id
-        WHERE d.id=:id AND c.client_id=:client LIMIT 1',['id'=>$id,'client'=>$client]);
+    if(($user['role']??'')==='admin'&&(int)($user['id']??0)>0){
+        $row=db_one('SELECT * FROM bh_documents WHERE id=:id LIMIT 1',['id'=>$id]);
+    }else{
+        $client=iw_bh_require_client($user);
+        $row=db_one('SELECT d.* FROM bh_documents d JOIN bh_companies c ON c.id=d.company_id WHERE d.id=:id AND c.client_id=:client LIMIT 1',['id'=>$id,'client'=>$client]);
+    }
     if (!$row || !preg_match('/^[a-f0-9]{48}\.(pdf|jpg|png)$/D',(string)$row['storage_key'])) {
         throw new RuntimeException('Document not found.',404);
     }
