@@ -122,8 +122,8 @@ function bh_inv_edit_customer(array $user,int $wid,int $id,array $input):array {
 function bh_inv_item_detail(mixed $value):string {
     if(!is_string($value))throw new InvalidArgumentException('Invalid description.');
     $value=trim(str_replace(["\r\n","\r"],"\n",$value));
-    if(mb_strlen($value)>600||substr_count($value,"\n")>12||preg_match('/[\x00-\x08\x0b-\x1f\x7f]/u',$value)!==0)
-        throw new InvalidArgumentException('Description must be at most 600 characters and 13 lines.');
+    if(mb_strlen($value)>600||substr_count($value,"\n")>30||preg_match('/[\x00-\x08\x0b-\x1f\x7f]/u',$value)!==0)
+        throw new InvalidArgumentException('Description must be at most 600 characters and 31 lines.');
     return $value;
 }
 function bh_inv_add_item(array $user,int $wid,array $input): array {

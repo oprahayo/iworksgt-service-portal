@@ -23,6 +23,12 @@ with tempfile.TemporaryDirectory() as d:
         assert '10,750.00' in reader.pages[0].extract_text()
         with Image.open(root/'invoice.png') as im:assert im.size==(1785,2526)
     (root/'invoice.png').unlink()
+    data['lines']=[dict(row,detail='\n'.join('Detail line '+str(i) for i in range(31)))]
+    source.write_text(json.dumps(data))
+    render(source,root,fonts,'pdf')
+    long_doc=PdfReader(root/'invoice.pdf')
+    text='\n'.join(p.extract_text() for p in long_doc.pages)
+    assert 'Detail line 30' in text and '10,750.00' in text
     data['lines']=[dict(row,description='Long description '+('x'*250)) for _ in range(50)]
     for key in ('net_minor','tax_minor','total_minor'):data[key]=row[key]*50
     source.write_text(json.dumps(data))

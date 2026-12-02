@@ -102,8 +102,12 @@ function setDue(){
  const term=$('bhTerm').value,issue=$('bhIssue').value;
  if(term!=='custom'&&issue){const date=new Date(issue+'T12:00:00Z');if(!isNaN(date)){date.setUTCDate(date.getUTCDate()+Number(term));$('bhDue').value=date.toISOString().slice(0,10);}}
  document.querySelectorAll('[data-term]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.term===term)));
+ $('bhTermLabel').textContent=term==='custom'?'Custom due date':term==='0'?'Due today':'Within '+term+' day'+(term==='1'?'':'s');
 }
-document.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',()=>{$('bhTerm').value=b.dataset.term;setDue();editor.dispatchEvent(new Event('change',{bubbles:true}));}));
+const termMenu=$('bhTermMenu');
+document.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',()=>{$('bhTerm').value=b.dataset.term;setDue();termMenu.open=false;$('bhTermLabel').focus();editor.dispatchEvent(new Event('change',{bubbles:true}));}));
+termMenu.addEventListener('keydown',e=>{if(e.key==='Escape'){termMenu.open=false;$('bhTermLabel').focus();}});
+document.addEventListener('pointerdown',e=>{if(!termMenu.contains(e.target))termMenu.open=false;});
 $('bhIssue').addEventListener('change',setDue);$('bhDue').addEventListener('change',()=>{$('bhTerm').value='custom';setDue();});setDue();
 // Autosave only a previously saved draft. No browser/localStorage copies of customer data.
 const savedId=Number(initial.draft_id||0),state=$('bhSaveState'),saveBtn=$('bhSaveBtn');

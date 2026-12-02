@@ -32,3 +32,5 @@ echo "PASS: payment status and calendar-anchored recurrence calculations.\n";
 
 expect_bh("Storage\nEmail",bh_inv_item_detail("Storage\r\nEmail"));
 try{bh_inv_item_detail(str_repeat('x',601));throw new LogicException('Long item detail accepted');}catch(InvalidArgumentException $e){}
+
+expect_bh(30,substr_count(bh_inv_item_detail(implode("\n",array_fill(0,31,'Detail'))),"\n"));

@@ -75,7 +75,7 @@ def validate(data):
     for row in lines:
         q,p=int(row['quantity_milli']),int(row['unit_minor'])
         detail=str(row.get('detail',''))
-        if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300 or len(detail)>600 or detail.count('\n')>12:raise ValueError('Invalid line')
+        if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300 or len(detail)>600 or detail.count('\n')>30:raise ValueError('Invalid line')
         g=(q*p+500)//1000
         den=10000+bps if mode=='inclusive' else 10000
         tax=0 if mode=='none' else (g*bps+den//2)//den
@@ -152,19 +152,38 @@ def layout(data):
         detail=[]
         for paragraph in str(row.get('detail','')).splitlines():
             detail.extend(wrap(paragraph,246,9))
-        height=max(30,12+len(desc)*14+len(detail)*13)
-        if y+height>H-70:
-            page,y=start();y=table_head(page,y)
-        if template=='merchandise' and index%2==1:page.box(M,y,W-2*M,height,'#f8f9fa')
-        for i,line in enumerate(desc):page.text(M+8,y+17+i*14,line,10,'bold')
-        for i,line in enumerate(detail):page.text(M+8,y+17+len(desc)*14+i*13,line,9,'regular',MUTED)
+        # Continue long item details across pages without repeating amounts.
+        textlines=[(line,10,'bold',INK,14) for line in desc]+[(line,9,'regular',MUTED,13) for line in detail]
         q=int(row['quantity_milli']);price=int(row['unit_minor'])
         gross=(q*price+500)//1000
-        page.text(321,y+17,decimal(q,3),10,'regular',INK,'right')
-        page.text(430,y+17,cash(price),10,'regular',INK,'right')
-        page.text(W-M-8,y+17,cash(gross),10,'bold',INK,'right')
-        page.box(M,y+height-1,W-2*M,0.65,LINE)
-        y+=height
+        first=True
+        while textlines:
+            available=H-70-y
+            if available<44:
+                page,y=start();y=table_head(page,y);available=H-70-y
+            offset=0 if first else 14
+            used=offset;count=0
+            for line,size,weight,color,leading in textlines:
+                if used+leading+18>available:break
+                used+=leading;count+=1
+            if count==0:
+                page,y=start();y=table_head(page,y);continue
+            height=max(30,used+18)
+            if template=='merchandise' and index%2==1:page.box(M,y,W-2*M,height,'#f8f9fa')
+            if not first:page.text(M+8,y+13,'ITEM CONTINUED',8,'bold',MUTED)
+            baseline=y+17+offset
+            for line,size,weight,color,leading in textlines[:count]:
+                page.text(M+8,baseline,line,size,weight,color)
+                baseline+=leading
+            if first:
+                page.text(321,y+17,decimal(q,3),10,'regular',INK,'right')
+                page.text(430,y+17,cash(price),10,'regular',INK,'right')
+                page.text(W-M-8,y+17,cash(gross),10,'bold',INK,'right')
+            page.box(M,y+height-1,W-2*M,0.65,LINE)
+            y+=height
+            textlines=textlines[count:]
+            first=False
+            if textlines:page,y=start();y=table_head(page,y)
     if y+125>H-70:page,y=start()
     y+=22
     page.text(314,y,'Subtotal before tax',10,'regular',MUTED)
