@@ -3,20 +3,24 @@ $tabs=['invoices'=>'Invoicing','estimates'=>'Estimates','customers'=>'Customers'
 $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
-<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=13">
+<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=14">
 <div class="bh-inv">
 <div class="bh-inv-head"><div><a class="small text-decoration-none" href="business-hub.php"><i class="bi bi-arrow-left"></i> Business Hub</a><h1>Invoicing</h1></div>
-<?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><?php endif; ?></div>
+<?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><a class="btn btn-sm btn-outline-secondary" href="business-invoicing.php?setup=1"><i class="bi bi-plus-lg"></i> Business</a><?php endif; ?></div>
 <nav class="bh-inv-tabs" aria-label="Invoicing sections"><?php foreach($tabs as $k=>$label): ?><?php if($pilot&&$ws&&in_array($k,['invoices','estimates','customers','statements','items','branding','recurring','reminders'],true)): ?><a class="<?= ($tab===$k||($k==='invoices'&&$tab==='editor')||($k==='estimates'&&in_array($tab,['estimate_editor','estimate_review','estimate_final'],true)))?'active':'' ?>" href="<?= e(bh_inv_link($wid,$k)) ?>"><?= e($label) ?></a><?php else: ?><span aria-disabled="true"><?= e($label) ?> <i class="bi bi-lock small"></i></span><?php endif; ?><?php endforeach; ?></nav>
 <?php if(!$pilot): ?>
 <section class="bh-inv-offer"><div><span class="bh-kicker">COMING SOON</span><h2>Send invoices and get paid.</h2><p>Professional invoices, reusable customers and items, your branding and payment tracking.</p></div><div class="bh-offer-card"><h3>Your first 12 months free</h3><p>Activation and renewal pricing will be available when invoicing launches. No billing information or payment is collected here.</p><span class="badge text-bg-secondary">Not yet available</span></div></section>
 <?php elseif(!$ws): ?>
-<section class="bh-panel"><h2 class="h5">Set up your invoice workspace</h2><p class="small text-muted">Private pilot. No subscription or merchant payment is activated.</p><form method="post" class="row g-2">
+<section class="bh-panel bh-setup"><div class="bh-inv-head"><div><h2 class="h5 mb-1">Start invoicing</h2><p class="small text-muted mb-0">Create a workspace for your business. No subscription or online payment is activated.</p></div><?php if($workspaces): ?><a href="business-invoicing.php" class="btn btn-sm btn-outline-secondary">Back</a><?php endif; ?></div>
+<div class="bh-setup-steps" aria-label="Getting started"><span><i class="bi bi-building"></i> 1. Business</span><span><i class="bi bi-palette"></i> 2. Branding</span><span><i class="bi bi-receipt"></i> 3. First invoice</span></div>
+<form method="post" action="business-invoicing.php?setup=1" class="row g-2">
 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="workspace">
-<div class="col-md-6"><label class="form-label" for="bhCompany">Registered business (optional)</label><select class="form-select" name="company_id" id="bhCompany"><option value="0">Use a trading name</option><?php foreach($companies as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?></select></div>
-<div class="col-md-6"><label class="form-label" for="bhTrade">Trading name (if not selecting a business)</label><input id="bhTrade" class="form-control" name="name" maxlength="200"></div><div><button class="btn bh-primary">Create workspace</button></div></form></section>
+<div class="col-12"><label class="form-label" for="bhCompany">Select a business</label><select class="form-select" name="company_id" id="bhCompany"><option value="0">Use a trading name</option><?php foreach($companies as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)($_GET['company']??0)===(int)$c['id']?'selected':'' ?>><?= e($c['name']) ?></option><?php endforeach; ?></select></div>
+<div class="col-12" id="bhTradeField"><label class="form-label" for="bhTrade">Trading name (if not selecting a business)</label><input id="bhTrade" class="form-control" name="name" maxlength="200" autocomplete="organization"></div>
+<div class="col-12"><button class="btn bh-primary">Create workspace <i class="bi bi-arrow-right"></i></button></div></form></section>
+<script src="assets/js/bh-setup.js?v=1" defer></script>
 <?php else: ?>
-<div class="bh-pilot-note"><i class="bi bi-info-circle"></i> Private pilot · invoice issuing enabled · no billing or online payments</div>
+<div class="bh-pilot-note"><i class="bi bi-info-circle"></i> Early access · invoice issuing and manual payment tracking · no subscription or online payment collection</div>
 <?php if($tab==='invoices'): ?>
 <div class="bh-inv-head"><h2 class="h5 mb-0">Invoices</h2><a class="btn bh-primary" href="<?= e(bh_inv_link($wid,'editor')) ?>"><i class="bi bi-plus"></i> New invoice</a></div>
 <?php if($drafts): $received=0;$outstanding=0;$overdue=0;foreach($drafts as $record){if(!$record['issued_id'])continue;$s=bh_inv_payment_state((int)$record['total_minor'],(int)$record['paid_minor'],$record['due_on'],$today);$received+=$s['paid_minor'];$outstanding+=$s['balance_minor'];if($s['overdue'])$overdue+=$s['balance_minor'];} ?>
