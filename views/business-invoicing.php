@@ -3,7 +3,7 @@ $tabs=['invoices'=>'Invoicing','customers'=>'Customers','items'=>'Products & ser
 $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
-<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=6">
+<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=7">
 <div class="bh-inv">
 <div class="bh-inv-head"><div><a class="small text-decoration-none" href="business-hub.php"><i class="bi bi-arrow-left"></i> Business Hub</a><h1>Invoicing</h1></div>
 <?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><?php endif; ?></div>
@@ -29,7 +29,7 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <div class="bh-list-filter mb-2"><label class="visually-hidden" for="bhInvoiceSearch">Search invoices</label><input id="bhInvoiceSearch" class="form-control" placeholder="Search invoice or customer" type="search"><label class="visually-hidden" for="bhInvoiceFilter">Invoice status</label><select id="bhInvoiceFilter" class="form-select"><option value="">All statuses</option><?php foreach(['Draft','Unpaid','Partially paid','Overdue','Paid'] as $status): ?><option><?= e($status) ?></option><?php endforeach; ?></select></div>
 <?php endif; ?>
 <section class="bh-panel" id="bhInvoiceList"><?php if(!$drafts): ?><div class="bh-empty"><i class="bi bi-receipt"></i><h3>No invoices yet</h3><p>Start your first invoice draft.</p></div><?php else: ?><?php foreach($drafts as $d): $rowStatus=$d['issued_id']?bh_inv_payment_state((int)$d['total_minor'],(int)$d['paid_minor'],$d['due_on'],$today)['status']:'Draft'; ?><a class="bh-list-row" data-invoice-status="<?= e($rowStatus) ?>" data-invoice-search="<?= e($d['customer_name'].' '.($d['invoice_number']??'')) ?>" href="<?= e(bh_inv_link($wid,$d['issued_id']?'issued':'editor',(int)($d['issued_id']?:$d['id']))) ?>"><span><strong><?= e($d['customer_name']) ?></strong><small>Due <?= e($d['due_on']) ?></small></span><span class="text-end"><strong><?= e($money($d['total_minor'])) ?></strong><small><?= $d['issued_id']?e($d['invoice_number']).' · ':'' ?><span class="bh-status" data-status="<?= e($rowStatus) ?>"><?= e($rowStatus) ?></span></small></span><i class="bi bi-chevron-right"></i></a><?php endforeach; ?><p id="bhInvoiceNoMatch" class="small text-muted mb-0" hidden>No matching invoices.</p><?php endif; ?></section>
-<script src="assets/js/bh-invoice-insights.js?v=1" defer></script>
+<script src="assets/js/bh-invoice-insights.js?v=2" defer></script>
 <?php elseif($tab==='customers'): ?>
 <div class="bh-inv-head"><h2 class="h5 mb-0">Customers</h2><button class="btn bh-primary" type="button" data-bh-open="customer"><i class="bi bi-plus"></i> Add customer</button></div>
 <label class="visually-hidden" for="bhDirectorySearch">Search customers</label><input id="bhDirectorySearch" class="form-control mb-2" type="search" placeholder="Search name, phone or email">
