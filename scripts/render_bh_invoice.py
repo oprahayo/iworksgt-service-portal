@@ -106,6 +106,8 @@ def validate(data):
     for key in ('issue_on','due_on'):
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(data[key])):raise ValueError('Invalid date')
     if len(str(data.get('notes','')))>1000:raise ValueError('Invalid notes')
+    address=data['customer'].get('billing_address','')
+    if not isinstance(address,str) or len(address)>500 or any(ord(c)<32 or ord(c)==127 for c in address):raise ValueError('Invalid billing address')
     settings=data.get('document_settings',{})
     if not isinstance(settings,dict):raise ValueError('Invalid document settings')
     limits={'invoice_title':32,'estimate_title':32,'subtitle':80,'business_address':180,'business_contact':100,'tax_number':60,'payment_instructions':600,'footer':200,'default_notes':1000,'column_description':20,'column_quantity':12,'column_price':16,'column_amount':16,'custom_column':16}
@@ -172,7 +174,7 @@ def layout(data):
             y+=25
             page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
-            for key in ('email','phone'):
+            for key in ('email','phone','billing_address'):
                 if customer.get(key):left=page.multiline(M,left+3,customer[key],280,10,'regular',MUTED)
             page.text(W-M,y,title+' DATE',9,'bold',MUTED,'right')
             page.text(W-M,y+17,data['issue_on'],11,'regular',INK,'right')
