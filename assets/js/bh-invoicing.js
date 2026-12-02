@@ -10,7 +10,7 @@ function openQuick(kind,callback,record=null){
  $('bhQuickTitle').textContent=(record?'Edit ':'Add ')+(kind==='customer'?'customer':'product or service');
  $('bhQuickName').maxLength=kind==='customer'?180:200;
  $('bhQuickContacts').hidden=kind!=='customer';$('bhQuickPrice').hidden=kind==='customer';
- $('bhQuickPhone').disabled=kind!=='customer';$('bhQuickEmail').disabled=kind!=='customer';
+ $('bhQuickPhone').disabled=kind!=='customer';$('bhQuickEmail').disabled=kind!=='customer';$('bhQuickAddress').disabled=kind!=='customer';$('bhQuickBilling').open=kind==='customer'&&Boolean(record?.billing_address);$('bhQuickAddress').value=record?.billing_address||'';
  $('bhQuickAmount').disabled=kind==='customer';$('bhQuickAmount').required=kind!=='customer';
  $('bhQuickKind').disabled=kind==='customer';$('bhQuickDetail').disabled=kind==='customer';
  if(record){$('bhQuickName').value=record.name;$('bhQuickPhone').value=record.phone||'';$('bhQuickEmail').value=record.email||'';$('bhQuickDetail').value=record.detail||'';$('bhQuickKind').value=record.kind||'service';$('bhQuickAmount').value=record.unit_minor===undefined?'':(Number(record.unit_minor)/100).toFixed(2);}
@@ -226,7 +226,7 @@ function renderPreview(){
  const meta=add(paper,'div','bh-paper-meta');const bill=add(meta,'div','');add(bill,'small','','BILL TO');
  const selected=customers.find(c=>String(c.id)===customerId.value);
  add(bill,'strong','',selected?.name||'Select customer');
- if(selected?.email)add(bill,'span','',selected.email);if(selected?.phone)add(bill,'span','',selected.phone);
+ if(selected?.email)add(bill,'span','',selected.email);if(selected?.phone)add(bill,'span','',selected.phone);if(selected?.billing_address)add(bill,'span','',selected.billing_address);
  const dates=add(meta,'div','bh-paper-dates');add(dates,'small','',data.estimate?'ESTIMATE DATE':'INVOICE DATE');add(dates,'span','',$('bhIssue').value||'—');add(dates,'small','',data.estimate?'VALID UNTIL':'DUE DATE');add(dates,'span','',$('bhDue').value||'—');
  const table=add(paper,'table','bh-paper-table'),thead=add(table,'thead',''),tr=add(thead,'tr','');
  const extraColumn=doc('custom_column');if(extraColumn)table.classList.add('bh-paper-extra');add(tr,'th','',doc('column_description')||'Description');if(extraColumn)add(tr,'th','',extraColumn);[['column_quantity','Qty'],['column_price','Unit price'],['column_amount','Amount']].forEach(([key,label])=>add(tr,'th','',doc(key)||label));
