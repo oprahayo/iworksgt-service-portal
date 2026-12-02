@@ -252,3 +252,23 @@ bh_assert(bh_inv_document_read(bh_inv_draft($one,$w1,$docCopy)['document_setting
 bh_assert(bh_inv_document_read(bh_inv_workspace($two,$w2)['document_settings_json'])['invoice_title']==='INVOICE','Workspace settings leaked');
 echo "PASS: document defaults, existing draft isolation, snapshots and duplication.\n";
 bh_assert(json_decode(bh_inv_draft($one,$w1,$docCopy)['lines_json'],true)[0]['custom_value']==='SKU-01','Duplicate lost custom column value');
+
+require dirname(__DIR__).'/app/bh_statements.php';
+$sc=bh_inv_add_customer($one,$w1,['name'=>'Statement customer']);
+$sd=bh_inv_today();$sy=bh_inv_date($sd)->modify('-1 day')->format('Y-m-d');
+$sp=['customer_id'=>$sc['id'],'issue_on'=>$sy,'term'=>'15','tax_mode'=>'none','tax_rate'=>'0','lines'=>[['item_id'=>0,'description'=>'Statement service','quantity'=>'1','price'=>'1000']]];
+$si=bh_inv_save_draft($one,$w1,$sp);$sr=bh_inv_draft($one,$w1,$si);
+$sf=bh_inv_issue($one,$w1,$si,bh_inv_issue_review($sr,bh_inv_workspace($one,$w1),bh_inv_customer_data($sc),bh_inv_logo($w1)));
+$payment=['payment_key'=>str_repeat('a',64),'amount'=>'200','paid_on'=>$sy,'method'=>'cash','reference'=>'Statement prior payment'];
+$stp=bh_inv_record_payment($one,$w1,$sf,$payment);
+$stp2=bh_inv_record_payment($one,$w1,$sf,array_replace($payment,['payment_key'=>str_repeat('b',64),'amount'=>'100','paid_on'=>$sd]));
+bh_inv_reverse_payment($one,$w1,$sf,$stp,'Incorrect prior payment');
+bh_inv_save_draft($one,$w1,array_replace($sp,['issue_on'=>$sd]));
+$statement=bh_statement_get($one,$w1,(int)$sc['id'],$sd,$sd);
+bh_assert($statement['opening_minor']===80000&&$statement['invoiced_minor']===0&&$statement['payments_minor']===10000&&$statement['reversed_minor']===20000&&$statement['closing_minor']===90000,'Statement opening, reversals, draft exclusion');
+bh_assert(array_column($statement['rows'],'kind')===['payment','reversal'],'Statement order');
+$previous=bh_statement_get($one,$w1,(int)$sc['id'],$sy,$sy);
+bh_assert($previous['opening_minor']===0&&$previous['closing_minor']===80000,'Historical reversal date');
+try{bh_statement_get($two,$w1,(int)$sc['id'],$sd,$sd);throw new LogicException('Foreign workspace statement');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Workspace isolation');}
+try{bh_statement_get($one,$w1,(int)$c2['id'],$sd,$sd);throw new LogicException('Foreign customer statement');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Customer isolation');}
+echo "PASS: customer statement opening, payment reversal history, draft exclusion and workspace isolation.\n";
