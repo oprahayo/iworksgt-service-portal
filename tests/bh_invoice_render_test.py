@@ -27,6 +27,12 @@ with tempfile.TemporaryDirectory() as d:
             import hashlib
             variants.add(hashlib.sha256(im.tobytes()).hexdigest())
     assert len(variants)==6,'Template rendering must be distinct'
+    data['business']['template']='compact';data['customer']['billing_address']='Example billing address'
+    source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
+    p=PdfReader(root/'invoice.pdf').pages[0]
+    assert float(p.mediabox.width)==227 and 'Example billing address' in p.extract_text() and '10,750.00' in p.extract_text() and 'not a payment receipt' in p.extract_text()
+    with Image.open(root/'invoice.png') as im:assert im.width==681
+    data['business']['template']='classic'
     data['document_type']='estimate';data['number']='EST-00001'
     source.write_text(json.dumps(data))
     render(source,root,fonts,'pdf');render(source,root,fonts,'png')
