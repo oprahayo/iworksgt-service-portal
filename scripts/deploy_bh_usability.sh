@@ -77,6 +77,7 @@ for f in "${CAT[@]}"; do stage "$f" "$GEO_BASE" "$CATALOGUE"; done
 # Standalone unit tests and real renderer syntax before any database mutation.
 if (( ${#BH[@]} )); then
 PHASE="invoice unit and renderer checks"
+cp "$ROOT/app/business_hub.php" "$WORK/stage/app/business_hub.php"
 fetch "$RELEASE" tests/bh_invoicing_test.php "$WORK/stage/tests/bh_invoicing_test.php"
 "$PHP" "$WORK/stage/tests/bh_invoicing_test.php"
 PYTHON="$HOME/.iworks-academy-renderer/bin/python"
