@@ -10,9 +10,9 @@ declare(strict_types=1);
  * list_services()/get_service() records.
  */
 /**
- * Pricing market for listings is only a hint for anonymous visitors. A signed
- * in client's country is authoritative at invoice creation; IP headers never
- * authorize a lower rate or a payment currency.
+ * Network country sets the market for new listings. The local tariff is
+ * available only to a verified Nigerian network; authenticated clients also
+ * need a Nigerian account country. Existing issued invoices are not repriced.
  */
 function iworks_catalogue_market_currency(): string
 {
