@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 // Synthetic branding view only; no database, account, or production configuration.
+require __DIR__.'/../app/business_hub.php';
 require __DIR__.'/../app/bh_invoicing.php';
 function e($s):string{return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
 function db_one(string $q,array $p=[]):?array{return null;}
