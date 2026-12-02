@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - test/business-hub-live-acceptance
+      - feature/bh-wave-usability-refinement
 permissions:
   contents: read
 jobs:
