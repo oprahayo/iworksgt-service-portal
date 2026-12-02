@@ -61,3 +61,11 @@ foreach([['line_tax_mode'=>'bad','line_tax_rate'=>'0'],['line_tax_mode'=>'exclus
  try{bh_inv_line_tax_input($invalid);throw new LogicException('Invalid item tax accepted');}catch(InvalidArgumentException $e){}
 }
 echo "PASS: mixed item taxes, discount allocation, copied tax labels, and validation.\n";
+
+$doc=bh_inv_document_settings(['invoice_title'=>'Service invoice','column_quantity'=>'Hours','footer'=>'Thank you']);
+expect_bh('Service invoice',$doc['invoice_title']);expect_bh('Hours',$doc['column_quantity']);
+expect_bh('ESTIMATE',$doc['estimate_title']);
+expect_bh($doc,bh_inv_document_read(json_encode($doc,JSON_THROW_ON_ERROR)));
+expect_bh('INVOICE',bh_inv_document_snapshot([])['invoice_title']);
+try{bh_inv_document_settings(['invoice_title'=>str_repeat('a',33)]);throw new LogicException('Long title accepted');}catch(InvalidArgumentException $e){}
+echo "PASS: document settings validation and legacy fallback.\n";
