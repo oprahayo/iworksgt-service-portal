@@ -1,0 +1,2 @@
+# Interactive chart requirement
+Wave reference: hovering a data month displays a floating card immediately over the chart area. Implemented viewport-clamped floating month/issued amount/recorded receipts tooltip, active month highlighting, tap-to-pin and tap/outside/Escape dismiss, keyboard focus/arrow navigation, 3/6/12 month controls and accessible persistent data detail/table. Actual business-scoped data, no synthetic production values. Chart is not profit or net cash flow. Browser visual verification pending. Preserve for future charts.

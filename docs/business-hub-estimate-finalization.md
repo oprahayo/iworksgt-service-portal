@@ -1,0 +1,2 @@
+# Estimate finalization
+Separate EST numbering, workspace transaction lock, immutable reviewed quote snapshot, PDF/PNG using shared renderer, final quote display, conversion dialog and preserved original quote after conversion. Existing draft conversion remains supported. Expired finalized quotations require a new estimate. No customer acceptance link, estimate email transport or money movement. Added DB and renderer regression tests; verify CI and production renderer. No deployment. Next discounts and tax profiles; cumulative installer still needed.

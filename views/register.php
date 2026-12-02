@@ -1,4 +1,7 @@
 <?php
+require_once dirname(__DIR__).'/app/registration_phone.php';
+$phoneOptions = iw_registration_phone_options();
+$oldPhoneRegion = (string) old_input('phone_region','');
 $countryOptions = portal_country_options();
 $stateMap = portal_state_options_map();
 // Billing country must be actively selected by the customer. Neither an
@@ -26,7 +29,16 @@ $oldStateValue = (string) old_input('state_region');
         <div><label for="iwFirstName">First name *</label><input id="iwFirstName" name="first_name" autocomplete="given-name" value="<?= e(old_input('first_name')) ?>" required maxlength="100"></div>
         <div><label for="iwLastName">Last name *</label><input id="iwLastName" name="last_name" autocomplete="family-name" value="<?= e(old_input('last_name')) ?>" required maxlength="100"></div>
         <div class="iw-auth-full"><label for="iwRegisterEmail">Email *</label><input id="iwRegisterEmail" type="email" name="email" autocomplete="email" value="<?= e(old_input('email')) ?>" required maxlength="190"></div>
-        <div class="iw-auth-full"><label for="iwPhone">Phone *</label><input id="iwPhone" type="tel" name="phone" autocomplete="tel" value="<?= e(old_input('phone')) ?>" required maxlength="30" placeholder="+234..."></div>
+        <div class="iw-auth-full"><label for="iwPhone">Phone *</label>
+          <div class="iw-phone-fields" style="display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:8px;align-items:start">
+            <select id="iwPhoneRegion" name="phone_region" autocomplete="tel-country-code" aria-label="Phone country or territory calling code" required style="width:100%;min-width:0">
+              <option value="" <?= $oldPhoneRegion===''?'selected':'' ?> disabled>Country code</option>
+              <?php foreach($phoneOptions as $iso=>$option): ?><option value="<?= e($iso) ?>" data-code="<?= e($option['code']) ?>" <?= selected_if($iso,$oldPhoneRegion) ?>><?= e($option['name'].' (+'.$option['code'].')') ?></option><?php endforeach; ?>
+            </select>
+            <input id="iwPhone" type="tel" name="phone" autocomplete="tel-national" inputmode="tel" value="<?= e(old_input('phone')) ?>" required maxlength="30" placeholder="Phone number" aria-describedby="iwPhoneHelp" style="width:100%;min-width:0">
+          </div>
+          <small id="iwPhoneHelp" class="iw-auth-small">Select your phone's country code, or paste a number beginning with +. For countries with special dialing rules, use the full international format.</small>
+        </div>
         <div><label for="iwPassword">Password *</label><div class="iw-auth-password"><input id="iwPassword" type="password" name="password" autocomplete="new-password" minlength="6" required><button type="button" data-iw-password="iwPassword" aria-controls="iwPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
         <div><label for="iwConfirmPassword">Confirm password *</label><div class="iw-auth-password"><input id="iwConfirmPassword" type="password" name="confirm_password" autocomplete="new-password" minlength="6" required><button type="button" data-iw-password="iwConfirmPassword" aria-controls="iwConfirmPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
       </div>
@@ -62,6 +74,23 @@ $oldStateValue = (string) old_input('state_region');
   'use strict';
   var countries = <?= json_encode($stateMap, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   var form = document.getElementById('iwRegisterForm');
+  var phoneRegion = document.getElementById('iwPhoneRegion');
+  var phone = document.getElementById('iwPhone');
+  function phoneCountryFromPaste() {
+    var value = phone.value.trim().replace(/[ ().-]/g, '');
+    if (value.charAt(0) !== '+') return;
+    var selected = phoneRegion.options[phoneRegion.selectedIndex];
+    if (selected && selected.dataset.code && value.indexOf('+' + selected.dataset.code) === 0) return;
+    var matches = Array.from(phoneRegion.options).filter(function(option) {
+      return option.dataset.code && value.indexOf('+' + option.dataset.code) === 0;
+    });
+    if (matches.length === 1) phoneRegion.value = matches[0].value;
+    else if (matches.length > 1) phoneRegion.value = '';
+  }
+  if (phone && phoneRegion) {
+    phone.addEventListener('change', phoneCountryFromPaste);
+    phoneCountryFromPaste();
+  }
   var country = document.getElementById('iwCountry');
   var state = document.getElementById('iwState');
   function setStates() {

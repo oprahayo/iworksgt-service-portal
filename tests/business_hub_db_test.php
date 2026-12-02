@@ -1,0 +1,215 @@
+<?php
+declare(strict_types=1);
+// This test may only run against its isolated disposable database, never app/config.php.
+if (PHP_SAPI!=='cli' || getenv('BH_TEST_DB')!=='business_hub_test') exit(2);
+function app_config(): array {
+    return ['db'=>['host'=>'127.0.0.1','port'=>3306,'name'=>'business_hub_test','user'=>'bh_test','pass'=>(string)getenv('BH_TEST_PASSWORD')]];
+}
+function iworks_schema_mutation_allowed(): bool { return true; }
+function schema_table_exists(string $table): bool {
+    return db_one('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:name',['name'=>$table])!==null;
+}
+require dirname(__DIR__).'/app/db.php';
+require dirname(__DIR__).'/app/business_hub.php';
+function bh_assert(bool $ok,string $label): void { if(!$ok) throw new RuntimeException($label); }
+iw_bh_schema();
+iw_bh_schema();
+$one=['role'=>'client','id'=>101];
+$two=['role'=>'client','id'=>102];
+$input=['name'=>'Example Company','registration_number'=>'RC123456','entity_type'=>'limited_company','registered_on'=>'2020-06-05'];
+$id=iw_bh_add_company($one,$input);
+bh_assert($id===iw_bh_add_company($one,array_replace($input,['name'=>'Changed name'])),'Duplicate submission changed identity');
+bh_assert(iw_bh_company($one,$id)['name']==='Example Company','Duplicate altered company');
+bh_assert(iw_bh_company($two,$id)===null,'Cross-owner company read');
+$other=iw_bh_add_company($two,$input);
+bh_assert($id!==$other,'Another claimant silently acquired company record');
+bh_assert(count(iw_bh_list($one))===1 && count(iw_bh_list($two))===1,'Unscoped list');
+db_execute("INSERT INTO bh_obligations (company_id,filing_year,due_on,state,verified_at) VALUES (:id,2025,'2026-01-15','outstanding',NOW())",['id'=>$id]);
+bh_assert(count(iw_bh_obligations($one,$id))===1,'Missing filing year');
+try { iw_bh_obligations($two,$id); throw new LogicException('Cross-owner year read'); } catch (RuntimeException $e) { bh_assert($e->getCode()===404,'Incorrect rejection'); }
+try {
+    db_execute("INSERT INTO bh_obligations (company_id,filing_year) VALUES (:id,2025)",['id'=>$id]);
+    throw new LogicException('Duplicate year accepted');
+} catch (PDOException $e) { bh_assert($e->getCode()==='23000','Unexpected SQL error'); }
+db_execute("INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size) VALUES (:id,101,'certificate',:storage,'certificate.pdf','application/pdf',100)",['id'=>$id,'storage'=>str_repeat('a',48).'.pdf']);
+$docs=iw_bh_documents($one,$id);
+bh_assert(count($docs)===1,'Missing document');
+try { iw_bh_resolve_document($two,(int)$docs[0]['id']); throw new LogicException('Cross-owner document read'); } catch (RuntimeException $e) { bh_assert($e->getCode()===404,'Incorrect document rejection'); }
+bh_assert(count(db_all('SELECT id FROM bh_events WHERE company_id=:id',['id'=>$id]))===1,'Duplicate audit event');
+echo "PASS: additive migrations, duplicate identities/years, owner isolation, document metadata isolation.\n";
+
+require dirname(__DIR__).'/app/bh_invoicing.php';
+bh_inv_schema();bh_inv_schema();
+$w1=bh_inv_create_workspace($one,['company_id'=>$id]);
+$w2=bh_inv_create_workspace($two,['company_id'=>$other]);
+bh_assert($w1===bh_inv_create_workspace($one,['company_id'=>$id]),'Duplicate workspace');
+try { bh_inv_workspace($two,$w1);throw new LogicException('Cross-owner workspace'); } catch(RuntimeException $e){bh_assert($e->getCode()===404,'Workspace rejection');}
+try { bh_inv_create_workspace($two,['company_id'=>$id]);throw new LogicException('Cross-owner company'); } catch(RuntimeException $e){bh_assert($e->getCode()===404,'Company rejection');}
+$c=bh_inv_add_customer($one,$w1,['name'=>'Walk-in']);
+$c2=bh_inv_add_customer($two,$w2,['name'=>'Different customer']);
+$i=bh_inv_add_item($one,$w1,['name'=>'Design','price'=>'10000']);
+$i2=bh_inv_add_item($two,$w2,['name'=>'Other item','price'=>'25']);
+bh_inv_defaults($one,$w1,['tax_mode'=>'exclusive','tax_rate'=>'7.5','term'=>'15','template'=>'professional','color'=>'#EA580C']);
+$payload=['customer_id'=>$c['id'],'issue_on'=>'2026-12-02','term'=>'15','lines'=>[['item_id'=>$i['id'],'description'=>'Design','quantity'=>'1','price'=>'10000']]];
+$d=bh_inv_save_draft($one,$w1,$payload);
+$draft=bh_inv_draft($one,$w1,$d);
+bh_assert((int)$draft['total_minor']===1075000&&$draft['due_on']==='2026-12-17','Incorrect tax or term');
+bh_assert(bh_inv_draft($two,$w2,$d)===null,'Draft leakage');
+$rev=bh_inv_revision($draft);
+bh_assert(bh_inv_save_draft($one,$w1,$payload+['draft_id'=>$d,'revision'=>$rev])===$d,'Draft update created duplicate');
+$changed=$payload;$changed['notes']='Different notes';
+bh_inv_save_draft($one,$w1,$changed+['draft_id'=>$d,'revision'=>$rev]);
+try{bh_inv_save_draft($one,$w1,$payload+['draft_id'=>$d,'revision'=>$rev]);throw new LogicException('Stale draft accepted');}
+catch(RuntimeException $e){bh_assert($e->getCode()===409,'Expected draft conflict');}
+bh_assert(bh_inv_draft($one,$w1,$d)['notes']==='Different notes','Stale write changed draft');
+foreach([array_replace($payload,['customer_id'=>$c2['id']]),array_replace($payload,['lines'=>[['item_id'=>$i2['id'],'description'=>'Other','quantity'=>'1','price'=>'25']]])] as $bad){
+  try{bh_inv_save_draft($one,$w1,$bad);throw new LogicException('Cross-tenant reference accepted');}catch(InvalidArgumentException $e){}
+}
+bh_assert(count(bh_inv_list($one,$w1,'drafts'))===1,'Unexpected draft inserted');
+bh_assert(count(bh_inv_list($two,$w2,'customers'))===1,'Customer isolation');
+echo "PASS: invoice workspace, catalogue and draft database isolation, tax and saved defaults.\n";
+
+$latest=bh_inv_draft($one,$w1,$d);
+$issueRev=bh_inv_issue_review($latest,bh_inv_workspace($one,$w1),$c);
+try{bh_inv_issue($one,$w1,$d,$rev);throw new LogicException('Stale issue accepted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale issue rejection');}
+$issued=bh_inv_issue($one,$w1,$d,$issueRev);
+bh_assert(bh_inv_issue($one,$w1,$d,$issueRev)===$issued,'Duplicate issue');
+$record=bh_inv_issued($one,$w1,$issued);$snapshot=json_decode($record['snapshot_json'],true);
+bh_assert($record['invoice_number']==='INV-00001'&&$snapshot['total_minor']===1075000,'Incorrect issue number or total');
+bh_assert(bh_inv_issued($two,$w2,$issued)===null,'Cross-tenant issued document');
+try{bh_inv_save_draft($one,$w1,$changed+['draft_id'=>$d,'revision'=>bh_inv_revision($latest)]);throw new LogicException('Issued draft edited');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Issued draft rejection');}
+bh_inv_defaults($one,$w1,['tax_mode'=>'none','tax_rate'=>'0','term'=>'30','template'=>'minimal','color'=>'#222222']);
+bh_assert(bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Brand changes modified issued snapshot');
+$copy=bh_inv_duplicate($one,$w1,$issued);
+bh_assert($copy!==$d&&(int)bh_inv_draft($one,$w1,$copy)['total_minor']===1075000,'Duplicate invoice amount or identity');
+$issued2=bh_inv_issue($one,$w1,$copy,bh_inv_issue_review(bh_inv_draft($one,$w1,$copy),bh_inv_workspace($one,$w1),$c));
+bh_assert(bh_inv_issued($one,$w1,$issued2)['invoice_number']==='INV-00002','Sequence skipped or reused');
+echo "PASS: immutable issued invoices, numbering, duplicates and tenant isolation.\n";
+
+$token=bh_inv_share_create($one,$w1,$issued);
+bh_assert(strlen($token)===64&&bh_inv_share_resolve($token)!==null,'Share link creation');
+$stored=db_one('SELECT token_hash FROM bh_inv_shares WHERE issued_id=:id',['id'=>$issued]);
+bh_assert($stored['token_hash']===hash('sha256',$token)&&$stored['token_hash']!==$token,'Raw share token stored');
+try{bh_inv_share_create($two,$w2,$issued);throw new LogicException('Cross-tenant share');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Share isolation');}
+$replacement=bh_inv_share_create($one,$w1,$issued);
+bh_assert($replacement!==$token&&bh_inv_share_resolve($token)===null&&bh_inv_share_resolve($replacement)!==null,'Share rotation');
+db_execute('UPDATE bh_inv_shares SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE issued_id=:id',['id'=>$issued]);
+bh_assert(bh_inv_share_resolve($replacement)===null,'Expired share still active');
+$replacement=bh_inv_share_create($one,$w1,$issued);
+bh_inv_share_revoke($one,$w1,$issued);
+bh_assert(bh_inv_share_resolve($replacement)===null,'Revoked share still active');
+echo "PASS: recipient link hashing, expiry, rotation, revocation, owner isolation.\n";
+
+$paymentInput=['payment_key'=>str_repeat('c',64),'amount'=>'5000','paid_on'=>'2026-01-01','method'=>'bank_transfer','reference'=>'test'];
+$pid=bh_inv_record_payment($one,$w1,$issued,$paymentInput);
+bh_assert(bh_inv_record_payment($one,$w1,$issued,$paymentInput)===$pid,'Duplicate manual payment');
+bh_assert(bh_inv_payment_total($issued)===500000,'Partial payment amount');
+try{bh_inv_record_payment($one,$w1,$issued,array_replace($paymentInput,['amount'=>'5001']));throw new LogicException('Reused payment request accepted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Replay mismatch');}
+try{bh_inv_record_payment($one,$w1,$issued,array_replace($paymentInput,['payment_key'=>str_repeat('d',64),'amount'=>'6000']));throw new LogicException('Overpayment accepted');}catch(InvalidArgumentException $e){}
+try{bh_inv_record_payment($two,$w2,$issued,$paymentInput);throw new LogicException('Foreign payment');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Payment isolation');}
+$pid2=bh_inv_record_payment($one,$w1,$issued,array_replace($paymentInput,['payment_key'=>str_repeat('e',64),'amount'=>'5750']));
+bh_assert(bh_inv_payment_total($issued)===1075000,'Full payment balance');
+bh_inv_reverse_payment($one,$w1,$issued,$pid2,'Mistaken entry');
+bh_inv_reverse_payment($one,$w1,$issued,$pid2,'Second attempt');
+bh_assert(bh_inv_payment_total($issued)===500000,'Duplicate reversal');
+bh_assert(count(bh_inv_payment_rows($one,$w1,$issued))===2,'Audit row deleted');
+bh_assert(bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Payment changed invoice document');
+echo "PASS: partial/full payments, replay safety, overpayment rejection, owner isolation and reversal history.\n";
+
+$start=bh_inv_today();
+$sid=bh_inv_schedule_create($one,$w1,$issued,['start_on'=>$start,'frequency'=>'monthly']);
+bh_assert(bh_inv_schedule_create($one,$w1,$issued,['start_on'=>$start,'frequency'=>'weekly'])===$sid,'Duplicate schedule');
+$recurring=bh_inv_generate_occurrence($one,$w1,$sid,$start);
+bh_assert($recurring!==null&&(int)bh_inv_draft($one,$w1,$recurring)['total_minor']===1075000,'Recurring draft snapshot total');
+bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$start)===null,'Duplicate recurrence');
+$next=bh_inv_occurrence($start,'monthly',1);
+bh_inv_schedule_toggle($one,$w1,$sid,false);
+bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$next)===null,'Paused schedule generated invoice');
+bh_inv_schedule_toggle($one,$w1,$sid,true);
+bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$next)!==null,'Resumed schedule failed');
+try{bh_inv_schedule_toggle($two,$w2,$sid,false);throw new LogicException('Foreign schedule');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Schedule isolation');}
+bh_assert(count(bh_inv_schedules($one,$w1))===1,'Duplicate schedule persisted');
+echo "PASS: recurring draft generation, cursor dedupe, pause/resume and tenant isolation.\n";
+
+$series=bh_inv_sales_series($one,$w1,'2026-12-02');
+bh_assert(count($series)===12,'Monthly chart range');
+$byMonth=array_column($series,null,'month');
+bh_assert($byMonth['2026-01']['received']===500000,'Receipts must use payment date and exclude reversals');
+$foreign=bh_inv_sales_series($two,$w2,'2026-12-02');
+bh_assert(array_sum(array_column($foreign,'invoiced'))===0&&array_sum(array_column($foreign,'received'))===0,'Chart leaked foreign data');
+echo "PASS: monthly chart tenant scope, actual recorded receipts and reversals.\n";
+
+$extra=bh_inv_add_item($one,$w1,['name'=>'Managed hosting','price'=>'3000','kind'=>'service','detail'=>"Storage\nEmail"]);
+bh_assert($extra['detail']==="Storage\nEmail",'Catalogue multiline detail');
+$copyPayload=$payload;$copyPayload['lines']=[['item_id'=>$extra['id'],'description'=>$extra['name'],'detail'=>$extra['detail'],'quantity'=>'1','price'=>'3000']];
+$detailDraft=bh_inv_save_draft($one,$w1,$copyPayload);
+$details=json_decode(bh_inv_draft($one,$w1,$detailDraft)['lines_json'],true);
+bh_inv_save_item($one,$w1,$extra['id'],['name'=>'Updated hosting','price'=>'4000','detail'=>'New details']);
+bh_assert($details[0]['detail']==="Storage\nEmail"&&json_decode(bh_inv_draft($one,$w1,$detailDraft)['lines_json'],true)===$details,'Catalogue update modified saved invoice');
+$edit=bh_inv_edit_customer($one,$w1,$c['id'],['name'=>'Updated client','email'=>'client@example.com']);
+bh_assert($edit['email']==='client@example.com'&&bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Customer edit changed issued snapshot');
+try{bh_inv_edit_customer($two,$w2,$c['id'],['name'=>'Not authorized']);throw new LogicException('Foreign customer edit');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Customer edit isolation');}
+try{bh_inv_save_item($two,$w2,$extra['id'],['name'=>'Not authorized','price'=>'0']);throw new LogicException('Foreign item edit');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Catalogue edit isolation');}
+echo "PASS: reusable item details, customer and catalogue edits, saved invoice preservation and owner isolation.\n";
+
+$estInput=['customer_id'=>$c['id'],'issue_on'=>bh_inv_today(),'term'=>'30','lines'=>[['item_id'=>0,'description'=>'Quote service','quantity'=>'2','price'=>'1000']],'tax_mode'=>'exclusive','tax_rate'=>'7.5'];
+$beforeEstimate=bh_inv_sales_series($one,$w1,bh_inv_today());
+$ref=null;$estId=bh_inv_save_draft($one,$w1,$estInput,$ref,true);
+$est=bh_inv_estimate($one,$w1,$estId);
+bh_assert((int)$est['total_minor']===215000,'Estimate total');
+bh_assert(bh_inv_estimate($two,$w2,$estId)===null,'Estimate ownership');
+bh_assert(bh_inv_sales_series($one,$w1,bh_inv_today())===$beforeEstimate,'Estimate counted as sales');
+$estRev=bh_inv_revision($est);$estInput['notes']='Quote updated';
+bh_inv_save_draft($one,$w1,$estInput+['draft_id'=>$estId,'revision'=>$estRev],$ref,true);
+try{bh_inv_convert_estimate($one,$w1,$estId,$estRev);throw new LogicException('Stale estimate converted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale estimate guard');}
+$converted=bh_inv_convert_estimate($one,$w1,$estId,$ref);
+bh_assert((int)bh_inv_draft($one,$w1,$converted)['total_minor']===215000,'Conversion total changed');
+bh_assert(bh_inv_convert_estimate($one,$w1,$estId,$ref)===$converted,'Duplicate conversion');
+try{bh_inv_save_draft($one,$w1,$estInput+['draft_id'=>$estId,'revision'=>$ref],$ignored,true);throw new LogicException('Converted estimate editable');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Converted estimate locked');}
+echo "PASS: estimate totals, isolation, revision checks, one-time conversion and sales exclusion.\n";
+
+$quoteInput=$estInput;$quoteInput['notes']='Final quotation';
+$quoteId=bh_inv_save_draft($one,$w1,$quoteInput,$ignored,true);
+$q=bh_inv_estimate($one,$w1,$quoteId);$qc=bh_inv_customer_data($edit);
+$qrev=bh_inv_issue_review($q,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1));
+$finalId=bh_inv_issue($one,$w1,$quoteId,$qrev,true);
+bh_assert(bh_inv_issue($one,$w1,$quoteId,$qrev,true)===$finalId,'Duplicate final estimate');
+$finalQuote=bh_inv_final_estimate($one,$w1,$finalId);
+$qs=json_decode($finalQuote['snapshot_json'],true);
+bh_assert($finalQuote['invoice_number']==='EST-00001'&&$qs['document_type']==='estimate'&&$qs['total_minor']===215000,'Final quote snapshot');
+bh_assert(bh_inv_final_estimate($two,$w2,$finalId)===null,'Foreign quote');
+try{bh_inv_save_draft($one,$w1,$quoteInput+['draft_id'=>$quoteId,'revision'=>bh_inv_revision($q)],$ignored,true);throw new LogicException('Final quote edited');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Final quote immutable');}
+$qd=bh_inv_convert_estimate($one,$w1,$quoteId,bh_inv_revision($q));
+bh_assert((int)bh_inv_draft($one,$w1,$qd)['total_minor']===215000,'Final quote conversion');
+bh_assert(bh_inv_final_estimate($one,$w1,$finalId)['snapshot_json']===$finalQuote['snapshot_json'],'Conversion changed final quote');
+bh_assert(bh_inv_sales_series($one,$w1,bh_inv_today())===$beforeEstimate,'Quote counted as sales');
+echo "PASS: final estimate numbering, immutable snapshot, tenant isolation and conversion.\n";
+
+$discountInput=$estInput+['discount_mode'=>'percent','discount_value'=>'10'];
+$discountId=bh_inv_save_draft($one,$w1,$discountInput,$ignored,true);
+$discountDraft=bh_inv_estimate($one,$w1,$discountId);
+bh_assert((int)$discountDraft['total_minor']===193500,'Discounted estimate');
+$discountRev=bh_inv_issue_review($discountDraft,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1));
+$discountFinal=bh_inv_issue($one,$w1,$discountId,$discountRev,true);
+$discountInvoice=bh_inv_convert_estimate($one,$w1,$discountId,bh_inv_revision($discountDraft));
+$discountSaved=bh_inv_draft($one,$w1,$discountInvoice);
+bh_assert((int)$discountSaved['total_minor']===193500,'Conversion lost discount');
+$discountIssued=bh_inv_issue($one,$w1,$discountInvoice,bh_inv_issue_review($discountSaved,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1)));
+$discountDuplicate=bh_inv_duplicate($one,$w1,$discountIssued);
+bh_assert((int)bh_inv_draft($one,$w1,$discountDuplicate)['total_minor']===193500,'Duplication lost discount');
+$discountSchedule=bh_inv_schedule_create($one,$w1,$discountIssued,['start_on'=>bh_inv_today(),'frequency'=>'monthly']);
+$discountRecurring=bh_inv_generate_occurrence($one,$w1,$discountSchedule,bh_inv_today());
+bh_assert((int)bh_inv_draft($one,$w1,$discountRecurring)['total_minor']===193500,'Recurring draft lost discount');
+echo "PASS: discount preservation through finalization, conversion, duplication and recurring drafts.\n";
+
+$taxProfile=bh_inv_tax_profile_save($one,$w1,0,['name'=>'Sample VAT','abbreviation'=>'VAT','mode'=>'exclusive','rate'=>'7.50']);
+bh_assert($taxProfile['rate_bps']===750,'Profile tax basis points');
+bh_assert(count(bh_inv_tax_profiles($one,$w1))===1&&count(bh_inv_tax_profiles($two,$w2))===0,'Profile isolation');
+try{bh_inv_tax_profile_save($two,$w2,$taxProfile['id'],['name'=>'Foreign','mode'=>'inclusive','rate'=>'1']);throw new LogicException('Foreign tax profile edited');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Tax profile owner guard');}
+try{bh_inv_tax_profile_save($one,$w1,0,['name'=>'Sample VAT','mode'=>'exclusive','rate'=>'7.5']);throw new LogicException('Duplicate profile accepted');}catch(InvalidArgumentException $e){}
+bh_inv_tax_profile_save($one,$w1,$taxProfile['id'],['name'=>'Sample VAT','mode'=>'inclusive','rate'=>'8']);
+bh_assert((int)bh_inv_tax_profiles($one,$w1)[0]['rate_bps']===800,'Profile update');
+bh_assert((int)bh_inv_draft($one,$w1,$discountInvoice)['total_minor']===193500,'Tax profile changed saved document');
+bh_inv_tax_profile_archive($one,$w1,$taxProfile['id']);
+bh_assert(bh_inv_tax_profiles($one,$w1)===[],'Archived profile still selectable');
+echo "PASS: workspace tax profiles, unique names, editing, archival and saved rates preserved.\n";

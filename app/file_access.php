@@ -9,6 +9,13 @@ function file_access_error(string $message, int $status = 400): RuntimeException
 
 function resolve_portal_file_request(array $user, array $query): array
 {
+    if (isset($query['business_document_id'])) {
+        require_once __DIR__.'/business_hub.php';
+        if (!iw_bh_schema_ready()) throw file_access_error('Document not found.',404);
+        try { return iw_bh_resolve_document($user,(int)$query['business_document_id']); }
+        catch (Throwable $e) { throw file_access_error('Document not found.',404); }
+    }
+
     $cacId = (int) ($query['cac_filing_id'] ?? 0);
     if ($cacId > 0) {
         $raw = db_one('SELECT * FROM cac_filing_applications WHERE id=:id LIMIT 1', ['id'=>$cacId]);

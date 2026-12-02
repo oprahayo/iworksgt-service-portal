@@ -1,0 +1,137 @@
+name: Business Hub foundation
+on:
+  pull_request:
+    paths:
+      - 'app/business_hub.php'
+      - 'app/registration_phone.php'
+      - 'app/registration_phone_codes.json'
+      - 'views/register.php'
+      - 'index.php'
+      - 'tests/registration_phone_test.php'
+      - 'scripts/deploy_registration_phone.sh'
+      - 'app/bh_invoicing.php'
+      - 'scripts/run_bh_recurring.php'
+      - 'app/bh_invoice_exports.php'
+      - 'business-invoice-export.php'
+      - 'business-invoice-share.php'
+      - 'business-invoice-receipt.php'
+      - 'assets/js/bh-invoice-payments.js'
+      - 'views/business-invoice-recipient.php'
+      - 'assets/js/bh-invoice-recipient.js'
+      - 'assets/js/bh-invoice-share-owner.js'
+      - 'scripts/render_bh_invoice.py'
+      - 'tests/bh_invoice_render_test.py'
+      - 'business-invoicing.php'
+      - 'views/business-invoicing.php'
+      - 'views/business-invoice-paper.php'
+      - 'views/business-estimate-paper.php'
+      - 'assets/js/bh-estimate-final.js'
+      - 'assets/css/bh-invoicing.css'
+      - 'assets/js/bh-invoicing.js'
+      - 'assets/js/bh-tax-profiles.js'
+      - 'assets/js/bh-invoice-insights.js'
+      - 'scripts/migrate_bh_invoicing.php'
+      - 'scripts/deploy_bh_invoicing.sh'
+      - 'scripts/deploy_business_hub_cumulative.sh'
+      - 'scripts/bh_invoicing_pilot_control.php'
+      - 'tests/bh_invoicing_test.php'
+      - 'scripts/deploy_business_hub_foundation.sh'
+      - 'scripts/migrate_business_hub.php'
+      - 'tests/business_hub_status_test.php'
+      - 'tests/business_hub_storage_test.php'
+      - 'tests/business_hub_db_test.php'
+      - 'business-hub.php'
+      - 'views/business-hub.php'
+      - '.github/workflows/business-hub-foundation.yml'
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2','8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_mysql
+      - run: |
+          bash -n scripts/deploy_business_hub_foundation.sh
+          bash -n scripts/deploy_bh_invoicing.sh
+          bash -n scripts/deploy_business_hub_cumulative.sh
+          php -l app/business_hub.php
+          php -l index.php
+          php -l views/register.php
+          php tests/registration_phone_test.php
+          bash -n scripts/deploy_registration_phone.sh
+          php -l scripts/migrate_business_hub.php
+          php -l tests/business_hub_status_test.php
+          php -l business-hub.php
+          php -l views/business-hub.php
+          php -l app/file_access.php
+          php -l views/partials/client-header.php
+          php -l views/client-dashboard.php
+          php tests/business_hub_status_test.php
+          php tests/business_hub_storage_test.php
+          php -l app/bh_invoicing.php
+          php -l scripts/run_bh_recurring.php
+          php -l app/bh_invoice_exports.php
+          php -l business-invoice-export.php
+          php -l business-invoice-share.php
+          php -l business-invoice-receipt.php
+          node --check assets/js/bh-invoice-payments.js
+          php -l views/business-invoice-recipient.php
+          node --check assets/js/bh-invoice-recipient.js
+          node --check assets/js/bh-invoice-share-owner.js
+          php -l business-invoicing.php
+          php -l views/business-invoicing.php
+          php -l views/business-invoice-paper.php
+          php -l views/business-estimate-paper.php
+          node --check assets/js/bh-estimate-final.js
+          php -l scripts/migrate_bh_invoicing.php
+          php -l scripts/bh_invoicing_pilot_control.php
+          php tests/bh_invoicing_test.php
+          node --check assets/js/bh-invoicing.js
+          node --check assets/js/bh-tax-profiles.js
+          node --check assets/js/bh-invoice-insights.js
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-root
+          MYSQL_DATABASE: business_hub_test
+          MYSQL_USER: bh_test
+          MYSQL_PASSWORD: disposable-test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      BH_TEST_DB: business_hub_test
+      BH_TEST_PASSWORD: disposable-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql
+      - run: |
+          php -l tests/business_hub_db_test.php
+          php tests/business_hub_db_test.php
+
+  invoice-render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-lato
+          python -m pip install 'reportlab==4.4.9' 'Pillow==12.0.0' 'pypdf==6.5.0'
+          python tests/bh_invoice_render_test.py /usr/share/fonts/truetype/lato

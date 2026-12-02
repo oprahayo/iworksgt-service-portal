@@ -1,0 +1,2 @@
+# Follow-up: payment terms and long invoice details
+Compact date control with native calendar and adjacent keyboard-accessible payment-terms popup, rather than a separate row of nine chips. Details support up to 600 characters and 31 lines. PDF/PNG layout can split item descriptions across pages, amounts only on first segment. Added regression checks for long details. Pending latest CI and real responsive/visual QA. No production deployment. Prior Wave UX commit 473b9f675822f32a38a0c52bcc1b26d815c51205 had successful Business Hub CI.
