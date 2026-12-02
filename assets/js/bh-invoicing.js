@@ -210,19 +210,20 @@ const brand=data.brand||{};
 const layout=['professional','merchandise','minimal'].includes(brand.template)?brand.template:'professional';
 const add=(parent,tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=String(value);parent.append(el);return el;};
 function renderPreview(){
+ const doc=key=>($('bhDoc-'+key)?.value||'').trim();
  paper.replaceChildren();paper.dataset.template=layout;
  paper.style.setProperty('--bh-accent',/^#[0-9a-f]{6}$/i.test(brand.color||'')?brand.color:'#EA580C');
  const header=add(paper,'header','bh-paper-header');const identity=add(header,'div','bh-paper-identity');
  if(typeof brand.logo==='string'&&brand.logo.length<=800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(brand.logo)){const logo=add(identity,'img','bh-paper-logo');logo.src='data:image/png;base64,'+brand.logo;logo.alt='';logo.style.maxWidth='170px';logo.style.maxHeight='65px';logo.style.objectFit='contain';logo.style.objectPosition='left';}
- add(identity,'span','bh-paper-brand',brand.name||'Your business');add(identity,'small','','NGN · Nigerian naira');
- const heading=add(header,'div','bh-paper-heading');add(heading,'strong','',data.estimate?'ESTIMATE':'INVOICE');add(heading,'small','','DRAFT');
+ add(identity,'span','bh-paper-brand',brand.name||'Your business');add(identity,'small','','NGN · Nigerian naira');for(const k of ['business_address','business_contact','tax_number'])if(doc(k))add(identity,'small','', (k==='tax_number'?'Tax ID: ':'')+doc(k));
+ const heading=add(header,'div','bh-paper-heading');add(heading,'strong','',doc(data.estimate?'estimate_title':'invoice_title')||(data.estimate?'ESTIMATE':'INVOICE'));if(doc('subtitle'))add(heading,'small','',doc('subtitle'));add(heading,'small','','DRAFT');
  const meta=add(paper,'div','bh-paper-meta');const bill=add(meta,'div','');add(bill,'small','','BILL TO');
  const selected=customers.find(c=>String(c.id)===customerId.value);
  add(bill,'strong','',selected?.name||'Select customer');
  if(selected?.email)add(bill,'span','',selected.email);if(selected?.phone)add(bill,'span','',selected.phone);
  const dates=add(meta,'div','bh-paper-dates');add(dates,'small','',data.estimate?'ESTIMATE DATE':'INVOICE DATE');add(dates,'span','',$('bhIssue').value||'—');add(dates,'small','',data.estimate?'VALID UNTIL':'DUE DATE');add(dates,'span','',$('bhDue').value||'—');
  const table=add(paper,'table','bh-paper-table'),thead=add(table,'thead',''),tr=add(thead,'tr','');
- ['Description','Qty','Unit price','Amount'].forEach(label=>add(tr,'th','',label));
+ [['column_description','Description'],['column_quantity','Qty'],['column_price','Unit price'],['column_amount','Amount']].forEach(([key,label])=>add(tr,'th','',doc(key)||label));
  const tbody=add(table,'tbody','');const calculated=calculate();
  const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n;
  for(const row of lines.querySelectorAll('.bh-line')){
@@ -239,7 +240,9 @@ function renderPreview(){
   sumRow('Subtotal before tax',calculated.net);if(calculated.hasItemTax)sumRow('Item taxes',calculated.tax);else if(mode!=='none')sumRow('Tax ('+$('bhRate').value+'%'+(mode==='inclusive'?', included':'')+')',calculated.tax);
   sumRow(data.estimate?'Estimated total':'Total payable',calculated.total,'bh-paper-total');
  }
+ if(!data.estimate&&doc('payment_instructions')){const n=add(paper,'div','bh-paper-notes');add(n,'small','','PAYMENT INSTRUCTIONS');add(n,'p','',doc('payment_instructions'));}
  const notes=$('bhNotes').value.trim();if(notes){const n=add(paper,'div','bh-paper-notes');add(n,'small','','NOTES');add(n,'p','',notes);}
+ if(doc('footer')){const n=add(paper,'div','bh-paper-notes');add(n,'p','',doc('footer'));}
  add(paper,'footer','bh-paper-foot','Draft · for preview only');
 }
 previewBtn.setAttribute('aria-controls','bhPreviewPanel');previewBtn.setAttribute('aria-pressed','false');
