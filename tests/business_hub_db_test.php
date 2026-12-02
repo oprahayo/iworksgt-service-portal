@@ -236,3 +236,18 @@ $mixedSchedule=bh_inv_schedule_create($one,$w1,$mixedIssued,['start_on'=>bh_inv_
 $mixedRecurring=bh_inv_generate_occurrence($one,$w1,$mixedSchedule,bh_inv_today());
 bh_assert((int)bh_inv_draft($one,$w1,$mixedRecurring)['total_minor']===317500,'Mixed tax recurrence');
 echo "PASS: mixed item tax in estimates, issued snapshots, conversion, duplication and recurring drafts.\n";
+
+$docDefaults=['tax_mode'=>'none','tax_rate'=>'0','term'=>'15','template'=>'professional','color'=>'#EA580C','document_settings'=>['invoice_title'=>'Service invoice','column_quantity'=>'Hours','default_notes'=>'Thank you','footer'=>'Example footer']];
+bh_inv_defaults($one,$w1,$docDefaults);
+$docInput=$mixedInput;unset($docInput['notes']);$docId=bh_inv_save_draft($one,$w1,$docInput);
+$docDraft=bh_inv_draft($one,$w1,$docId);$docSettings=bh_inv_document_read($docDraft['document_settings_json']);
+bh_assert($docSettings['invoice_title']==='Service invoice'&&$docDraft['notes']==='Thank you','New document defaults');
+$docDefaults['document_settings']['invoice_title']='New title';bh_inv_defaults($one,$w1,$docDefaults);
+bh_assert(bh_inv_document_read(bh_inv_draft($one,$w1,$docId)['document_settings_json'])['invoice_title']==='Service invoice','Defaults changed existing draft');
+$docIssued=bh_inv_issue($one,$w1,$docId,bh_inv_issue_review($docDraft,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1)));
+$docSnapshot=json_decode(bh_inv_issued($one,$w1,$docIssued)['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+bh_assert($docSnapshot['document_settings']['column_quantity']==='Hours','Snapshot lost custom labels');
+$docCopy=bh_inv_duplicate($one,$w1,$docIssued);
+bh_assert(bh_inv_document_read(bh_inv_draft($one,$w1,$docCopy)['document_settings_json'])['invoice_title']==='Service invoice','Duplicate lost title');
+bh_assert(bh_inv_document_read(bh_inv_workspace($two,$w2)['document_settings_json'])['invoice_title']==='INVOICE','Workspace settings leaked');
+echo "PASS: document defaults, existing draft isolation, snapshots and duplication.\n";
