@@ -6,8 +6,8 @@ try{
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
   await page.goto('http://127.0.0.1:8098/tests/bh_template_browser_fixture.php');
-  assert.equal(await page.locator('#bhTemplatePicker input[type=radio]').count(),7);
-  for(const key of ['professional','merchandise','minimal','executive','studio','classic','compact']){
+  assert.equal(await page.locator('#bhTemplatePicker input[type=radio]').count(),8);
+  for(const key of ['professional','merchandise','minimal','executive','studio','classic','letterhead','compact']){
    await page.locator('#bhTemplatePicker input[value='+key+']').check();
    await page.locator('#bhTemplatePreviewOpen').click();
    assert.equal(await page.locator('#bhTemplateDialog').evaluate(el=>el.open),true);
@@ -41,5 +41,5 @@ try{
   await page.screenshot({path:'test-results/setup-'+width+'.png',fullPage:true});
  }
  assert.deepEqual(errors,[]);
- console.log('PASS: seven previews, mobile layout, brand color, keyboard dismissal');
+ console.log('PASS: eight previews, mobile layout, brand color, keyboard dismissal');
 }finally{await browser.close();}
