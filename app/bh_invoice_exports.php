@@ -13,9 +13,10 @@ function bh_inv_renderer_environment(): array {
         throw new RuntimeException('Invoice renderer not available.');
     return [$python,$script,$fonts];
 }
-function bh_inv_render_export(array $issued,string $format): array {
+function bh_inv_render_export(array $issued,string $format,bool $statement=false): array {
     if(!in_array($format,['pdf','png'],true))throw new InvalidArgumentException('Unsupported export.');
     [$python,$script,$fonts]=bh_inv_renderer_environment();
+    if($statement){if($format!=='pdf')throw new InvalidArgumentException('Unsupported statement export.');$script=dirname($script).'/render_bh_statement.py';if(!is_readable($script))throw new RuntimeException('Statement renderer unavailable.');}
     $snapshot=(string)$issued['snapshot_json'];
     if(strlen($snapshot)>1000000)throw new RuntimeException('Invoice too large.');
     $root=iw_bh_storage(false);
