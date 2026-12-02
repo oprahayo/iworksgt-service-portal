@@ -40,6 +40,26 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   await page.screenshot({path:'test-results/setup-'+width+'.png',fullPage:true});
  }
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('http://127.0.0.1:8098/tests/bh_template_browser_fixture.php?editor=1');
+  await page.locator('#bhIssue').fill('2026-12-02');
+  for(const [term,due] of [['0','2026-12-02'],['1','2026-12-03'],['7','2026-12-09'],['90','2027-03-02']]){
+   await page.locator('#bhTermLabel').click();
+   await page.locator('[data-term="'+term+'"]').click();
+   assert.equal(await page.locator('#bhDue').inputValue(),due);
+  }
+  await page.locator('#bhDue').fill('2027-01-15');
+  assert.equal(await page.locator('#bhTerm').inputValue(),'custom');
+  await page.locator('#bhSaveMenu summary').click();
+  assert.equal(await page.locator('#bhSaveMenu button[name=save_next]').count(),3);
+  assert.equal(await page.locator('#bhSaveMenu button[value=review]').isVisible(),true);
+  await page.keyboard.press('Escape');
+  await page.locator('#bhPreviewBtn').click();
+  assert.equal(await page.locator('#bhPreviewPanel').isVisible(),true);
+  assert.equal(await page.locator('#bhPaper').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+  await page.screenshot({path:'test-results/editor-'+width+'.png',fullPage:true});
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS: eight previews, mobile layout, brand color, keyboard dismissal');
 }finally{await browser.close();}
