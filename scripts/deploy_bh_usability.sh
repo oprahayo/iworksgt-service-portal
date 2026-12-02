@@ -66,8 +66,14 @@ stage(){
    fetch "$old" "$f" "$WORK/base/$f"
    diff -u "$WORK/base/$f" "$WORK/target/$f" > "$WORK/change.patch" || [[ $? == 1 ]]
    if [[ -s "$WORK/change.patch" ]]; then
-     if patch --batch --reverse --dry-run --fuzz=0 "$WORK/stage/$f" < "$WORK/change.patch" >/dev/null 2>&1; then :
-     else patch --batch --forward --fuzz=0 "$WORK/stage/$f" < "$WORK/change.patch" || { echo "BLOCK: source drift $f; production unchanged"; exit 3; }; fi
+     if cmp -s "$ROOT/$f" "$WORK/base/$f"; then
+       cp "$WORK/target/$f" "$WORK/stage/$f"
+     elif patch --force --reverse --dry-run --fuzz=0 "$WORK/stage/$f" < "$WORK/change.patch" >/dev/null 2>&1; then
+       echo "Already updated: $f"
+     else
+       patch --force --forward --fuzz=0 "$WORK/stage/$f" < "$WORK/change.patch" || { echo "BLOCK: source drift $f; production unchanged"; exit 3; }
+     fi
+     patch --force --reverse --dry-run --fuzz=0 "$WORK/stage/$f" < "$WORK/change.patch" >/dev/null 2>&1 || { echo "BLOCK: staged patch verification failed $f"; exit 3; }
    fi
  fi
  case "$f" in *.php) "$PHP" -l "$WORK/stage/$f";; *.js) if command -v node >/dev/null; then node --check "$WORK/stage/$f"; fi;; esac
@@ -76,12 +82,14 @@ for f in "${BH[@]}"; do stage "$f" "$BASE" "$RELEASE"; done
 for f in "${CAT[@]}"; do stage "$f" "$GEO_BASE" "$CATALOGUE"; done
 # Standalone unit tests and real renderer syntax before any database mutation.
 if (( ${#BH[@]} )); then
-PHASE="invoice unit and renderer checks"
+PHASE="invoice unit checks"
 cp "$ROOT/app/business_hub.php" "$WORK/stage/app/business_hub.php"
 fetch "$RELEASE" tests/bh_invoicing_test.php "$WORK/stage/tests/bh_invoicing_test.php"
-"$PHP" "$WORK/stage/tests/bh_invoicing_test.php"
+"$PHP" -d display_errors=stderr -d log_errors=0 -d error_reporting=32767 "$WORK/stage/tests/bh_invoicing_test.php"
+PHASE="renderer syntax check"
 PYTHON="$HOME/.iworks-academy-renderer/bin/python"
 "$PYTHON" -I -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' "$WORK/stage/scripts/render_bh_invoice.py"
+PHASE="existing schema check"
 "$PHP" -r 'require $argv[1]."/app/bootstrap.php"; require $argv[1]."/app/business_hub.php"; require $argv[1]."/app/bh_invoicing.php"; if(!iw_bh_schema_ready()||!bh_inv_ready())exit(3); echo "PASS: existing Business Hub schema\n";' "$ROOT"
 fi
 if [[ "$MODE" == --check ]]; then echo 'CHECK PASSED: no production changes'; exit 0; fi
