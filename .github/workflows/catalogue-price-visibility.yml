@@ -17,6 +17,8 @@ jobs:
       - run: |
           php -l views/client-dashboard.php
           php -l views/public-services-refined.php
+          php -l views/public-service-detail.php
+          ! grep -F "pricing['display']" views/public-service-detail.php
           php -l views/partials/business-launch-side.php
           ! grep -F 'e($pricing)' views/client-dashboard.php
           ! grep -F "pricing['display']" views/public-services-refined.php
