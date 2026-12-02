@@ -67,7 +67,7 @@
   "AU": {
     "name": "Australia",
     "code": "61",
-    "zero": false
+    "zero": true
   },
   "AT": {
     "name": "Austria",
@@ -132,7 +132,7 @@
   "BO": {
     "name": "Bolivia",
     "code": "591",
-    "zero": false
+    "zero": true
   },
   "BA": {
     "name": "Bosnia & Herzegovina",
@@ -227,7 +227,7 @@
   "CN": {
     "name": "China",
     "code": "86",
-    "zero": false
+    "zero": true
   },
   "CX": {
     "name": "Christmas Island",
@@ -242,7 +242,7 @@
   "CO": {
     "name": "Colombia",
     "code": "57",
-    "zero": false
+    "zero": true
   },
   "KM": {
     "name": "Comoros",
@@ -622,12 +622,12 @@
   "LI": {
     "name": "Liechtenstein",
     "code": "423",
-    "zero": false
+    "zero": true
   },
   "LT": {
     "name": "Lithuania",
     "code": "370",
-    "zero": false
+    "zero": true
   },
   "LU": {
     "name": "Luxembourg",
@@ -982,7 +982,7 @@
   "KR": {
     "name": "South Korea",
     "code": "82",
-    "zero": false
+    "zero": true
   },
   "SS": {
     "name": "South Sudan",
@@ -1162,7 +1162,7 @@
   "GB": {
     "name": "United Kingdom",
     "code": "44",
-    "zero": false
+    "zero": true
   },
   "US": {
     "name": "United States",

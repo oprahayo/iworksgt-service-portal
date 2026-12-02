@@ -37,7 +37,7 @@ $oldStateValue = (string) old_input('state_region');
             </select>
             <input id="iwPhone" type="tel" name="phone" autocomplete="tel-national" inputmode="tel" value="<?= e(old_input('phone')) ?>" required maxlength="30" placeholder="Phone number" aria-describedby="iwPhoneHelp" style="width:100%;min-width:0">
           </div>
-          <small id="iwPhoneHelp" class="iw-auth-small">Select your phone's country code. You can also paste a full international number beginning with +.</small>
+          <small id="iwPhoneHelp" class="iw-auth-small">Select your phone's country code, or paste a number beginning with +. For countries with special dialing rules, use the full international format.</small>
         </div>
         <div><label for="iwPassword">Password *</label><div class="iw-auth-password"><input id="iwPassword" type="password" name="password" autocomplete="new-password" minlength="6" required><button type="button" data-iw-password="iwPassword" aria-controls="iwPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
         <div><label for="iwConfirmPassword">Confirm password *</label><div class="iw-auth-password"><input id="iwConfirmPassword" type="password" name="confirm_password" autocomplete="new-password" minlength="6" required><button type="button" data-iw-password="iwConfirmPassword" aria-controls="iwConfirmPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>

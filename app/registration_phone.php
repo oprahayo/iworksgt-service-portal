@@ -28,7 +28,7 @@ function iw_registration_phone_normalize(string $region,string $input):?string {
         $number=substr($value,1+strlen($code));
     }else{
         $number=$value;
-        // Only simple metadata-defined domestic 0 prefixes; preserve significant zeros (e.g. Italy).
+        // Only metadata-defined domestic 0 prefixes without transformation rules; preserve significant zeros (e.g. Italy).
         if($options[$region]['zero']&&str_starts_with($number,'0'))$number=substr($number,1);
     }
     $full='+'.$code.$number;
