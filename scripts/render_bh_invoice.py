@@ -142,6 +142,7 @@ def compact_layout(data):
             page.text(margin,y,line,8,'regular',MUTED);y+=11
         page.height=max(180,int(y+16))
     def ensure(height):
+        nonlocal y
         if y+height>max_y:
             end();start();page.text(margin,y,data['number']+' (continued)',9,'bold');y+=17
     def block(value,size=9,weight='regular',color=INK,center=False):
