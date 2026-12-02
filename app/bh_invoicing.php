@@ -311,7 +311,7 @@ function bh_inv_document_column_exists(string $table):bool {
     return db_one('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:table AND COLUMN_NAME=:column',['table'=>$table,'column'=>'document_settings_json'])!==null;
 }
 function bh_inv_templates():array {
-    return ['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal','executive'=>'Executive','studio'=>'Creative studio','classic'=>'Classic ledger'];
+    return ['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal','executive'=>'Executive','studio'=>'Creative studio','classic'=>'Classic ledger','compact'=>'Compact receipt-style'];
 }
 function bh_inv_template(string $value):string {
     return isset(bh_inv_templates()[$value])?$value:'professional';
