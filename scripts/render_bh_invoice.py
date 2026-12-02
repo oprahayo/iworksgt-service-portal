@@ -89,9 +89,14 @@ def validate(data):
         deduction=target-allocated;allocated=target
         if int(row.get('discount_minor',0))!=deduction:raise ValueError('Discount mismatch')
         g-=deduction
-        den=10000+bps if mode=='inclusive' else 10000
-        tax=0 if mode=='none' else (g*bps+den//2)//den
-        net=g-tax if mode=='inclusive' else g
+        lm=row.get('line_tax_mode',mode);lb=row.get('line_tax_bps',bps)
+        if 'line_tax_mode' in row:
+            label=row.get('line_tax_label','')
+            if lm not in ('none','inclusive','exclusive') or type(lb) is not int or not 0<=lb<=10000 or (lm=='none' and lb!=0) or not isinstance(label,str) or len(label)>80 or any(ord(c)<32 or ord(c)==127 for c in label):
+                raise ValueError('Invalid item tax')
+        den=10000+lb if lm=='inclusive' else 10000
+        tax=0 if lm=='none' else (g*lb+den//2)//den
+        net=g-tax if lm=='inclusive' else g
         expected=[net,tax,net+tax]
         if expected!=[int(row[k]) for k in ('net_minor','tax_minor','total_minor')]:raise ValueError('Line mismatch')
         sums=[a+b for a,b in zip(sums,expected)]
@@ -166,6 +171,10 @@ def layout(data):
         detail=[]
         for paragraph in str(row.get('detail','')).splitlines():
             detail.extend(wrap(paragraph,246,9))
+        if 'line_tax_mode' in row:
+            lm=row['line_tax_mode']
+            tax_label='No tax' if lm=='none' else (row.get('line_tax_label') or 'Tax')+' '+decimal(row['line_tax_bps'],2)+'% ('+('included' if lm=='inclusive' else 'added')+')'
+            detail.extend(wrap(tax_label,246,9))
         # Continue long item details across pages without repeating amounts.
         textlines=[(line,10,'bold',INK,14) for line in desc]+[(line,9,'regular',MUTED,13) for line in detail]
         q=int(row['quantity_milli']);price=int(row['unit_minor'])
@@ -207,8 +216,9 @@ def layout(data):
         y+=20
     page.text(314,y,'Subtotal before tax',10,'regular',MUTED)
     page.text(W-M-8,y,cash(data['net_minor']),11,'bold',INK,'right')
-    if data['tax_mode']!='none':
-        y+=20;label='Tax ('+decimal(data['tax_bps'],2)+'%'+(', included' if data['tax_mode']=='inclusive' else '')+')'
+    has_item_tax=any('line_tax_mode' in row for row in data['lines'])
+    if has_item_tax or data['tax_mode']!='none':
+        y+=20;label='Item taxes' if has_item_tax else 'Tax ('+decimal(data['tax_bps'],2)+'%'+(', included' if data['tax_mode']=='inclusive' else '')+')'
         page.text(314,y,label,10,'regular',MUTED)
         page.text(W-M-8,y,cash(data['tax_minor']),11,'bold',INK,'right')
     y+=15;page.box(306,y,W-M-306,2,accent);y+=8
