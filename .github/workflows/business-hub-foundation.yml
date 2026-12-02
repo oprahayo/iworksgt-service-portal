@@ -4,6 +4,7 @@ on:
     branches:
       - feature/business-hub-item-tax
       - feature/business-hub-invoice-customization
+      - feature/business-hub-customer-statements
   pull_request:
     paths:
       - 'app/business_hub.php'
@@ -97,6 +98,10 @@ jobs:
           php -l scripts/migrate_bh_invoicing.php
           php -l scripts/bh_invoicing_pilot_control.php
           php tests/bh_invoicing_test.php
+          php -l app/bh_statements.php
+          php -l views/business-statements.php
+          php -l business-statement-export.php
+          php tests/bh_statements_test.php
           node --check assets/js/bh-invoicing.js
           node --check assets/js/bh-tax-profiles.js
           node --check assets/js/bh-invoice-insights.js
@@ -139,3 +144,4 @@ jobs:
           sudo apt-get install -y fonts-lato
           python -m pip install 'reportlab==4.4.9' 'Pillow==12.0.0' 'pypdf==6.5.0'
           python tests/bh_invoice_render_test.py /usr/share/fonts/truetype/lato
+          python tests/bh_statement_render_test.py /usr/share/fonts/truetype/lato
