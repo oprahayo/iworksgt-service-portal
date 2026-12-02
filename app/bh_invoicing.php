@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details','bh_inv_estimates'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -182,7 +182,8 @@ function bh_inv_revision(array $draft): string {
         $values[$field]=(string)($draft[$field]??'');
     return hash('sha256',json_encode($values,JSON_THROW_ON_ERROR));
 }
-function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevision=null): int {
+function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevision=null,bool $estimate=false): int {
+    $table=$estimate?'bh_inv_estimates':'bh_inv_drafts';
     $ws=bh_inv_workspace($user,$wid);
     $id=(int)($input['draft_id']??0);
     $customer=db_one('SELECT id,name FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',
@@ -211,22 +212,49 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
     if($id) {
         $pdo=db();$pdo->beginTransaction();
         try {
-            $current=db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid FOR UPDATE',['id'=>$id,'wid'=>$wid]);
+            $current=db_one("SELECT * FROM $table WHERE id=:id AND workspace_id=:wid FOR UPDATE",['id'=>$id,'wid'=>$wid]);
             if(!$current) throw new RuntimeException('Draft not found.',404);
-            if(db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]))
+            if($estimate&&!empty($current['converted_draft_id']))throw new RuntimeException('This estimate has already been converted.',409);
+            if(!$estimate&&db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]))
                 throw new RuntimeException('Issued invoices cannot be edited. Duplicate the invoice to make a new draft.',409);
             $revision=(string)($input['revision']??'');
             if(!hash_equals(bh_inv_revision($current),$revision))
                 throw new RuntimeException('This draft changed in another session. Reopen it before saving.',409);
-            db_execute('UPDATE bh_inv_drafts SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid',$p+['id'=>$id]);
-            $saved=db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid',['id'=>$id,'wid'=>$wid]);
+            db_execute("UPDATE $table SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid",$p+['id'=>$id]);
+            $saved=db_one("SELECT * FROM $table WHERE id=:id AND workspace_id=:wid",['id'=>$id,'wid'=>$wid]);
             if(!$saved) throw new RuntimeException('Draft save could not be verified.');
             $savedRevision=bh_inv_revision($saved);
             $pdo->commit();return $id;
         } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();throw $e; }
     }
-    db_execute('INSERT INTO bh_inv_drafts (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes)',$p);
+    db_execute("INSERT INTO $table (workspace_id,customer_id,customer_name,issue_on,due_on,lines_json,tax_mode,tax_bps,net_minor,tax_minor,total_minor,notes) VALUES (:wid,:customer,:name,:issue,:due,:lines,:mode,:bps,:net,:tax,:total,:notes)",$p);
     return db_last_id();
+}
+/** Estimates are separate from invoices and never count as sales or receivables. */
+function bh_inv_estimate(array $user,int $wid,int $id):?array {
+    bh_inv_workspace($user,$wid);
+    return db_one('SELECT * FROM bh_inv_estimates WHERE workspace_id=:wid AND id=:id',['wid'=>$wid,'id'=>$id]);
+}
+function bh_inv_estimates(array $user,int $wid):array {
+    bh_inv_workspace($user,$wid);
+    return db_all('SELECT id,customer_name,issue_on,due_on,total_minor,converted_draft_id FROM bh_inv_estimates WHERE workspace_id=:wid ORDER BY updated_at DESC,id DESC',['wid'=>$wid]);
+}
+function bh_inv_convert_estimate(array $user,int $wid,int $id,string $revision):int {
+    $ws=bh_inv_workspace($user,$wid);$pdo=db();$pdo->beginTransaction();
+    try{
+        $est=db_one('SELECT * FROM bh_inv_estimates WHERE workspace_id=:wid AND id=:id FOR UPDATE',['wid'=>$wid,'id'=>$id]);
+        if(!$est)throw new RuntimeException('Estimate not found.',404);
+        if($est['converted_draft_id']){$pdo->commit();return (int)$est['converted_draft_id'];}
+        if(!hash_equals(bh_inv_revision($est),$revision))throw new RuntimeException('Estimate changed. Review it before converting.',409);
+        $today=bh_inv_today();
+        if($est['due_on']<$today)throw new InvalidArgumentException('This estimate has expired. Update its validity before converting.');
+        $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],'detail'=>$l['detail']??'',
+            'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR));
+        $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$est['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
+            'lines'=>$lines,'tax_mode'=>$est['tax_mode'],'tax_rate'=>number_format($est['tax_bps']/100,2,'.',''),'notes'=>$est['notes']]);
+        db_execute('UPDATE bh_inv_estimates SET converted_draft_id=:draft WHERE id=:id AND workspace_id=:wid',['draft'=>$draft,'id'=>$id,'wid'=>$wid]);
+        $pdo->commit();return $draft;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 /** Issue exactly once, with a workspace lock protecting sequential numbering.
  * Neither issuing nor viewing an invoice initiates a payment.
@@ -610,5 +638,16 @@ function bh_inv_schema(): void {
     db_execute("CREATE TABLE IF NOT EXISTS bh_inv_item_details (
         item_id INT UNSIGNED PRIMARY KEY, detail VARCHAR(600) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL DEFAULT 'service',
         CONSTRAINT bh_inv_item_detail_fk FOREIGN KEY(item_id) REFERENCES bh_inv_items(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_estimates (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL, customer_id INT UNSIGNED NOT NULL,
+        customer_name VARCHAR(180) NOT NULL, issue_on DATE NOT NULL, due_on DATE NOT NULL, lines_json LONGTEXT NOT NULL,
+        tax_mode VARCHAR(12) NOT NULL, tax_bps SMALLINT UNSIGNED NOT NULL, net_minor BIGINT UNSIGNED NOT NULL,
+        tax_minor BIGINT UNSIGNED NOT NULL, total_minor BIGINT UNSIGNED NOT NULL, notes VARCHAR(1000) NOT NULL DEFAULT '',
+        converted_draft_id INT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY bh_inv_estimate_scope(workspace_id,updated_at), UNIQUE KEY bh_inv_estimate_conversion(converted_draft_id),
+        CONSTRAINT bh_inv_estimate_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id),
+        CONSTRAINT bh_inv_estimate_draft FOREIGN KEY(converted_draft_id) REFERENCES bh_inv_drafts(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

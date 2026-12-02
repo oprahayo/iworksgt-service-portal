@@ -151,3 +151,19 @@ bh_assert($edit['email']==='client@example.com'&&bh_inv_issued($one,$w1,$issued)
 try{bh_inv_edit_customer($two,$w2,$c['id'],['name'=>'Not authorized']);throw new LogicException('Foreign customer edit');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Customer edit isolation');}
 try{bh_inv_save_item($two,$w2,$extra['id'],['name'=>'Not authorized','price'=>'0']);throw new LogicException('Foreign item edit');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Catalogue edit isolation');}
 echo "PASS: reusable item details, customer and catalogue edits, saved invoice preservation and owner isolation.\n";
+
+$estInput=['customer_id'=>$c['id'],'issue_on'=>bh_inv_today(),'term'=>'30','lines'=>[['item_id'=>0,'description'=>'Quote service','quantity'=>'2','price'=>'1000']],'tax_mode'=>'exclusive','tax_rate'=>'7.5'];
+$beforeEstimate=bh_inv_sales_series($one,$w1,bh_inv_today());
+$ref=null;$estId=bh_inv_save_draft($one,$w1,$estInput,$ref,true);
+$est=bh_inv_estimate($one,$w1,$estId);
+bh_assert((int)$est['total_minor']===215000,'Estimate total');
+bh_assert(bh_inv_estimate($two,$w2,$estId)===null,'Estimate ownership');
+bh_assert(bh_inv_sales_series($one,$w1,bh_inv_today())===$beforeEstimate,'Estimate counted as sales');
+$estRev=bh_inv_revision($est);$estInput['notes']='Quote updated';
+bh_inv_save_draft($one,$w1,$estInput+['draft_id'=>$estId,'revision'=>$estRev],$ref,true);
+try{bh_inv_convert_estimate($one,$w1,$estId,$estRev);throw new LogicException('Stale estimate converted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale estimate guard');}
+$converted=bh_inv_convert_estimate($one,$w1,$estId,$ref);
+bh_assert((int)bh_inv_draft($one,$w1,$converted)['total_minor']===215000,'Conversion total changed');
+bh_assert(bh_inv_convert_estimate($one,$w1,$estId,$ref)===$converted,'Duplicate conversion');
+try{bh_inv_save_draft($one,$w1,$estInput+['draft_id'=>$estId,'revision'=>$ref],$ignored,true);throw new LogicException('Converted estimate editable');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Converted estimate locked');}
+echo "PASS: estimate totals, isolation, revision checks, one-time conversion and sales exclusion.\n";

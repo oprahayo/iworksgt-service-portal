@@ -10,7 +10,7 @@ $pilot=bh_inv_pilot($user)&&iw_bh_schema_ready()&&bh_inv_ready();
 $wid=max(0,(int)($_GET['workspace']??0));
 $ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];$issued=null;
 $tab=(string)($_GET['tab']??'invoices');
-if(!in_array($tab,['invoices','customers','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
+if(!in_array($tab,['invoices','estimates','estimate_editor','customers','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string {
     return 'business-invoicing.php?'.http_build_query(['workspace'=>$wid,'tab'=>$tab]+($draft?['draft'=>$draft]:[]));
 }
@@ -18,7 +18,7 @@ if(method_is('POST')) {
     require_csrf();
     if(!$pilot) { http_response_code(403);exit('Invoicing is not enabled.'); }
     $action=(string)($_POST['form_action']??'');
-    $ajax=in_array($action,['add_customer','edit_customer','add_item','edit_item','draft'],true)&&($_POST['inline']??'')==='1';
+    $ajax=in_array($action,['add_customer','edit_customer','add_item','edit_item','draft','estimate'],true)&&($_POST['inline']??'')==='1';
     try {
         if($action==='workspace') {
             $wid=bh_inv_create_workspace($user,$_POST);
@@ -76,16 +76,21 @@ if(method_is('POST')) {
             $id=bh_inv_duplicate($user,$wid,(int)($_POST['issued_id']??0));
             flash('success','New draft created.');
             redirect(bh_inv_link($wid,'editor',$id));
-        } elseif($action==='draft') {
+        } elseif($action==='convert_estimate') {
+            if(($_POST['confirm_conversion']??'')!=='1')throw new InvalidArgumentException('Confirm conversion to a new invoice draft.');
+            $id=bh_inv_convert_estimate($user,$wid,(int)($_POST['estimate_id']??0),(string)($_POST['revision']??''));
+            flash('success','Estimate converted to an invoice draft. Review before issuing.');
+            redirect(bh_inv_link($wid,'editor',$id));
+        } elseif($action==='draft'||$action==='estimate') {
             // Autosave updates an existing draft only; first save is explicit.
             if($ajax && (int)($_POST['draft_id']??0)<1) throw new InvalidArgumentException('Save the new draft first.');
             $savedRevision=null;
-            $id=bh_inv_save_draft($user,$wid,$_POST,$savedRevision);
+            $id=bh_inv_save_draft($user,$wid,$_POST,$savedRevision,$action==='estimate');
             if($ajax) {
                 $result=['id'=>$id,'revision'=>$savedRevision];
             } else {
-                flash('success','Draft saved.');
-                redirect(bh_inv_link($wid,'editor',$id));
+                flash('success',$action==='estimate'?'Estimate saved.':'Draft saved.');
+                redirect(bh_inv_link($wid,$action==='estimate'?'estimate_editor':'editor',$id));
             }
         } else throw new InvalidArgumentException('Invalid action.');
         if($ajax) {
@@ -98,7 +103,7 @@ if(method_is('POST')) {
         $message=$e instanceof InvalidArgumentException || $e->getCode()===409 ? $e->getMessage():'Could not save your request. Please try again.';
         if($ajax) { http_response_code($e->getCode()===409?409:422);header('Content-Type: application/json; charset=UTF-8');echo json_encode(['ok'=>false,'message'=>$message]);exit; }
         // Render the submitted editor state after validation instead of discarding it.
-        if($action==='draft'&&$wid) { $tab='editor';$formError=$message;$submitted=$_POST;if($e->getCode()===409)$submitted['conflict']=true; }
+        if(in_array($action,['draft','estimate'],true)&&$wid) { $tab=$action==='estimate'?'estimate_editor':'editor';$formError=$message;$submitted=$_POST;if($e->getCode()===409)$submitted['conflict']=true; }
         else { flash('error',$message);redirect(bh_inv_link($wid,$tab,(int)($_GET['draft']??0))); }
     }
 }
@@ -108,15 +113,21 @@ if($pilot) {
     if($wid) {
         try {$ws=bh_inv_workspace($user,$wid);}
         catch(Throwable $e){http_response_code(404);exit('Workspace not found.');}
-        if($tab==='editor'||$tab==='customers') $customers=bh_inv_list($user,$wid,'customers');
+        if(in_array($tab,['editor','estimate_editor','customers'],true)) $customers=bh_inv_list($user,$wid,'customers');
         if($tab==='items') $items=bh_inv_list($user,$wid,'items');
-        if($tab==='editor') {
+        if($tab==='estimates') $estimates=bh_inv_estimates($user,$wid);
+        if(in_array($tab,['editor','estimate_editor'],true)) {
             $items=bh_inv_list($user,$wid,'items');
             $draftId=max(0,(int)($_GET['draft']??($submitted['draft_id']??0)));
             if($draftId) {
-                $draft=bh_inv_draft($user,$wid,$draftId);if(!$draft){http_response_code(404);exit('Draft not found.');}
-                $already=bh_inv_issued_for_draft($user,$wid,$draftId);
-                if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
+                $draft=$tab==='estimate_editor'?bh_inv_estimate($user,$wid,$draftId):bh_inv_draft($user,$wid,$draftId);
+                if(!$draft){http_response_code(404);exit('Document not found.');}
+                if($tab==='estimate_editor'){
+                    if($draft['converted_draft_id'])redirect(bh_inv_link($wid,'editor',(int)$draft['converted_draft_id']));
+                }else{
+                    $already=bh_inv_issued_for_draft($user,$wid,$draftId);
+                    if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
+                }
             }
         }
         if($tab==='review') {

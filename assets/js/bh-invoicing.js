@@ -135,6 +135,7 @@ async function autoSave(){
   if(response.status===409){conflict=true;state.textContent='Changed elsewhere — reopen draft';return;}
   if(!response.ok||!result.ok||!result.record?.revision)throw new Error('Save failed');
   $('bhRevision').value=result.record.revision;
+  if($('bhConvertRevision'))$('bhConvertRevision').value=result.record.revision;
   dirty=generation!==sent;
   state.textContent=dirty?'Unsaved changes':'Saved draft';
  }catch(e){state.textContent='Not saved — try Save draft';return;}
@@ -148,6 +149,7 @@ editor.addEventListener('submit',e=>{
  if(!validDraft()){e.preventDefault();state.textContent='Check dates, items and amounts';return;}
  clearTimeout(timer);submitting=true;dirty=false;
 });
+$('bhConvertEstimate')?.addEventListener('submit',e=>{if(dirty||busy||conflict){e.preventDefault();state.textContent='Save changes before converting';}});
 window.addEventListener('beforeunload',e=>{if(!submitting&&(dirty||busy)){e.preventDefault();e.returnValue='';}});
 if(initial.draft_id&&document.querySelector('.bh-inv .alert-danger')){dirty=true;if(!conflict)state.textContent='Review unsaved changes';}
 // Live preview uses text nodes only; financial calculation mirrors integer server rounding.
@@ -161,12 +163,12 @@ function renderPreview(){
  const header=add(paper,'header','bh-paper-header');const identity=add(header,'div','bh-paper-identity');
  if(typeof brand.logo==='string'&&brand.logo.length<=800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(brand.logo)){const logo=add(identity,'img','bh-paper-logo');logo.src='data:image/png;base64,'+brand.logo;logo.alt='';logo.style.maxWidth='170px';logo.style.maxHeight='65px';logo.style.objectFit='contain';logo.style.objectPosition='left';}
  add(identity,'span','bh-paper-brand',brand.name||'Your business');add(identity,'small','','NGN · Nigerian naira');
- const heading=add(header,'div','bh-paper-heading');add(heading,'strong','','INVOICE');add(heading,'small','','DRAFT');
+ const heading=add(header,'div','bh-paper-heading');add(heading,'strong','',data.estimate?'ESTIMATE':'INVOICE');add(heading,'small','','DRAFT');
  const meta=add(paper,'div','bh-paper-meta');const bill=add(meta,'div','');add(bill,'small','','BILL TO');
  const selected=customers.find(c=>String(c.id)===customerId.value);
  add(bill,'strong','',selected?.name||'Select customer');
  if(selected?.email)add(bill,'span','',selected.email);if(selected?.phone)add(bill,'span','',selected.phone);
- const dates=add(meta,'div','bh-paper-dates');add(dates,'small','','INVOICE DATE');add(dates,'span','',$('bhIssue').value||'—');add(dates,'small','','DUE DATE');add(dates,'span','',$('bhDue').value||'—');
+ const dates=add(meta,'div','bh-paper-dates');add(dates,'small','',data.estimate?'ESTIMATE DATE':'INVOICE DATE');add(dates,'span','',$('bhIssue').value||'—');add(dates,'small','',data.estimate?'VALID UNTIL':'DUE DATE');add(dates,'span','',$('bhDue').value||'—');
  const table=add(paper,'table','bh-paper-table'),thead=add(table,'thead',''),tr=add(thead,'tr','');
  ['Description','Qty','Unit price','Amount'].forEach(label=>add(tr,'th','',label));
  const tbody=add(table,'tbody','');let net=0n,tax=0n,total=0n;
@@ -189,7 +191,7 @@ previewBtn.setAttribute('aria-controls','bhPreviewPanel');previewBtn.setAttribut
 function setPreview(open){
  if(open)renderPreview();
  editPanel.hidden=open;preview.hidden=!open;
- previewBtn.textContent=open?'Edit invoice':'Preview';
+ previewBtn.textContent=open?(data.estimate?'Edit estimate':'Edit invoice'):'Preview';
  previewBtn.setAttribute('aria-pressed',String(open));
  // Keep the original form mounted and all field values intact; no navigation or reload.
  if(open)preview.scrollIntoView({block:'nearest'});
