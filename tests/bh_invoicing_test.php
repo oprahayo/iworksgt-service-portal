@@ -75,3 +75,8 @@ expect_bh([],bh_inv_custom_line([]));
 expect_bh('SKU-01',bh_inv_line_input(['quantity_milli'=>1000,'unit_minor'=>100,'description'=>'Sample','custom_value'=>'SKU-01'])['custom_value']);
 try{bh_inv_custom_line(['custom_value'=>str_repeat('x',41)]);throw new LogicException('Overlong reference accepted');}catch(InvalidArgumentException $e){}
 echo "PASS: optional custom column item values.\n";
+
+expect_bh(6,count(bh_inv_templates()));
+foreach(array_keys(bh_inv_templates()) as $key)expect_bh($key,bh_inv_template($key));
+expect_bh('professional',bh_inv_template('unknown'));
+echo "PASS: six template variants and safe fallback.\n";
