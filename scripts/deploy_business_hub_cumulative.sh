@@ -9,7 +9,8 @@ FOUNDATION=41e4ab5370d40ee58d1e7a7e803ea7c2d90408ab
 PREVIOUS=a0d2323e66226f9a2d43014786e728020a0f2909
 LEGACY_RELEASE=b6629ce8b5b95bd4b191b82f6aacb244b52e2cd0
 TAX_PROFILE_RELEASE=d5d226550946a1b2d69a758c0ff7378b0e6480e0
-RELEASE=b01da3d1aad1802fbc45ebe283848ed70d7fcb63
+ITEM_TAX_RELEASE=b01da3d1aad1802fbc45ebe283848ed70d7fcb63
+RELEASE=b118197176fdafdb93c2bd5f3496706fa046888e
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PUBLIC="$(readlink -f "$HOME/public_html")"
 ROOT="$(readlink -f "$PUBLIC/portal.iworksgt.com")"
@@ -65,7 +66,7 @@ for f in "${NEW[@]}"; do
   if [[ -f "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/release/$f"; then
     # Only exact known previous versions may be replaced. Unknown local edits block.
     known=0
-    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE"; do
+    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE" "$ITEM_TAX_RELEASE"; do
       if fetch "$prior" "$f" "$WORK/base/$f" 2>/dev/null && cmp -s "$ROOT/$f" "$WORK/base/$f"; then known=1; break; fi
     done
     [[ "$known" == 1 ]] || { echo "BLOCK: existing file differs from approved releases: $f"; exit 3; }
@@ -221,6 +222,6 @@ done
 status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' -X POST --data 'token=invalid' 'https://portal.iworksgt.com/business-invoice-share.php')"
 [[ "$status" == 404 ]] || { echo "BLOCK invalid share token HTTP $status"; exit 3; }
 STARTED=0
-echo "SUCCESS: cumulative Business Hub + invoicing + item taxes installed; pilot OFF. Backup: $BACKUP"
+echo "SUCCESS: cumulative Business Hub + invoicing + customization installed; pilot OFF. Backup: $BACKUP"
 echo 'No live subscription charges, payment collection or recurring cron activated.'
 echo 'Activate a single test customer separately only after reviewing installation output.'
