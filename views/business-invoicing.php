@@ -3,7 +3,7 @@ $tabs=['invoices'=>'Invoicing','estimates'=>'Estimates','customers'=>'Customers'
 $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
-<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=10">
+<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=11">
 <div class="bh-inv">
 <div class="bh-inv-head"><div><a class="small text-decoration-none" href="business-hub.php"><i class="bi bi-arrow-left"></i> Business Hub</a><h1>Invoicing</h1></div>
 <?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><?php endif; ?></div>
@@ -69,7 +69,7 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <?php elseif(in_array($tab,['editor','estimate_editor'],true)):
 $isEstimate=$tab==='estimate_editor';
 $documentSettings=bh_inv_document_read($draft?($draft['document_settings_json']??null):($ws['document_settings_json']??null));
-if(is_array($submitted['document_settings']??null))$documentSettings=bh_inv_document_settings($submitted['document_settings']);
+if(is_array($submitted['document_settings']??null)){try{$documentSettings=bh_inv_document_settings($submitted['document_settings']);}catch(InvalidArgumentException $ignored){/* Keep the last valid defaults when rejected input cannot be rendered. */}}
 $initial=$submitted??[
 'draft_id'=>(int)($draft['id']??0),'revision'=>$draft?bh_inv_revision($draft):'','customer_id'=>(int)($draft['customer_id']??0),
 'issue_on'=>$draft['issue_on']??$today,'term'=>$draft?'custom':($isEstimate?'30':(string)$ws['default_term']),
