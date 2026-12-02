@@ -69,7 +69,7 @@ function bh_inv_due(string $issue,mixed $term,string $custom=''): string {
         if ($due<$date) throw new InvalidArgumentException('Due date cannot precede invoice date.');
         return $due->format('Y-m-d');
     }
-    if (!in_array((string)$term,['0','5','7','15','30','60'],true)) throw new InvalidArgumentException('Invalid payment term.');
+    if (!in_array((string)$term,['0','1','5','7','15','30','45','60','90'],true)) throw new InvalidArgumentException('Invalid payment term.');
     return $date->modify('+'.(int)$term.' days')->format('Y-m-d');
 }
 function bh_inv_workspaces(array $user): array {
@@ -134,7 +134,7 @@ function bh_inv_defaults(array $user,int $wid,array $input): void {
     $term=(string)($input['term']??'15');
     $template=(string)($input['template']??'professional');
     $color=(string)($input['color']??'#EA580C');
-    if(!in_array($mode,['none','exclusive','inclusive'],true)||!in_array($term,['0','5','7','15','30','60'],true)
+    if(!in_array($mode,['none','exclusive','inclusive'],true)||!in_array($term,['0','1','5','7','15','30','45','60','90'],true)
        ||!in_array($template,['professional','merchandise','minimal'],true)||!preg_match('/^#[a-fA-F0-9]{6}$/D',$color))
         throw new InvalidArgumentException('Invalid invoice defaults.');
     db_execute('UPDATE bh_inv_workspaces SET tax_mode=:mode,tax_bps=:rate,default_term=:term,template=:template,accent_color=:color WHERE id=:wid AND client_id=:client',
@@ -340,6 +340,28 @@ function bh_inv_share_resolve(string $token):?array {
         WHERE s.token_hash=:hash AND s.expires_at>UTC_TIMESTAMP() LIMIT 1',['hash'=>hash('sha256',$token)]);
 }
 /** Manual records are merchant assertions, not provider-confirmed payments. */
+/** Monthly invoiced sales and actually recorded receipts, not profit or cash flow. */
+function bh_inv_sales_series(array $user,int $wid,string $today):array {
+    bh_inv_workspace($user,$wid);
+    $last=bh_inv_date($today)->modify('first day of this month');
+    $first=$last->modify('-11 months');
+    $end=$last->modify('+1 month');
+    $period=['wid'=>$wid,'first'=>$first->format('Y-m-d'),'end'=>$end->format('Y-m-d')];
+    $rows=db_all("SELECT DATE_FORMAT(d.issue_on,'%Y-%m') AS period,SUM(i.total_minor) AS amount
+        FROM bh_inv_issued i JOIN bh_inv_drafts d ON d.id=i.draft_id AND d.workspace_id=i.workspace_id
+        WHERE i.workspace_id=:wid AND d.issue_on>=:first AND d.issue_on<:end GROUP BY DATE_FORMAT(d.issue_on,'%Y-%m')",$period);
+    $receipts=db_all("SELECT DATE_FORMAT(p.paid_on,'%Y-%m') AS period,SUM(p.amount_minor) AS amount
+        FROM bh_inv_payments p JOIN bh_inv_issued i ON i.id=p.issued_id
+        WHERE i.workspace_id=:wid AND p.reversed_at IS NULL AND p.paid_on>=:first AND p.paid_on<:end
+        GROUP BY DATE_FORMAT(p.paid_on,'%Y-%m')",$period);
+    $sales=array_column($rows,'amount','period');$paid=array_column($receipts,'amount','period');
+    $series=[];
+    for($i=0;$i<12;$i++){
+        $d=$first->modify('+'.$i.' months');$k=$d->format('Y-m');
+        $series[]=['month'=>$k,'label'=>$d->format('M y'),'invoiced'=>(int)($sales[$k]??0),'received'=>(int)($paid[$k]??0)];
+    }
+    return $series;
+}
 function bh_inv_payment_state(int $total,int $paid,string $due,string $today):array {
     if($total<0||$paid<0||$paid>$total)throw new RuntimeException('Invalid payment ledger balance.');
     $balance=$total-$paid;

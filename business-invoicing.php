@@ -141,6 +141,7 @@ if($pilot) {
             $shareLink=$shareStatus?flash('bh_share_'.$wid.'_'.(int)$issued['id']):null;
         }
         if($tab==='invoices'||$tab==='reminders') $drafts=bh_inv_list($user,$wid,'drafts');
+        if($tab==='invoices') $salesSeries=bh_inv_sales_series($user,$wid,bh_inv_today());
         if($tab==='recurring') $schedules=bh_inv_schedules($user,$wid);
     }
     $companies=iw_bh_list($user);

@@ -130,3 +130,11 @@ bh_assert(bh_inv_generate_occurrence($one,$w1,$sid,$next)!==null,'Resumed schedu
 try{bh_inv_schedule_toggle($two,$w2,$sid,false);throw new LogicException('Foreign schedule');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Schedule isolation');}
 bh_assert(count(bh_inv_schedules($one,$w1))===1,'Duplicate schedule persisted');
 echo "PASS: recurring draft generation, cursor dedupe, pause/resume and tenant isolation.\n";
+
+$series=bh_inv_sales_series($one,$w1,'2026-12-02');
+bh_assert(count($series)===12,'Monthly chart range');
+$byMonth=array_column($series,null,'month');
+bh_assert($byMonth['2026-01']['received']===500000,'Receipts must use payment date and exclude reversals');
+$foreign=bh_inv_sales_series($two,$w2,'2026-12-02');
+bh_assert(array_sum(array_column($foreign,'invoiced'))===0&&array_sum(array_column($foreign,'received'))===0,'Chart leaked foreign data');
+echo "PASS: monthly chart tenant scope, actual recorded receipts and reversals.\n";
