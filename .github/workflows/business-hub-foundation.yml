@@ -70,6 +70,7 @@ jobs:
           bash -n scripts/deploy_bh_invoicing.sh
           bash -n scripts/deploy_business_hub_cumulative.sh
           bash -n scripts/rollout_business_hub.sh
+          if [ -f scripts/deploy_bh_usability.sh ]; then bash -n scripts/deploy_bh_usability.sh; fi
           php -l app/business_hub.php
           php -l index.php
           php -l views/register.php
