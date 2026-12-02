@@ -28,3 +28,18 @@ jobs:
           php tests/launch_geo_view_test.php
           php tests/business_launch_test.php
           php tests/launch_product_order_contract_test.php
+          php tests/launch_duplicate_ad_test.php
+      - name: Responsive browser checks
+        if: matrix.php == '8.2'
+        run: |
+          npm install --no-save playwright@1.51.1
+          npx playwright install --with-deps chromium
+          mkdir -p test-results/launch
+          IW_LAUNCH_FIXTURES=test-results/launch php tests/launch_geo_view_test.php
+          node tests/launch_geo_browser_test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.php == '8.2'
+        with:
+          name: launch-layout-screenshots
+          path: test-results/launch/*.png
+          if-no-files-found: ignore
