@@ -11,7 +11,7 @@ expect_bh('2028-02-29',bh_inv_due('2028-02-24','5'));
 expect_bh('2026-12-17',bh_inv_due('2026-12-02','15'));
 expect_bh('2026-12-02',bh_inv_due('2026-12-02','0'));
 expect_bh('2026-12-25',bh_inv_due('2026-12-02','custom','2026-12-25'));
-expect_bh(['name'=>'Walk-in','phone'=>'','email'=>''],bh_inv_customer_data(['name'=>'Walk-in']));
+expect_bh(['name'=>'Walk-in','phone'=>'','email'=>'','billing_address'=>''],bh_inv_customer_data(['name'=>'Walk-in']));
 expect_bh('john@example.com',bh_inv_customer_data(['name'=>'John','email'=>'john@example.com'])['email']);
 expect_bh('+34 600 000 000',bh_inv_customer_data(['name'=>'John','phone'=>'+34 600 000 000'])['phone']);
 expect_bh(12345,bh_inv_scaled('123.45',2,1000000000));
