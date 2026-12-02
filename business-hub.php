@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
 require __DIR__.'/app/business_hub.php';
+require __DIR__.'/app/bh_verification.php';
 require __DIR__.'/app/bh_invoicing.php';
 require_roles(['client']);
 $user=current_user();
@@ -21,6 +22,9 @@ if (method_is('POST')) {
         } elseif ($action==='upload_document' && $company) {
             iw_bh_upload_document($user,$id,(string)($_POST['kind'] ?? ''),$_FILES['document'] ?? []);
             flash('success','Document saved securely.');
+        } elseif($action==='submit_verification' && $company){
+            iw_bh_submit_review($user,$id);
+            flash('success','Your business has been submitted for verification.');
         } else { throw new InvalidArgumentException('Invalid request.'); }
     } catch (InvalidArgumentException $e) {
         flash('error',$e->getMessage());
@@ -34,6 +38,7 @@ $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format
 $companies=$company ? [] : iw_bh_list($user);
 $obligations=$company ? iw_bh_obligations($user,$id) : [];
 $documents=$company ? iw_bh_documents($user,$id) : [];
+$reviewHistory=$company ? iw_bh_review_history($id) : [];
 $invoicingEnabled=bh_inv_ready()&&bh_inv_pilot($user);
 $invoiceWorkspaces=$invoicingEnabled?bh_inv_workspaces($user):[];
 // Only presentation state; navigation remains rooted in existing portal shell.
