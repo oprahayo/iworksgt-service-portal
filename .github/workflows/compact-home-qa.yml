@@ -1,0 +1,31 @@
+name: Compact home and onboarding QA
+on:
+  push:
+    branches:
+      - feature/compact-launch-onboarding-20261202
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: PHP syntax and installed overlay consistency
+        run: |
+          php -v
+          for file in app/auth.php index.php views/client-dashboard.php views/public-home-clean.php views/partials/business-launch-side.php views/partials/client-first-welcome.php views/partials/compact-home-styles.php scripts/update-compact-home.php; do php -l "$file"; done
+          php scripts/update-compact-home.php --check --portal="$PWD"
+      - name: Verify overlay applies cleanly to the pinned release without replacing other files
+        run: |
+          baseline="$(mktemp -d)"
+          git worktree add --detach "$baseline" d0a99e4a697e0faf377e339606eb750b13466439
+          php scripts/update-compact-home.php --check --portal="$baseline"
+          php scripts/update-compact-home.php --apply --portal="$baseline" --backup-dir="$RUNNER_TEMP/iw-backups"
+          php scripts/update-compact-home.php --check --portal="$baseline"
+          for file in app/auth.php index.php views/client-dashboard.php views/public-home-clean.php views/partials/business-launch-side.php views/partials/client-first-welcome.php views/partials/compact-home-styles.php; do cmp "$file" "$baseline/$file"; done
+          git -C "$baseline" diff --check
+      - name: Verify one-time onboarding server gating with synthetic users
+        run: php tests/compact_home_onboarding_test.php
