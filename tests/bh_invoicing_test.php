@@ -34,3 +34,15 @@ expect_bh("Storage\nEmail",bh_inv_item_detail("Storage\r\nEmail"));
 try{bh_inv_item_detail(str_repeat('x',601));throw new LogicException('Long item detail accepted');}catch(InvalidArgumentException $e){}
 
 expect_bh(30,substr_count(bh_inv_item_detail(implode("\n",array_fill(0,31,'Detail'))),"\n"));
+
+$baseLines=[['quantity_milli'=>1000,'unit_minor'=>1000000],['quantity_milli'=>1000,'unit_minor'=>1000000]];
+$discount=bh_inv_totals($baseLines,'exclusive',750,'percent',1000);
+expect_bh(1935000,$discount['total_minor']);expect_bh(200000,bh_inv_discount_amount($discount['lines']));
+expect_bh(100000,$discount['lines'][0]['discount_minor']);
+$discount=bh_inv_totals($baseLines,'inclusive',750,'fixed',100000);
+expect_bh(1900000,$discount['total_minor']);expect_bh(100000,bh_inv_discount_amount($discount['lines']));
+expect_bh(25000000000000,bh_inv_ratio(25000000000000,50000000000000,50000000000000));
+expect_bh(1,bh_inv_ratio(1,1,2));
+try{bh_inv_totals($baseLines,'none',0,'fixed',2000001);throw new LogicException('Excess discount accepted');}catch(InvalidArgumentException $e){}
+expect_bh(0,bh_inv_totals($baseLines,'exclusive',750,'percent',10000)['total_minor']);
+echo "PASS: fixed and percent discounts, proportional allocation, tax rounding and overflow protection.\n";

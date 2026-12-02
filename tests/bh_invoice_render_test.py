@@ -28,6 +28,13 @@ with tempfile.TemporaryDirectory() as d:
     text=PdfReader(root/'invoice.pdf').pages[0].extract_text()
     assert 'EST-00001' in text and 'ESTIMATE' in text and 'VALID UNTIL' in text and 'Quotation only' in text
     data.pop('document_type');data['number']='INV-00001'
+    data['lines']=[dict(row,discount_mode='percent',discount_value=1000,discount_minor=100000,net_minor=900000,tax_minor=67500,total_minor=967500)]
+    data.update(net_minor=900000,tax_minor=67500,total_minor=967500)
+    source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
+    text=PdfReader(root/'invoice.pdf').pages[0].extract_text()
+    assert 'Discount applied' in text and '9,675.00' in text
+    data['lines']=[row]
+    for key in ('net_minor','tax_minor','total_minor'):data[key]=row[key]
     (root/'invoice.png').unlink()
     data['lines']=[dict(row,detail='\n'.join('Detail line '+str(i) for i in range(31)))]
     source.write_text(json.dumps(data))

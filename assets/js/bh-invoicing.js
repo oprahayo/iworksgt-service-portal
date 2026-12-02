@@ -74,15 +74,36 @@ $('bhEditCustomer').addEventListener('click',()=>{const current=customers.find(c
 $('bhChangeCustomer').addEventListener('click',()=>{customerInput.value='';customerId.value='';showCustomer(null);customerInput.focus();customerInput.dispatchEvent(new Event('input',{bubbles:true}));});
 function scaled(s,d,max){const v=String(s).trim();if(!new RegExp('^\\d{1,12}(?:\\.\\d{1,'+d+'})?$').test(v))return null;const [a,b='']=v.split('.');const n=BigInt(a)*10n**BigInt(d)+BigInt(b.padEnd(d,'0'));return n<=BigInt(max)?n:null;}
 function rounded(n,d){return (n+d/2n)/d;}
-function totals(){
- let net=0n,tax=0n,total=0n;const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n;
- for(const row of lines.querySelectorAll('.bh-line')){
+function calculate(){
+ const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n,dm=$('bhDiscountMode').value;
+ const value=dm==='none'?0n:scaled($('bhDiscountValue').value,2,dm==='percent'?10000:50000000000000);
+ const rows=[...lines.querySelectorAll('.bh-line')].map(row=>{
   const q=scaled(row.querySelector('[data-qty]').value,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
-  if(q===null||p===null||q===0n){row.querySelector('output').textContent='—';continue;}
-  const g=rounded(q*p,1000n),t=mode==='none'?0n:rounded(g*bps,mode==='inclusive'?10000n+bps:10000n),n=mode==='inclusive'?g-t:g;
-  net+=n;tax+=t;total+=n+t;row.querySelector('output').textContent=money(g);
+  return {row,g:q===null||p===null||q===0n?null:rounded(q*p,1000n)};
+ });
+ const gross=rows.reduce((s,r)=>s+(r.g??0n),0n);
+ const discount=value===null?null:dm==='percent'?rounded(gross*value,10000n):value;
+ const valid=discount!==null&&discount<=gross;
+ const applied=valid?discount:0n;
+ let net=0n,tax=0n,total=0n,cumulative=0n,allocated=0n;
+ for(const r of rows){
+  if(r.g===null)continue;
+  cumulative+=r.g;
+  const target=gross?rounded(cumulative*applied,gross):0n,d=target-allocated;allocated=target;
+  const g=r.g-d,t=mode==='none'?0n:rounded(g*bps,mode==='inclusive'?10000n+bps:10000n),n=mode==='inclusive'?g-t:g;
+  net+=n;tax+=t;total+=n+t;
  }
- $('bhNet').textContent=money(net);$('bhTaxTotal').textContent=money(tax);$('bhTotal').textContent=money(total);
+ return {rows,net,tax,total,discount:applied,valid,mode};
+}
+function totals(){
+ const c=calculate();
+ for(const r of c.rows)r.row.querySelector('output').textContent=r.g===null?'—':money(r.g);
+ $('bhDiscountValue').disabled=$('bhDiscountMode').value==='none';
+ $('bhDiscountValue').setCustomValidity(c.valid?'':'Enter a valid discount no greater than the subtotal.');
+ $('bhDiscountLine').hidden=$('bhDiscountMode').value==='none';
+ $('bhDiscountTotal').textContent=c.valid?money(c.discount):'—';
+ $('bhDiscountSummary').textContent=c.valid?(c.discount>0n?money(c.discount):''):'Check discount';
+ $('bhNet').textContent=c.valid?money(c.net):'—';$('bhTaxTotal').textContent=c.valid?money(c.tax):'—';$('bhTotal').textContent=c.valid?money(c.total):'—';
 }
 function addLine(record={}){
  if(lines.children.length>=50)return;const idx=seq++,row=document.createElement('div');row.className='bh-line';
@@ -117,7 +138,7 @@ if(reviewLink)reviewLink.addEventListener('click',e=>{if(dirty||busy||conflict){
 if(conflict){saveBtn.disabled=true;state.textContent='Changed elsewhere — reopen draft';}
 function validDraft(){
  if(!customerId.value||!$('bhIssue').value||!$('bhDue').value||$('bhDue').value<$('bhIssue').value)return false;
- if(scaled($('bhRate').value,2,10000)===null)return false;
+ if(scaled($('bhRate').value,2,10000)===null||!calculate().valid)return false;
  return [...lines.querySelectorAll('.bh-line')].every(row=>{
   const q=scaled(row.querySelector('[data-qty]').value,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
   return row.querySelector('[data-description]').value.trim()&&q!==null&&q>0n&&p!==null;
@@ -171,19 +192,22 @@ function renderPreview(){
  const dates=add(meta,'div','bh-paper-dates');add(dates,'small','',data.estimate?'ESTIMATE DATE':'INVOICE DATE');add(dates,'span','',$('bhIssue').value||'—');add(dates,'small','',data.estimate?'VALID UNTIL':'DUE DATE');add(dates,'span','',$('bhDue').value||'—');
  const table=add(paper,'table','bh-paper-table'),thead=add(table,'thead',''),tr=add(thead,'tr','');
  ['Description','Qty','Unit price','Amount'].forEach(label=>add(tr,'th','',label));
- const tbody=add(table,'tbody','');let net=0n,tax=0n,total=0n;
+ const tbody=add(table,'tbody','');const calculated=calculate();
  const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n;
  for(const row of lines.querySelectorAll('.bh-line')){
   const desc=row.querySelector('[data-description]').value,qText=row.querySelector('[data-qty]').value,q=scaled(qText,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
   const r=add(tbody,'tr','');const cell=add(r,'td','');add(cell,'strong','',desc||'Item');const extra=row.querySelector('[data-detail]').value.trim();if(extra)add(cell,'div','bh-paper-detail',extra);add(r,'td','',qText||'—');add(r,'td','',p===null?'—':money(p));
   if(q===null||p===null||q===0n){add(r,'td','','—');continue;}
-  const g=rounded(q*p,1000n),t=mode==='none'?0n:rounded(g*bps,mode==='inclusive'?10000n+bps:10000n),n=mode==='inclusive'?g-t:g;
-  net+=n;tax+=t;total+=n+t;add(r,'td','',money(g));
+  add(r,'td','',money(rounded(q*p,1000n)));
  }
  const sum=add(paper,'div','bh-paper-sum');
  const sumRow=(label,value,cls='')=>{const r=add(sum,'div',cls);add(r,'span','',label);add(r,'strong','',money(value));};
- sumRow('Subtotal before tax',net);if(mode!=='none')sumRow('Tax ('+$('bhRate').value+'%'+(mode==='inclusive'?', included':'')+')',tax);
- sumRow('Total payable',total,'bh-paper-total');
+ if(!calculated.valid){add(sum,'p','','Check discount before saving.');}
+ else{
+  if(calculated.discount>0n)sumRow('Discount applied',calculated.discount);
+  sumRow('Subtotal before tax',calculated.net);if(mode!=='none')sumRow('Tax ('+$('bhRate').value+'%'+(mode==='inclusive'?', included':'')+')',calculated.tax);
+  sumRow(data.estimate?'Estimated total':'Total payable',calculated.total,'bh-paper-total');
+ }
  const notes=$('bhNotes').value.trim();if(notes){const n=add(paper,'div','bh-paper-notes');add(n,'small','','NOTES');add(n,'p','',notes);}
  add(paper,'footer','bh-paper-foot','Draft · for preview only');
 }

@@ -73,12 +73,22 @@ def validate(data):
     if not isinstance(lines,list) or not 1<=len(lines)<=50:raise ValueError('Invalid lines')
     mode=data['tax_mode'];bps=int(data['tax_bps'])
     if mode not in ('none','inclusive','exclusive') or not 0<=bps<=10000:raise ValueError('Invalid tax')
-    sums=[0,0,0]
+    dm=lines[0].get('discount_mode','none');dv=int(lines[0].get('discount_value',0))
+    if dm not in ('none','fixed','percent') or dv<0 or (dm=='none' and dv!=0) or (dm=='percent' and dv>10000):raise ValueError('Invalid discount')
+    gross_sum=sum((int(r['quantity_milli'])*int(r['unit_minor'])+500)//1000 for r in lines)
+    discount=(gross_sum*dv+5000)//10000 if dm=='percent' else dv
+    if discount>gross_sum:raise ValueError('Excess discount')
+    sums=[0,0,0];cumulative=0;allocated=0
     for row in lines:
         q,p=int(row['quantity_milli']),int(row['unit_minor'])
         detail=str(row.get('detail',''))
         if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300 or len(detail)>600 or detail.count('\n')>30:raise ValueError('Invalid line')
         g=(q*p+500)//1000
+        cumulative+=g
+        target=(cumulative*discount+gross_sum//2)//gross_sum if gross_sum else 0
+        deduction=target-allocated;allocated=target
+        if int(row.get('discount_minor',0))!=deduction:raise ValueError('Discount mismatch')
+        g-=deduction
         den=10000+bps if mode=='inclusive' else 10000
         tax=0 if mode=='none' else (g*bps+den//2)//den
         net=g-tax if mode=='inclusive' else g
@@ -188,8 +198,13 @@ def layout(data):
             textlines=textlines[count:]
             first=False
             if textlines:page,y=start();y=table_head(page,y)
-    if y+125>H-70:page,y=start()
+    if y+155>H-70:page,y=start()
     y+=22
+    discount=sum(int(r.get('discount_minor',0)) for r in data['lines'])
+    if discount:
+        page.text(314,y,'Discount applied',10,'regular',MUTED)
+        page.text(W-M-8,y,'−'+cash(discount),11,'bold',INK,'right')
+        y+=20
     page.text(314,y,'Subtotal before tax',10,'regular',MUTED)
     page.text(W-M-8,y,cash(data['net_minor']),11,'bold',INK,'right')
     if data['tax_mode']!='none':

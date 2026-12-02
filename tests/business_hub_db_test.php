@@ -184,3 +184,20 @@ bh_assert((int)bh_inv_draft($one,$w1,$qd)['total_minor']===215000,'Final quote c
 bh_assert(bh_inv_final_estimate($one,$w1,$finalId)['snapshot_json']===$finalQuote['snapshot_json'],'Conversion changed final quote');
 bh_assert(bh_inv_sales_series($one,$w1,bh_inv_today())===$beforeEstimate,'Quote counted as sales');
 echo "PASS: final estimate numbering, immutable snapshot, tenant isolation and conversion.\n";
+
+$discountInput=$estInput+['discount_mode'=>'percent','discount_value'=>'10'];
+$discountId=bh_inv_save_draft($one,$w1,$discountInput,$ignored,true);
+$discountDraft=bh_inv_estimate($one,$w1,$discountId);
+bh_assert((int)$discountDraft['total_minor']===193500,'Discounted estimate');
+$discountRev=bh_inv_issue_review($discountDraft,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1));
+$discountFinal=bh_inv_issue($one,$w1,$discountId,$discountRev,true);
+$discountInvoice=bh_inv_convert_estimate($one,$w1,$discountId,bh_inv_revision($discountDraft));
+$discountSaved=bh_inv_draft($one,$w1,$discountInvoice);
+bh_assert((int)$discountSaved['total_minor']===193500,'Conversion lost discount');
+$discountIssued=bh_inv_issue($one,$w1,$discountInvoice,bh_inv_issue_review($discountSaved,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1)));
+$discountDuplicate=bh_inv_duplicate($one,$w1,$discountIssued);
+bh_assert((int)bh_inv_draft($one,$w1,$discountDuplicate)['total_minor']===193500,'Duplication lost discount');
+$discountSchedule=bh_inv_schedule_create($one,$w1,$discountIssued,['start_on'=>bh_inv_today(),'frequency'=>'monthly']);
+$discountRecurring=bh_inv_generate_occurrence($one,$w1,$discountSchedule,bh_inv_today());
+bh_assert((int)bh_inv_draft($one,$w1,$discountRecurring)['total_minor']===193500,'Recurring draft lost discount');
+echo "PASS: discount preservation through finalization, conversion, duplication and recurring drafts.\n";

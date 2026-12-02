@@ -41,17 +41,50 @@ function bh_inv_round(int $n,int $d): int {
     if ($n<0 || $d<1) throw new InvalidArgumentException('Invalid calculation.');
     return intdiv($n+intdiv($d,2),$d);
 }
-function bh_inv_totals(array $lines,string $mode,int $bps): array {
-    if (!in_array($mode,['none','exclusive','inclusive'],true) || $bps<0 || $bps>10000 || count($lines)>50)
+/** Exact round(a*b/d) for bounded non-negative amounts, without overflowing PHP integers. */
+function bh_inv_ratio(int $a,int $b,int $d):int {
+    if($a<0||$b<0||$d<1||$a>$d||$b>$d||$d>50000000000000)throw new InvalidArgumentException('Invalid discount allocation.');
+    $q=0;$r=intdiv($d,2);$partQ=intdiv($a,$d);$partR=$a%$d;
+    while($b>0){
+        if($b%2){$q+=$partQ;$r+=$partR;if($r>=$d){$q++;$r-=$d;}}
+        $b=intdiv($b,2);if(!$b)break;
+        $partQ*=2;$partR*=2;if($partR>=$d){$partQ++;$partR-=$d;}
+    }
+    return $q;
+}
+function bh_inv_discount_spec(array $lines):array {
+    return ['discount_mode'=>(string)($lines[0]['discount_mode']??'none'),
+        'discount_value'=>number_format((int)($lines[0]['discount_value']??0)/100,2,'.','')];
+}
+function bh_inv_discount_amount(array $lines):int {
+    return array_sum(array_map(static fn(array $l)=>(int)($l['discount_minor']??0),$lines));
+}
+function bh_inv_totals(array $lines,string $mode,int $bps,string $discountMode='none',int $discountValue=0): array {
+    if(!in_array($mode,['none','exclusive','inclusive'],true)||$bps<0||$bps>10000||count($lines)>50)
         throw new InvalidArgumentException('Invalid tax or invoice lines.');
-    $net=0;$tax=0;$total=0;$out=[];
-    foreach($lines as $l) {
-        $qty=$l['quantity_milli'] ?? null;$price=$l['unit_minor'] ?? null;
-        if (!is_int($qty)||!is_int($price)||$qty<1||$qty>1000000||$price<0||$price>1000000000)
+    if(!in_array($discountMode,['none','fixed','percent'],true)||$discountValue<0||($discountMode==='percent'&&$discountValue>10000)||($discountMode==='none'&&$discountValue!==0))
+        throw new InvalidArgumentException('Invalid discount.');
+    $grosses=[];$grossSum=0;
+    foreach($lines as $l){
+        $qty=$l['quantity_milli']??null;$price=$l['unit_minor']??null;
+        if(!is_int($qty)||!is_int($price)||$qty<1||$qty>1000000||$price<0||$price>1000000000)
             throw new InvalidArgumentException('Invalid quantity or price.');
-        $gross=bh_inv_round($qty*$price,1000);
-        $t=$mode==='none'?0:bh_inv_round($gross*$bps,$mode==='inclusive'?10000+$bps:10000);
-        $n=$mode==='inclusive'?$gross-$t:$gross;
+        $g=bh_inv_round($qty*$price,1000);$grosses[]=$g;$grossSum+=$g;
+    }
+    $discount=$discountMode==='percent'?bh_inv_round($grossSum*$discountValue,10000):$discountValue;
+    if($discount>$grossSum)throw new InvalidArgumentException('Discount cannot exceed the item subtotal.');
+    $net=0;$tax=0;$total=0;$out=[];$cumulative=0;$allocated=0;
+    foreach(array_values($lines) as $i=>$l){
+        $g=$grosses[$i];$cumulative+=$g;
+        $target=$grossSum?bh_inv_ratio($cumulative,$discount,$grossSum):0;
+        $d=$target-$allocated;$allocated=$target;$g-=$d;
+        $t=$mode==='none'?0:bh_inv_round($g*$bps,$mode==='inclusive'?10000+$bps:10000);
+        $n=$mode==='inclusive'?$g-$t:$g;
+        unset($l['discount_mode'],$l['discount_value'],$l['discount_minor'],$l['net_minor'],$l['tax_minor'],$l['total_minor']);
+        if($discountMode!=='none'){
+            $l['discount_minor']=$d;
+            if($i===0){$l['discount_mode']=$discountMode;$l['discount_value']=$discountValue;}
+        }
         $out[]=$l+['net_minor'=>$n,'tax_minor'=>$t,'total_minor'=>$n+$t];
         $net+=$n;$tax+=$t;$total+=$n+$t;
     }
@@ -205,7 +238,9 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
     }
     $mode=(string)($input['tax_mode']??$ws['tax_mode']);
     $bps=bh_inv_scaled($input['tax_rate']??number_format((int)$ws['tax_bps']/100,2,'.',''),2,10000);
-    $tot=bh_inv_totals($clean,$mode,$bps);
+    $discountMode=(string)($input['discount_mode']??'none');
+    $discountValue=$discountMode==='none'?0:bh_inv_scaled($input['discount_value']??'',2,$discountMode==='percent'?10000:50000000000000);
+    $tot=bh_inv_totals($clean,$mode,$bps,$discountMode,$discountValue);
     $notes=bh_inv_text($input['notes']??'',1000,false);
     $p=['wid'=>$wid,'customer'=>(int)$customer['id'],'name'=>$customer['name'],'issue'=>$issue,'due'=>$due,
         'lines'=>json_encode($tot['lines'],JSON_THROW_ON_ERROR),'mode'=>$mode,'bps'=>$bps,'net'=>$tot['net_minor'],'tax'=>$tot['tax_minor'],'total'=>$tot['total_minor'],'notes'=>$notes];
@@ -251,7 +286,7 @@ function bh_inv_convert_estimate(array $user,int $wid,int $id,string $revision):
         $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],'detail'=>$l['detail']??'',
             'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR));
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$est['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
-            'lines'=>$lines,'tax_mode'=>$est['tax_mode'],'tax_rate'=>number_format($est['tax_bps']/100,2,'.',''),'notes'=>$est['notes']]);
+            'lines'=>$lines,'tax_mode'=>$est['tax_mode'],'tax_rate'=>number_format($est['tax_bps']/100,2,'.',''),'notes'=>$est['notes']]+bh_inv_discount_spec(json_decode($est['lines_json'],true,512,JSON_THROW_ON_ERROR)));
         db_execute('UPDATE bh_inv_estimates SET converted_draft_id=:draft WHERE id=:id AND workspace_id=:wid',['draft'=>$draft,'id'=>$id,'wid'=>$wid]);
         $pdo->commit();return $draft;
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
@@ -347,7 +382,8 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision,bool $estima
         $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],'detail'=>bh_inv_item_detail($l['detail']??''),
             'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']],$lines);
         if(!$clean)throw new InvalidArgumentException('Add at least one invoice item.');
-        $totals=bh_inv_totals($clean,(string)$draft['tax_mode'],(int)$draft['tax_bps']);
+        $discountMode=(string)($lines[0]['discount_mode']??'none');$discountValue=(int)($lines[0]['discount_value']??0);
+        $totals=bh_inv_totals($clean,(string)$draft['tax_mode'],(int)$draft['tax_bps'],$discountMode,$discountValue);
         if($totals['total_minor']!==(int)$draft['total_minor']||$totals['net_minor']!==(int)$draft['net_minor']||$totals['tax_minor']!==(int)$draft['tax_minor'])
             throw new RuntimeException('Invoice totals need to be reviewed.',409);
         $last=db_one("SELECT COALESCE(MAX(sequence_no),0) AS last_no FROM $issuedTable WHERE workspace_id=:wid",['wid'=>$wid]);
@@ -375,7 +411,7 @@ function bh_inv_duplicate(array $user,int $wid,int $id): int {
     $lines=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??0,'description'=>$l['description'],'detail'=>$l['detail']??'',
         'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
     return bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$today,'term'=>(string)$ws['default_term'],
-        'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]);
+        'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]+bh_inv_discount_spec($snapshot['lines']));
 }
 /** Recipient links are bearer capabilities, not customer account access.
  * Store only the hash; rotation invalidates the previous link immediately.
@@ -564,7 +600,7 @@ function bh_inv_generate_occurrence(array $user,int $wid,int $sid,string $today)
             'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$snapshot['lines']);
         $due=bh_inv_date($date)->modify('+'.(int)$s['term_days'].' days')->format('Y-m-d');
         $draft=bh_inv_save_draft($user,$wid,['customer_id'=>(int)$original['customer_id'],'issue_on'=>$date,'term'=>'custom','due_on'=>$due,
-            'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]);
+            'lines'=>$lines,'tax_mode'=>$snapshot['tax_mode'],'tax_rate'=>number_format($snapshot['tax_bps']/100,2,'.',''),'notes'=>$snapshot['notes']]+bh_inv_discount_spec($snapshot['lines']));
         db_execute('INSERT INTO bh_inv_occurrences(schedule_id,occurrence_no,occurs_on,draft_id) VALUES (:sid,:n,:date,:draft)',
             ['sid'=>$sid,'n'=>$index,'date'=>$date,'draft'=>$draft]);
         $next=$index<1200?bh_inv_occurrence($s['start_on'],$s['frequency'],$index+1):$date;
