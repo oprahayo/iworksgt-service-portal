@@ -69,18 +69,19 @@ bh_assert(count(bh_inv_list($one,$w1,'drafts'))===1,'Unexpected draft inserted')
 bh_assert(count(bh_inv_list($two,$w2,'customers'))===1,'Customer isolation');
 echo "PASS: invoice workspace, catalogue and draft database isolation, tax and saved defaults.\n";
 
-$latest=bh_inv_draft($one,$w1,$d);$issueRev=bh_inv_revision($latest);
+$latest=bh_inv_draft($one,$w1,$d);
+$issueRev=bh_inv_issue_review($latest,bh_inv_workspace($one,$w1),$c);
 try{bh_inv_issue($one,$w1,$d,$rev);throw new LogicException('Stale issue accepted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale issue rejection');}
 $issued=bh_inv_issue($one,$w1,$d,$issueRev);
 bh_assert(bh_inv_issue($one,$w1,$d,$issueRev)===$issued,'Duplicate issue');
 $record=bh_inv_issued($one,$w1,$issued);$snapshot=json_decode($record['snapshot_json'],true);
 bh_assert($record['invoice_number']==='INV-00001'&&$snapshot['total_minor']===1075000,'Incorrect issue number or total');
 bh_assert(bh_inv_issued($two,$w2,$issued)===null,'Cross-tenant issued document');
-try{bh_inv_save_draft($one,$w1,$changed+['draft_id'=>$d,'revision'=>$issueRev]);throw new LogicException('Issued draft edited');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Issued draft rejection');}
+try{bh_inv_save_draft($one,$w1,$changed+['draft_id'=>$d,'revision'=>bh_inv_revision($latest)]);throw new LogicException('Issued draft edited');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Issued draft rejection');}
 bh_inv_defaults($one,$w1,['tax_mode'=>'none','tax_rate'=>'0','term'=>'30','template'=>'minimal','color'=>'#222222']);
 bh_assert(bh_inv_issued($one,$w1,$issued)['snapshot_json']===$record['snapshot_json'],'Brand changes modified issued snapshot');
 $copy=bh_inv_duplicate($one,$w1,$issued);
 bh_assert($copy!==$d&&(int)bh_inv_draft($one,$w1,$copy)['total_minor']===1075000,'Duplicate invoice amount or identity');
-$issued2=bh_inv_issue($one,$w1,$copy,bh_inv_revision(bh_inv_draft($one,$w1,$copy)));
+$issued2=bh_inv_issue($one,$w1,$copy,bh_inv_issue_review(bh_inv_draft($one,$w1,$copy),bh_inv_workspace($one,$w1),$c));
 bh_assert(bh_inv_issued($one,$w1,$issued2)['invoice_number']==='INV-00002','Sequence skipped or reused');
 echo "PASS: immutable issued invoices, numbering, duplicates and tenant isolation.\n";

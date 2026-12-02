@@ -5,8 +5,16 @@ declare(strict_types=1);
 function bh_inv_pilot(array $user): bool {
     $id=iw_bh_require_client($user);
     $cfg=app_config()['business_hub_invoicing'] ?? [];
-    return ($cfg['pilot_enabled'] ?? false) === true
-        && in_array($id,array_map('intval',(array)($cfg['pilot_client_ids'] ?? [])),true);
+    // An explicit false is an emergency kill switch. Otherwise a private
+    // CLI-managed pilot allowlist may be used without editing app/config.php.
+    if(array_key_exists('pilot_enabled',$cfg)) return $cfg['pilot_enabled']===true
+        && in_array($id,array_map('intval',(array)($cfg['pilot_client_ids']??[])),true);
+    try {
+        $path=iw_bh_storage(false).'/invoice-pilot.json';
+        if(!is_file($path)||is_link($path)||(fileperms($path)&0077)!==0||filesize($path)>4096)return false;
+        $allow=json_decode((string)file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+        return is_array($allow)&&($allow['enabled']??false)===true&&in_array($id,(array)($allow['client_ids']??[]),true);
+    } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
     foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued'] as $table)
@@ -200,6 +208,10 @@ function bh_inv_issued_for_draft(array $user,int $wid,int $id): ?array {
     bh_inv_workspace($user,$wid);
     return db_one('SELECT * FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]);
 }
+function bh_inv_issue_review(array $draft,array $ws,array $customer): string {
+    return hash('sha256',json_encode([bh_inv_revision($draft),$ws['name'],$ws['accent_color'],$ws['template'],
+        $customer['name'],$customer['phone'],$customer['email']],JSON_THROW_ON_ERROR));
+}
 function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
     bh_inv_workspace($user,$wid);
     $pdo=db();$pdo->beginTransaction();
@@ -211,10 +223,11 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision): int {
         if(!$draft)throw new RuntimeException('Draft not found.',404);
         $existing=db_one('SELECT id FROM bh_inv_issued WHERE workspace_id=:wid AND draft_id=:id',['wid'=>$wid,'id'=>$id]);
         if($existing){$pdo->commit();return (int)$existing['id'];}
-        if(!hash_equals(bh_inv_revision($draft),$revision))throw new RuntimeException('The draft changed. Review it again before issuing.',409);
-        $customer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',
+        $customer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid FOR UPDATE',
             ['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
         if(!$customer)throw new RuntimeException('Customer not found.',404);
+        if(!hash_equals(bh_inv_issue_review($draft,$ws,$customer),$revision))
+            throw new RuntimeException('The draft, customer or branding changed. Review it again before issuing.',409);
         $lines=json_decode((string)$draft['lines_json'],true,512,JSON_THROW_ON_ERROR);
         // Recompute financial amounts from authoritative decimal quantities and prices.
         $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],

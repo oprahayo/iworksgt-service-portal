@@ -84,8 +84,11 @@ if($pilot) {
             if(!$draft){http_response_code(404);exit('Draft not found.');}
             $already=bh_inv_issued_for_draft($user,$wid,(int)$draft['id']);
             if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
+            $reviewCustomer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
+            if(!$reviewCustomer){http_response_code(404);exit('Customer not found.');}
+            $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer);
             $snapshot=['number'=>'DRAFT','currency'=>'NGN','business'=>['name'=>$ws['name'],'color'=>$ws['accent_color'],'template'=>$ws['template']],
-                'customer'=>['name'=>$draft['customer_name']],'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],
+                'customer'=>$reviewCustomer,'issue_on'=>$draft['issue_on'],'due_on'=>$draft['due_on'],
                 'lines'=>json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR),'tax_mode'=>$draft['tax_mode'],'tax_bps'=>(int)$draft['tax_bps'],
                 'net_minor'=>(int)$draft['net_minor'],'tax_minor'=>(int)$draft['tax_minor'],'total_minor'=>(int)$draft['total_minor'],'notes'=>$draft['notes']];
         }

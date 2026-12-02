@@ -75,6 +75,8 @@ $('bhIssue').addEventListener('change',setDue);$('bhDue').addEventListener('chan
 // Autosave only a previously saved draft. No browser/localStorage copies of customer data.
 const savedId=Number(initial.draft_id||0),state=$('bhSaveState'),saveBtn=$('bhSaveBtn');
 let dirty=false,busy=false,conflict=Boolean(initial.conflict),timer=null,generation=0,submitting=false;
+const reviewLink=$('bhReviewLink');
+if(reviewLink)reviewLink.addEventListener('click',e=>{if(dirty||busy||conflict){e.preventDefault();state.textContent='Save changes before reviewing';}});
 if(conflict){saveBtn.disabled=true;state.textContent='Changed elsewhere — reopen draft';}
 function validDraft(){
  if(!customerId.value||!$('bhIssue').value||!$('bhDue').value||$('bhDue').value<$('bhIssue').value)return false;
