@@ -57,14 +57,16 @@ function bh_activation_run(array $argv):void {
     $mode=$argv[2]??'--verify';$email=$argv[3]??'';
     if(!$root||!is_file($root.'/app/bootstrap.php')||!in_array($mode,['--verify','--enable'],true))
         throw new RuntimeException('Invalid activation command.');
-    require $root.'/app/bootstrap.php';require $root.'/app/business_hub.php';
-    require $root.'/app/bh_invoicing.php';require $root.'/app/bh_invoice_exports.php';
+    $GLOBALS['bh_activation_stage']='database connection';
     db_one('SELECT 1 AS ok');
     echo "PASS: database connection\n";
+    $GLOBALS['bh_activation_stage']='schema verification';
     if(!iw_bh_schema_ready()||!bh_inv_ready())throw new RuntimeException('Business Hub schema not ready.');
     echo "PASS: installed Business Hub and invoice schema\n";
+    $GLOBALS['bh_activation_stage']='customer lookup';
     $row=bh_activation_customer($email);
     echo "PASS: active customer account found\n";
+    $GLOBALS['bh_activation_stage']='pilot configuration';
     $cfg=app_config()['business_hub_invoicing']??[];
     if(array_key_exists('pilot_enabled',$cfg)){
         if(!bh_inv_pilot($row))throw new RuntimeException('Explicit pilot configuration prevents activation. Existing configuration was preserved.');
@@ -74,8 +76,10 @@ function bh_activation_run(array $argv):void {
     $dir=iw_bh_storage(false);
     $path=$dir.'/invoice-pilot.json';
     if(is_link($path))throw new RuntimeException('Unsafe pilot configuration.');
+    $GLOBALS['bh_activation_stage']='document rendering';
     bh_activation_render_smoke();
     if($mode==='--verify'){echo "PASS: read-only activation checks complete. No access changed.\n";return;}
+    $GLOBALS['bh_activation_stage']='private pilot activation';
     $lockpath=$dir.'/invoice-pilot-activation.lock';
     if(is_link($lockpath))throw new RuntimeException('Unsafe activation lock.');
     $lock=fopen($lockpath,'c');
@@ -109,10 +113,22 @@ function bh_activation_run(array $argv):void {
     }
 }
 if(PHP_SAPI==='cli'&&isset($argv[0])&&realpath($argv[0])===__FILE__){
-    try{bh_activation_run($argv);}
+    try{
+        // Bootstrap declares $__appConfig in the global scope. Including it
+        // inside bh_activation_run() left app_config() reading a null global.
+        $GLOBALS['bh_activation_stage']='bootstrap';
+        $root=realpath($argv[1]??'');
+        if(!$root||!is_file($root.'/app/bootstrap.php'))throw new RuntimeException('Invalid activation command.');
+        require $root.'/app/bootstrap.php';
+        require $root.'/app/business_hub.php';
+        require $root.'/app/bh_invoicing.php';
+        require $root.'/app/bh_invoice_exports.php';
+        bh_activation_run($argv);
+    }
     catch(Throwable $e){
         $safe=['Invalid customer email.','Multiple matching accounts; resolve the duplicate first.','Customer email not found.','Customer account is deleted.','This account is not a customer.','Customer account is inactive or restricted. Verify it through normal account administration.','Invalid customer identity.','Unexpected invoice export type.','Unexpected statement export type.','Invalid activation command.','Business Hub schema not ready.','Explicit pilot configuration prevents activation. Existing configuration was preserved.','Unsafe pilot configuration.','Unsafe activation lock.','Cannot lock activation.','Another activation is running.','An existing pilot configuration was preserved. No account added.','Cannot prepare pilot configuration.','Cannot write pilot configuration.','Existing pilot configuration preserved or private storage does not support activation.','Activation could not be verified.','Invoice renderer not available.','Invoice rendering failed.','Invoice rendering timed out.','Invoice renderer busy.','Statement renderer unavailable.'];
         $detail=bh_activation_db_error($e)??(in_array($e->getMessage(),$safe,true)?$e->getMessage():get_class($e));
-        fwrite(STDERR,"BLOCK: ".$detail."\n");exit(3);
+        $stage=$GLOBALS['bh_activation_stage']??'startup';
+        fwrite(STDERR,"BLOCK [$stage]: ".$detail."\n");exit(3);
     }
 }else if(PHP_SAPI!=='cli'){http_response_code(403);exit('Forbidden');}
