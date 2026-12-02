@@ -104,6 +104,12 @@ def validate(data):
     for key in ('issue_on','due_on'):
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(data[key])):raise ValueError('Invalid date')
     if len(str(data.get('notes','')))>1000:raise ValueError('Invalid notes')
+    settings=data.get('document_settings',{})
+    if not isinstance(settings,dict):raise ValueError('Invalid document settings')
+    limits={'invoice_title':32,'estimate_title':32,'subtitle':80,'business_address':180,'business_contact':100,'tax_number':60,'payment_instructions':600,'footer':200,'default_notes':1000,'column_description':20,'column_quantity':12,'column_price':16,'column_amount':16}
+    for key,limit in limits.items():
+        value=settings.get(key,'')
+        if not isinstance(value,str) or len(value)>limit or any(ord(c)<32 or ord(c)==127 for c in value):raise ValueError('Invalid document text')
 
 class Page:
     def __init__(self):self.ops=[]
@@ -120,6 +126,8 @@ def layout(data):
     validate(data)
     estimate=data.get('document_type')=='estimate'
     title='ESTIMATE' if estimate else 'INVOICE'
+    doc=data.get('document_settings',{})
+    heading=doc.get('estimate_title' if estimate else 'invoice_title') or title
     b=data['business'];customer=data['customer'];image=logo_image(b)
     accent=b.get('color','#EA580C')
     if not re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#EA580C'
@@ -138,9 +146,16 @@ def layout(data):
                 page.logo(M,top,image.width*ratio,image.height*ratio,image)
                 top+=image.height*ratio+16
             y=page.multiline(M,top+14,b['name'],300,17,'bold')
-            page.text(W-M,62,title,27 if template=='minimal' else 24,'bold',INK,'right')
-            page.text(W-M,82,data['number'],11,'bold',MUTED,'right')
-            y=max(y+6,107)
+            for key in ('business_address','business_contact','tax_number'):
+                if doc.get(key):y=page.multiline(M,y+3,('Tax ID: ' if key=='tax_number' else '')+doc[key],260,9,'regular',MUTED)
+            hy=42
+            for line in wrap(heading,220,18,'bold'):
+                page.text(W-M,hy+18,line,18,'bold',INK,'right');hy+=22
+            if doc.get('subtitle'):
+                for line in wrap(doc['subtitle'],220,10):
+                    page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
+            page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
+            y=max(y+6,hy+36,107)
             page.box(M,y,W-2*M,2,accent);y+=25
             page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
@@ -160,10 +175,10 @@ def layout(data):
     def table_head(page,y):
         if template!='minimal':page.box(M,y,W-2*M,25,FILL)
         page.box(M,y+24,W-2*M,1.5,accent)
-        page.text(M+8,y+16,'DESCRIPTION',9,'bold',MUTED)
-        page.text(321,y+16,'QTY',9,'bold',MUTED,'right')
-        page.text(430,y+16,'UNIT PRICE',9,'bold',MUTED,'right')
-        page.text(W-M-8,y+16,'AMOUNT',9,'bold',MUTED,'right')
+        page.text(M+8,y+16,(doc.get('column_description') or 'Description').upper(),9,'bold',MUTED)
+        page.text(321,y+16,(doc.get('column_quantity') or 'Qty').upper(),9,'bold',MUTED,'right')
+        page.text(430,y+16,(doc.get('column_price') or 'Unit price').upper(),9,'bold',MUTED,'right')
+        page.text(W-M-8,y+16,(doc.get('column_amount') or 'Amount').upper(),9,'bold',MUTED,'right')
         return y+26
     page,y=start(True);y=table_head(page,y)
     for index,row in enumerate(data['lines']):
@@ -226,14 +241,16 @@ def layout(data):
     page.text(314,y+26,'ESTIMATED TOTAL' if estimate else 'TOTAL PAYABLE',10,'bold')
     page.text(W-M-8,y+26,cash(data['total_minor']),14,'bold',INK,'right')
     y+=65
-    notes=str(data.get('notes','')).strip()
-    if notes:
-        note_lines=wrap(notes,W-2*M,10)
+    blocks=[('PAYMENT INSTRUCTIONS',doc.get('payment_instructions','') if not estimate else ''),('NOTES',str(data.get('notes','')).strip()),('MESSAGE',doc.get('footer',''))]
+    for label,value in blocks:
+        if not value:continue
+        note_lines=wrap(value,W-2*M,10)
         if y+35>H-70:page,y=start()
-        page.text(M,y,'NOTES',9,'bold',MUTED);y+=18
+        page.text(M,y,label,9,'bold',MUTED);y+=18
         for line in note_lines:
-            if y+14>H-70:page,y=start();page.text(M,y,'NOTES (CONTINUED)',9,'bold',MUTED);y+=18
+            if y+14>H-70:page,y=start();page.text(M,y,label+' (CONTINUED)',9,'bold',MUTED);y+=18
             page.text(M,y,line);y+=14
+        y+=12
     if len(pages)>20:raise ValueError('Invoice too long')
     for i,page in enumerate(pages):
         page.box(M,H-42,W-2*M,0.7,LINE)
