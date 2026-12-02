@@ -27,6 +27,7 @@ $socialIcons = [
               <i class="bi <?= e($socialIcons[$network] ?? 'bi-link-45deg') ?>"></i>
             </a>
           <?php endforeach; ?>
+          <a class="small text-decoration-none text-muted" href="https://db-ip.com" rel="noopener noreferrer">IP Geolocation by DB-IP</a>
           <span class="small text-muted">Powered by <?= e(app_name()) ?></span>
         </div>
       </div>
@@ -50,7 +51,8 @@ $socialIcons = [
           <i class="bi <?= e($socialIcons[$network] ?? 'bi-link-45deg') ?>"></i>
         </a>
       <?php endforeach; ?>
-      <span class="small text-muted">Powered by <?= e(app_name()) ?></span>
+      <a class="small text-decoration-none text-muted" href="https://db-ip.com" rel="noopener noreferrer">IP Geolocation by DB-IP</a>
+          <span class="small text-muted">Powered by <?= e(app_name()) ?></span>
     </div>
   </div>
 </footer>
@@ -66,7 +68,8 @@ $socialIcons = [
           <i class="bi <?= e($socialIcons[$network] ?? 'bi-link-45deg') ?>"></i>
         </a>
       <?php endforeach; ?>
-      <span class="small text-muted">Powered by <?= e(app_name()) ?></span>
+      <a class="small text-decoration-none text-muted" href="https://db-ip.com" rel="noopener noreferrer">IP Geolocation by DB-IP</a>
+          <span class="small text-muted">Powered by <?= e(app_name()) ?></span>
     </div>
   </div>
 </footer>
