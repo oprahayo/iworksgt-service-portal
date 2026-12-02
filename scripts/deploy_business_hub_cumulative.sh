@@ -12,7 +12,8 @@ TAX_PROFILE_RELEASE=d5d226550946a1b2d69a758c0ff7378b0e6480e0
 ITEM_TAX_RELEASE=b01da3d1aad1802fbc45ebe283848ed70d7fcb63
 CUSTOMIZATION_RELEASE=b118197176fdafdb93c2bd5f3496706fa046888e
 STATEMENTS_RELEASE=4d19b3e86cd629f808bf589e2ff3b4310f39a8de
-RELEASE=dc7b8f9501a58b655dfa0195fec92fdf099cdc52
+TEMPLATE_RELEASE=dc7b8f9501a58b655dfa0195fec92fdf099cdc52
+RELEASE=985813b0ed6ce8f6ac3244925433e03bed5d0bda
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 PUBLIC="$(readlink -f "$HOME/public_html")"
 ROOT="$(readlink -f "$PUBLIC/portal.iworksgt.com")"
@@ -29,7 +30,7 @@ LOCK="$OPS/.release-lock"; ALOCK="$OPS/.academy-release-lock"
 mkdir "$LOCK" 2>/dev/null || { echo 'BLOCK: existing portal release lock'; exit 3; }
 if ! mkdir "$ALOCK" 2>/dev/null; then rmdir "$LOCK"; echo 'BLOCK: existing Academy release lock'; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0
-NEW=(assets/js/bh-template-picker.js app/bh_statements.php views/business-statements.php business-statement-export.php scripts/render_bh_statement.py app/business_hub.php app/bh_invoicing.php app/bh_invoice_exports.php business-hub.php business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-invoice-share.php views/business-hub.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php assets/css/bh-invoicing.css assets/js/bh-invoicing.js assets/js/bh-invoice-insights.js assets/js/bh-invoice-payments.js assets/js/bh-invoice-recipient.js assets/js/bh-invoice-share-owner.js assets/js/bh-estimate-final.js assets/js/bh-tax-profiles.js scripts/render_bh_invoice.py scripts/run_bh_recurring.php)
+NEW=(assets/js/bh-setup.js assets/js/bh-template-picker.js app/bh_statements.php views/business-statements.php business-statement-export.php scripts/render_bh_statement.py app/business_hub.php app/bh_invoicing.php app/bh_invoice_exports.php business-hub.php business-invoicing.php business-invoice-export.php business-invoice-receipt.php business-invoice-share.php views/business-hub.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php assets/css/bh-invoicing.css assets/js/bh-invoicing.js assets/js/bh-invoice-insights.js assets/js/bh-invoice-payments.js assets/js/bh-invoice-recipient.js assets/js/bh-invoice-share-owner.js assets/js/bh-estimate-final.js assets/js/bh-tax-profiles.js scripts/render_bh_invoice.py scripts/run_bh_recurring.php)
 PATCHED=(app/file_access.php views/client-dashboard.php views/partials/client-header.php)
 FILES=("${NEW[@]}" "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
@@ -56,7 +57,7 @@ for f in "${FILES[@]}"; do
   expected="$ROOT"; if [[ "$dir" != . ]]; then expected="$ROOT/$dir"; fi
   [[ ! -L "$ROOT/$f" && "$(readlink -f "$(dirname "$ROOT/$f")")" == "$expected" && -d "$expected" ]] || { echo "BLOCK: unsafe or missing parent path $f"; exit 3; }
   pin="$RELEASE"
-  case "$f" in app/business_hub.php|business-hub.php|app/file_access.php|views/client-dashboard.php|views/partials/client-header.php) pin="$FOUNDATION";; esac
+  case "$f" in app/business_hub.php|app/file_access.php|views/client-dashboard.php|views/partials/client-header.php) pin="$FOUNDATION";; esac
   fetch "$pin" "$f" "$WORK/release/$f"
   mkdir -p "$WORK/stage/$(dirname "$f")" "$WORK/original/$(dirname "$f")"
   if [[ -f "$ROOT/$f" ]]; then
@@ -68,7 +69,7 @@ for f in "${NEW[@]}"; do
   if [[ -f "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/release/$f"; then
     # Only exact known previous versions may be replaced. Unknown local edits block.
     known=0
-    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE" "$ITEM_TAX_RELEASE" "$CUSTOMIZATION_RELEASE" "$STATEMENTS_RELEASE"; do
+    for prior in "$FOUNDATION" "$PREVIOUS" "$LEGACY_RELEASE" "$TAX_PROFILE_RELEASE" "$ITEM_TAX_RELEASE" "$CUSTOMIZATION_RELEASE" "$STATEMENTS_RELEASE" "$TEMPLATE_RELEASE"; do
       if fetch "$prior" "$f" "$WORK/base/$f" 2>/dev/null && cmp -s "$ROOT/$f" "$WORK/base/$f"; then known=1; break; fi
     done
     [[ "$known" == 1 ]] || { echo "BLOCK: existing file differs from approved releases: $f"; exit 3; }
@@ -226,6 +227,6 @@ done
 status="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' -X POST --data 'token=invalid' 'https://portal.iworksgt.com/business-invoice-share.php')"
 [[ "$status" == 404 ]] || { echo "BLOCK invalid share token HTTP $status"; exit 3; }
 STARTED=0
-echo "SUCCESS: cumulative Business Hub + invoicing + six templates installed; pilot OFF. Backup: $BACKUP"
+echo "SUCCESS: cumulative Business Hub + invoicing rollout installed; pilot OFF. Backup: $BACKUP"
 echo 'No live subscription charges, payment collection or recurring cron activated.'
 echo 'Activate a single test customer separately only after reviewing installation output.'
