@@ -25,6 +25,7 @@ on:
       - 'assets/js/bh-invoice-insights.js'
       - 'scripts/migrate_bh_invoicing.php'
       - 'scripts/deploy_bh_invoicing.sh'
+      - 'scripts/deploy_business_hub_cumulative.sh'
       - 'scripts/bh_invoicing_pilot_control.php'
       - 'tests/bh_invoicing_test.php'
       - 'scripts/deploy_business_hub_foundation.sh'
@@ -52,6 +53,7 @@ jobs:
       - run: |
           bash -n scripts/deploy_business_hub_foundation.sh
           bash -n scripts/deploy_bh_invoicing.sh
+          bash -n scripts/deploy_business_hub_cumulative.sh
           php -l app/business_hub.php
           php -l scripts/migrate_business_hub.php
           php -l tests/business_hub_status_test.php
