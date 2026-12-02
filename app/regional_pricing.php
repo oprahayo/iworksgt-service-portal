@@ -19,6 +19,36 @@ function iw_pricing_valid_country(mixed $value):?string {
     $c=strtoupper(trim($value));
     return preg_match('/^[A-Z]{2}$/D',$c)&&!in_array($c,['XX','ZZ','EU','AA','AP'],true)?$c:null;
 }
+/** Optional local DB-IP Lite Nigeria ranges, generated offline in private storage. */
+function iw_pricing_range_dir():?string {
+    $project=realpath(dirname(__DIR__));
+    if(!$project||!preg_match('~^(/home[^/]*/[^/]+)/public_html(?:/|$)~',$project,$m))return null;
+    return $m[1].'/.iworks-ip-country';
+}
+function iw_pricing_nigeria_lookup(string $ip,?string $dir=null):?string {
+    $dir=$dir??iw_pricing_range_dir();$packed=inet_pton($ip);
+    if(!$dir||$packed===false)return null;
+    $size=strlen($packed);$file=$dir.'/ng'.$size.'.bin';
+    if(!is_file($file)||is_link($file)||!is_readable($file))return null;
+    // A stale local database must not grant an indefinitely outdated discount.
+    if(time()-(int)filemtime($file)>100*86400)return null;
+    $record=$size*2;$len=filesize($file);
+    if(!$len||$len%$record!==0)return null;
+    $fh=fopen($file,'rb');if(!$fh)return null;
+    try{
+        $lo=0;$hi=intdiv($len,$record)-1;
+        while($lo<=$hi){
+            $mid=intdiv($lo+$hi,2);
+            if(fseek($fh,$mid*$record)!==0)return null;
+            $range=fread($fh,$record);
+            if(strlen($range)!==$record)return null;
+            if(strcmp($packed,substr($range,0,$size))<0)$hi=$mid-1;
+            elseif(strcmp($packed,substr($range,$size))>0)$lo=$mid+1;
+            else return 'NG';
+        }
+    }finally{fclose($fh);}
+    return null;
+}
 function iw_pricing_country(?array $server=null,?callable $lookup=null):?string {
     $server=$server??$_SERVER;
     $ip=(string)($server['REMOTE_ADDR']??'');
@@ -36,8 +66,8 @@ function iw_pricing_country(?array $server=null,?callable $lookup=null):?string 
     if(count(array_unique($countries))>1)return null;
     if($countries)return $countries[0];
     if($lookup===null&&function_exists('geoip_country_code_by_name'))$lookup=static fn($ip)=>@geoip_country_code_by_name($ip);
-    if($lookup!==null){try{return iw_pricing_valid_country($lookup($ip));}catch(Throwable $e){return null;}}
-    return null;
+    if($lookup!==null){try{if($c=iw_pricing_valid_country($lookup($ip)))return $c;}catch(Throwable $e){}}
+    return iw_pricing_nigeria_lookup($ip);
 }
 function iw_pricing_market(?array $user=null,?array $server=null,?callable $lookup=null):string {
     if(iw_pricing_country($server,$lookup)!=='NG')return 'USD';
