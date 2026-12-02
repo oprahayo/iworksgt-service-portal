@@ -8,6 +8,7 @@ on:
       - feature/business-hub-invoice-templates
       - feature/business-hub-rollout
       - feature/bh-wave-usability-refinement
+      - feature/business-hub-admin-verification
   pull_request:
     paths:
       - 'app/business_hub.php'
