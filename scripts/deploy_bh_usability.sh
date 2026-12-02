@@ -5,9 +5,9 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || exit 2
 BASE=985813b0ed6ce8f6ac3244925433e03bed5d0bda
-RELEASE=4f5fc8ad28ea4551dce6a280ee3e242069a158f2
+RELEASE=2f9b7e3458e894522c0781d1fc1716c37d45c85d
 GEO_BASE=0888c5f183fc5849d3cafe0abdd9bf0aeb33d9d7
-CATALOGUE=3d1cc45def0fd18cda7b8c29fddce4bda14a06ca
+CATALOGUE=b0da6ceda74599321d65a09d01991a6538c70fc3
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" && -f "$ROOT/app/bh_invoicing.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
@@ -23,7 +23,7 @@ mkdir "$LOCK" || { echo 'BLOCK: another release running'; exit 3; }
 if ! mkdir "$ALOCK"; then rmdir "$LOCK"; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0
 BH=(app/bh_invoicing.php business-invoicing.php views/business-invoicing.php views/business-invoice-paper.php views/business-estimate-paper.php views/business-invoice-recipient.php business-invoice-share.php views/business-hub.php assets/js/bh-invoicing.js assets/js/bh-template-picker.js assets/css/bh-invoicing.css scripts/render_bh_invoice.py)
-CAT=(views/client-dashboard.php views/public-services-refined.php views/partials/business-launch-side.php)
+CAT=(views/client-dashboard.php views/public-service-detail.php views/public-services-refined.php views/partials/business-launch-side.php)
 FILES=("${BH[@]}" "${CAT[@]}")
 finish(){
  rc=$?
