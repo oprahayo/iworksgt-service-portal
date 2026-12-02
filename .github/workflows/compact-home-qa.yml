@@ -29,3 +29,17 @@ jobs:
           git -C "$baseline" diff --check
       - name: Verify one-time onboarding server gating with synthetic users
         run: php tests/compact_home_onboarding_test.php
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save playwright@1.51.1 bootstrap@5.3.3
+          npx playwright install --with-deps chromium
+      - name: Responsive browser checks
+        run: |
+          php tests/compact_home_browser_fixture.php
+          node tests/compact_home_browser_test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-home-browser-evidence
+          path: test-results/compact-home/*.png
+          if-no-files-found: ignore
