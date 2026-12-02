@@ -6,8 +6,8 @@ try{
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
   await page.goto('http://127.0.0.1:8098/tests/bh_template_browser_fixture.php');
-  assert.equal(await page.locator('#bhTemplatePicker input[type=radio]').count(),6);
-  for(const key of ['professional','merchandise','minimal','executive','studio','classic']){
+  assert.equal(await page.locator('#bhTemplatePicker input[type=radio]').count(),7);
+  for(const key of ['professional','merchandise','minimal','executive','studio','classic','compact']){
    await page.locator('#bhTemplatePicker input[value='+key+']').check();
    await page.locator('#bhTemplatePreviewOpen').click();
    assert.equal(await page.locator('#bhTemplateDialog').evaluate(el=>el.open),true);
@@ -15,12 +15,13 @@ try{
    assert.equal(await page.locator('#bhTemplateSample').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
    await page.locator('#bhTemplateClose').click();
   }
-  await page.locator('#bhColor').fill('#126688');
+  await page.locator('[data-brand-color="#2563EB"]').click();
+  assert.equal(await page.locator('#bhColor').inputValue(),'#2563EB');
   await page.locator('#bhTemplatePreviewOpen').click();
-  assert.equal(await page.locator('#bhTemplateSample').evaluate(el=>el.style.getPropertyValue('--bh-accent')),'#126688');
+  assert.equal(await page.locator('#bhTemplateSample').evaluate(el=>el.style.getPropertyValue('--bh-accent')),'#2563EB');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#bhTemplateDialog').evaluate(el=>el.open),false);
-  assert.equal(await page.locator('#bhTemplatePicker input:checked').inputValue(),'classic');
+  assert.equal(await page.locator('#bhTemplatePicker input:checked').inputValue(),'compact');
   await page.screenshot({path:'test-results/templates-'+width+'.png',fullPage:true});
  }
  for(const width of [320,390,1440]){
@@ -40,5 +41,5 @@ try{
   await page.screenshot({path:'test-results/setup-'+width+'.png',fullPage:true});
  }
  assert.deepEqual(errors,[]);
- console.log('PASS: six previews, mobile layout, brand color, keyboard dismissal');
+ console.log('PASS: seven previews, mobile layout, brand color, keyboard dismissal');
 }finally{await browser.close();}
