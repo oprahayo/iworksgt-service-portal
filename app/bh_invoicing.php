@@ -75,10 +75,14 @@ function bh_inv_line_tax_input(array $line):array {
     if(!in_array($mode,['none','exclusive','inclusive'],true))throw new InvalidArgumentException('Choose a valid item tax.');
     return bh_inv_line_tax_meta(['line_tax_mode'=>$mode,'line_tax_bps'=>$mode==='none'?0:bh_inv_scaled($line['line_tax_rate']??'',2,10000),'line_tax_label'=>$line['line_tax_label']??'']);
 }
+function bh_inv_custom_line(array $line):array {
+    $value=bh_inv_text($line['custom_value']??'',40,false);
+    return $value!==''?['custom_value'=>$value]:[];
+}
 function bh_inv_line_input(array $l,bool $keepItem=true):array {
     $tax=bh_inv_line_tax_meta($l);
     return ['item_id'=>$keepItem?($l['item_id']??0):0,'description'=>$l['description'],'detail'=>$l['detail']??'',
-        'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')]
+        'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.',''),'custom_value'=>$l['custom_value']??'']
         +($tax?['line_tax_mode'=>$tax['line_tax_mode'],'line_tax_rate'=>number_format($tax['line_tax_bps']/100,2,'.',''),'line_tax_label'=>$tax['line_tax_label']]:[]);
 }
 function bh_inv_has_item_tax(array $lines):bool {
@@ -279,7 +283,7 @@ function bh_inv_document_fields():array {
         'payment_instructions'=>['Payment instructions',600,''],'footer'=>['Footer message',200,''],
         'default_notes'=>['Default notes',1000,''],'column_description'=>['Description column',20,'Description'],
         'column_quantity'=>['Quantity column',12,'Qty'],'column_price'=>['Unit price column',16,'Unit price'],
-        'column_amount'=>['Amount column',16,'Amount']];
+        'column_amount'=>['Amount column',16,'Amount'],'custom_column'=>['Extra column (optional)',16,'']];
 }
 function bh_inv_document_settings(array $input):array {
     $out=[];
@@ -345,7 +349,7 @@ function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevi
             throw new InvalidArgumentException('Select an item belonging to this business.');
         $clean[]=['item_id'=>$item?:null,'description'=>bh_inv_text($line['description']??'',300),'detail'=>bh_inv_item_detail($line['detail']??''),
             'quantity_milli'=>bh_inv_scaled($line['quantity']??'',3,1000000),
-            'unit_minor'=>bh_inv_scaled($line['price']??'',2,1000000000)]+bh_inv_line_tax_input($line);
+            'unit_minor'=>bh_inv_scaled($line['price']??'',2,1000000000)]+bh_inv_line_tax_input($line)+bh_inv_custom_line($line);
     }
     $mode=(string)($input['tax_mode']??$ws['tax_mode']);
     $bps=bh_inv_scaled($input['tax_rate']??number_format((int)$ws['tax_bps']/100,2,'.',''),2,10000);
@@ -492,7 +496,7 @@ function bh_inv_issue(array $user,int $wid,int $id,string $revision,bool $estima
         $lines=json_decode((string)$draft['lines_json'],true,512,JSON_THROW_ON_ERROR);
         // Recompute financial amounts from authoritative decimal quantities and prices.
         $clean=array_map(static fn(array $l)=>['item_id'=>$l['item_id']??null,'description'=>(string)$l['description'],'detail'=>bh_inv_item_detail($l['detail']??''),
-            'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']]+bh_inv_line_tax_meta($l),$lines);
+            'quantity_milli'=>(int)$l['quantity_milli'],'unit_minor'=>(int)$l['unit_minor']]+bh_inv_line_tax_meta($l)+bh_inv_custom_line($l),$lines);
         if(!$clean)throw new InvalidArgumentException('Add at least one invoice item.');
         $discountMode=(string)($lines[0]['discount_mode']??'none');$discountValue=(int)($lines[0]['discount_value']??0);
         $totals=bh_inv_totals($clean,(string)$draft['tax_mode'],(int)$draft['tax_bps'],$discountMode,$discountValue);
