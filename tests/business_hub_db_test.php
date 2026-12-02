@@ -283,3 +283,30 @@ foreach(['executive','studio','classic'] as $template){
 }
 bh_assert(bh_inv_issued($one,$w1,$sf)['snapshot_json']===$originalStatementInvoice,'New default changed issued invoice');
 echo "PASS: new template defaults persist without changing earlier issued snapshots.\n";
+
+require dirname(__DIR__).'/app/bh_verification.php';
+$admin=['role'=>'admin','id'=>1001];
+$staff=['role'=>'agent','id'=>1002];
+$reviewId=iw_bh_add_company($one,array_replace($input,['registration_number'=>'RC987654']));
+try{iw_bh_submit_review($one,$reviewId);throw new LogicException('Submission without evidence');}catch(InvalidArgumentException $e){}
+try{iw_bh_submit_review($two,$reviewId);throw new LogicException('Foreign submission');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Owner guard');}
+try{iw_bh_review_queue($staff,'all','');throw new LogicException('Staff queue exposure');}catch(RuntimeException $e){bh_assert($e->getCode()===403,'Admin guard');}
+db_execute("INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size) VALUES (:id,101,'certificate',:storage,'certificate.pdf','application/pdf',100)",['id'=>$reviewId,'storage'=>str_repeat('b',48).'.pdf']);
+iw_bh_submit_review($one,$reviewId);iw_bh_submit_review($one,$reviewId);
+$detail=iw_bh_review_detail($admin,$reviewId);
+bh_assert(count($detail['history'])===1,'Duplicate submission history');
+bh_assert(in_array($reviewId,array_map('intval',array_column(iw_bh_review_queue($admin,'review','RC987654'),'id')),true),'Queue missing submission');
+try{iw_bh_review_decide($one,$reviewId,'verified','Checked',$detail['revision'],true);throw new LogicException('Customer self approval');}catch(RuntimeException $e){bh_assert($e->getCode()===403,'Admin decision guard');}
+try{iw_bh_review_decide($admin,$reviewId,'verified','Checked',$detail['revision'],false);throw new LogicException('Approval without confirmation');}catch(InvalidArgumentException $e){}
+iw_bh_review_decide($admin,$reviewId,'needs_information','Please provide authority evidence.',$detail['revision'],false);
+iw_bh_submit_review($one,$reviewId);
+$detail=iw_bh_review_detail($admin,$reviewId);
+db_execute("INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size) VALUES (:id,101,'other',:storage,'authority.pdf','application/pdf',100)",['id'=>$reviewId,'storage'=>str_repeat('c',48).'.pdf']);
+try{iw_bh_review_decide($admin,$reviewId,'verified','Checked',$detail['revision'],true);throw new LogicException('Stale evidence accepted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale review guard');}
+$detail=iw_bh_review_detail($admin,$reviewId);
+iw_bh_review_decide($admin,$reviewId,'verified','Registration and authority checked.',$detail['revision'],true);
+$verified=iw_bh_company($one,$reviewId);
+bh_assert($verified['review_state']==='verified'&&(int)$verified['verified_by']===1001&&$verified['verified_at']!==null,'Approval metadata');
+bh_assert(iw_bh_portfolio_state($verified,[],bh_inv_today())==='unverified','Identity approval must not certify compliance');
+bh_assert(count(iw_bh_review_detail($admin,$reviewId)['history'])===4,'Audit history');
+echo "PASS: business verification workflow, admin authorization, stale evidence and independent compliance status.\n";
