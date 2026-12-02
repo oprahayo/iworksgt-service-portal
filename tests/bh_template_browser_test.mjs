@@ -23,6 +23,22 @@ try{
   assert.equal(await page.locator('#bhTemplatePicker input:checked').inputValue(),'classic');
   await page.screenshot({path:'test-results/templates-'+width+'.png',fullPage:true});
  }
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('http://127.0.0.1:8098/tests/bh_template_browser_fixture.php?setup=1&company=17');
+  assert.equal(await page.locator('#bhCompany').inputValue(),'17');
+  assert.equal(await page.locator('#bhTradeField').isVisible(),false);
+  assert.equal(await page.locator('#bhTrade').isDisabled(),true);
+  await page.locator('#bhCompany').selectOption('0');
+  assert.equal(await page.locator('#bhTradeField').isVisible(),true);
+  assert.equal(await page.locator('#bhTrade').evaluate(el=>el.required),true);
+  await page.locator('#bhTrade').fill('Test trading name');
+  assert.equal(await page.locator('#bhTrade').inputValue(),'Test trading name');
+  await page.locator('#bhCompany').selectOption('17');
+  assert.equal(await page.locator('#bhTrade').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  await page.screenshot({path:'test-results/setup-'+width+'.png',fullPage:true});
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS: six previews, mobile layout, brand color, keyboard dismissal');
 }finally{await browser.close();}
