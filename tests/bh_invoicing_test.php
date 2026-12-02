@@ -46,3 +46,18 @@ expect_bh(1,bh_inv_ratio(1,1,2));
 try{bh_inv_totals($baseLines,'none',0,'fixed',2000001);throw new LogicException('Excess discount accepted');}catch(InvalidArgumentException $e){}
 expect_bh(0,bh_inv_totals($baseLines,'exclusive',750,'percent',10000)['total_minor']);
 echo "PASS: fixed and percent discounts, proportional allocation, tax rounding and overflow protection.\n";
+
+$lineBase=['quantity_milli'=>1000,'unit_minor'=>1000000,'description'=>'Sample','detail'=>''];
+$lines=[$lineBase,$lineBase+['line_tax_mode'=>'none','line_tax_bps'=>0,'line_tax_label'=>''],$lineBase+['line_tax_mode'=>'inclusive','line_tax_bps'=>1000,'line_tax_label'=>'VAT']];
+$t=bh_inv_totals($lines,'exclusive',750,'percent',1000);
+expect_bh(2767500,$t['total_minor']);expect_bh(2618182,$t['net_minor']);expect_bh(149318,$t['tax_minor']);
+expect_bh('Item taxes',bh_inv_tax_summary_label(['lines'=>$t['lines'],'tax_mode'=>'exclusive','tax_bps'=>750]));
+expect_bh('VAT 10% (included)',bh_inv_line_tax_caption($t['lines'][2]));
+expect_bh('No tax',bh_inv_line_tax_caption($t['lines'][1]));
+expect_bh('10.00',bh_inv_line_input($t['lines'][2])['line_tax_rate']);
+expect_bh([],bh_inv_line_tax_input(['line_tax_mode'=>'inherit']));
+expect_bh(['line_tax_mode'=>'exclusive','line_tax_bps'=>750,'line_tax_label'=>'VAT'],bh_inv_line_tax_input(['line_tax_mode'=>'exclusive','line_tax_rate'=>'7.50','line_tax_label'=>'VAT']));
+foreach([['line_tax_mode'=>'bad','line_tax_rate'=>'0'],['line_tax_mode'=>'exclusive','line_tax_rate'=>'101'],['line_tax_mode'=>'inclusive','line_tax_rate'=>'abc']] as $invalid){
+ try{bh_inv_line_tax_input($invalid);throw new LogicException('Invalid item tax accepted');}catch(InvalidArgumentException $e){}
+}
+echo "PASS: mixed item taxes, discount allocation, copied tax labels, and validation.\n";
