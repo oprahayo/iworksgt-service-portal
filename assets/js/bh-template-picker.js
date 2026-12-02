@@ -9,11 +9,13 @@ function sync(){
  sample.dataset.template=chosen?.value||'professional';
  const shade=/^#[0-9a-f]{6}$/i.test(color.value)?color.value:'#EA580C';
  picker.style.setProperty('--bh-accent',shade);sample.style.setProperty('--bh-accent',shade);
+ for(const b of form.querySelectorAll('[data-brand-color]')){const active=b.dataset.brandColor.toUpperCase()===shade.toUpperCase();b.setAttribute('aria-pressed',String(active));if(active)byId('bhColorName').textContent=b.getAttribute('aria-label')+' · '+shade.toUpperCase();}
  for(const el of sample.querySelectorAll('[data-preview-field]')){
   const key=el.dataset.previewField,value=byId('bhDoc-'+key)?.value.trim()||fallbacks[key]||'';
   el.textContent=key==='tax_number'&&value?'Tax ID: '+value:value;el.hidden=!value;
  }
 }
+for(const b of form.querySelectorAll('[data-brand-color]'))b.addEventListener('click',()=>{color.value=b.dataset.brandColor;sync();});
 form.addEventListener('input',sync);form.addEventListener('change',sync);
 byId('bhTemplateReset').addEventListener('click',()=>{color.value='#EA580C';sync();});
 open.addEventListener('click',()=>{sync();if(!dialog.open)dialog.showModal();});
