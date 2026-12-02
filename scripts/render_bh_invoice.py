@@ -83,6 +83,8 @@ def validate(data):
         q,p=int(row['quantity_milli']),int(row['unit_minor'])
         detail=str(row.get('detail',''))
         if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300 or len(detail)>600 or detail.count('\n')>30:raise ValueError('Invalid line')
+        extra=row.get('custom_value','')
+        if not isinstance(extra,str) or len(extra)>40 or any(ord(c)<32 or ord(c)==127 for c in extra):raise ValueError('Invalid custom item value')
         g=(q*p+500)//1000
         cumulative+=g
         target=(cumulative*discount+gross_sum//2)//gross_sum if gross_sum else 0
@@ -106,7 +108,7 @@ def validate(data):
     if len(str(data.get('notes','')))>1000:raise ValueError('Invalid notes')
     settings=data.get('document_settings',{})
     if not isinstance(settings,dict):raise ValueError('Invalid document settings')
-    limits={'invoice_title':32,'estimate_title':32,'subtitle':80,'business_address':180,'business_contact':100,'tax_number':60,'payment_instructions':600,'footer':200,'default_notes':1000,'column_description':20,'column_quantity':12,'column_price':16,'column_amount':16}
+    limits={'invoice_title':32,'estimate_title':32,'subtitle':80,'business_address':180,'business_contact':100,'tax_number':60,'payment_instructions':600,'footer':200,'default_notes':1000,'column_description':20,'column_quantity':12,'column_price':16,'column_amount':16,'custom_column':16}
     for key,limit in limits.items():
         value=settings.get(key,'')
         if not isinstance(value,str) or len(value)>limit or any(ord(c)<32 or ord(c)==127 for c in value):raise ValueError('Invalid document text')
@@ -177,32 +179,40 @@ def layout(data):
             y=78
         if y>620:raise ValueError('Header too long')
         return page,y
+    custom_column=doc.get('custom_column','')
+    desc_width=146 if custom_column else 246
+    def head_cell(page,x,y,value,width,align='left'):
+        size=9
+        while size>5 and pdfmetrics.stringWidth(value.upper(),FONT_NAMES['bold'],size)>width:size-=1
+        page.text(x,y,value.upper(),size,'bold',MUTED,align)
     def table_head(page,y):
         if template!='minimal':page.box(M,y,W-2*M,25,FILL)
         page.box(M,y+24,W-2*M,1.5,accent)
-        page.text(M+8,y+16,(doc.get('column_description') or 'Description').upper(),9,'bold',MUTED)
-        page.text(321,y+16,(doc.get('column_quantity') or 'Qty').upper(),9,'bold',MUTED,'right')
-        page.text(430,y+16,(doc.get('column_price') or 'Unit price').upper(),9,'bold',MUTED,'right')
-        page.text(W-M-8,y+16,(doc.get('column_amount') or 'Amount').upper(),9,'bold',MUTED,'right')
+        head_cell(page,M+8,y+16,doc.get('column_description') or 'Description',desc_width)
+        if custom_column:head_cell(page,198,y+16,custom_column,77)
+        head_cell(page,321,y+16,doc.get('column_quantity') or 'Qty',40,'right')
+        head_cell(page,430,y+16,doc.get('column_price') or 'Unit price',100,'right')
+        head_cell(page,W-M-8,y+16,doc.get('column_amount') or 'Amount',110,'right')
         return y+26
     page,y=start(True);y=table_head(page,y)
     for index,row in enumerate(data['lines']):
-        desc=wrap(row['description'],246,10,'bold')
+        desc=wrap(row['description'],desc_width,10,'bold')
         detail=[]
         for paragraph in str(row.get('detail','')).splitlines():
-            detail.extend(wrap(paragraph,246,9))
+            detail.extend(wrap(paragraph,desc_width,9))
         if 'line_tax_mode' in row:
             lm=row['line_tax_mode']
             tax_label='No tax' if lm=='none' else (row.get('line_tax_label') or 'Tax')+' '+decimal(row['line_tax_bps'],2)+'% ('+('included' if lm=='inclusive' else 'added')+')'
-            detail.extend(wrap(tax_label,246,9))
+            detail.extend(wrap(tax_label,desc_width,9))
         # Continue long item details across pages without repeating amounts.
         textlines=[(line,10,'bold',INK,14) for line in desc]+[(line,9,'regular',MUTED,13) for line in detail]
         q=int(row['quantity_milli']);price=int(row['unit_minor'])
         gross=(q*price+500)//1000
+        extra_lines=wrap(row.get('custom_value',''),77,9) if custom_column and row.get('custom_value') else []
         first=True
         while textlines:
             available=H-70-y
-            if available<44:
+            if available<max(44,len(extra_lines)*13+18 if first else 44):
                 page,y=start();y=table_head(page,y);available=H-70-y
             offset=0 if first else 14
             used=offset;count=0
@@ -211,7 +221,7 @@ def layout(data):
                 used+=leading;count+=1
             if count==0:
                 page,y=start();y=table_head(page,y);continue
-            height=max(30,used+18)
+            height=max(30,used+18,len(extra_lines)*13+18 if first else 0)
             if template=='merchandise' and index%2==1:page.box(M,y,W-2*M,height,'#f8f9fa')
             if not first:page.text(M+8,y+13,'ITEM CONTINUED',8,'bold',MUTED)
             baseline=y+17+offset
@@ -219,6 +229,7 @@ def layout(data):
                 page.text(M+8,baseline,line,size,weight,color)
                 baseline+=leading
             if first:
+                for j,extra in enumerate(extra_lines):page.text(198,y+17+j*13,extra,9,'regular',INK)
                 page.text(321,y+17,decimal(q,3),10,'regular',INK,'right')
                 page.text(430,y+17,cash(price),10,'regular',INK,'right')
                 page.text(W-M-8,y+17,cash(gross),10,'bold',INK,'right')
