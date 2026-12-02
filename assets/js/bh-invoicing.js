@@ -74,32 +74,55 @@ $('bhEditCustomer').addEventListener('click',()=>{const current=customers.find(c
 $('bhChangeCustomer').addEventListener('click',()=>{customerInput.value='';customerId.value='';showCustomer(null);customerInput.focus();customerInput.dispatchEvent(new Event('input',{bubbles:true}));});
 function scaled(s,d,max){const v=String(s).trim();if(!new RegExp('^\\d{1,12}(?:\\.\\d{1,'+d+'})?$').test(v))return null;const [a,b='']=v.split('.');const n=BigInt(a)*10n**BigInt(d)+BigInt(b.padEnd(d,'0'));return n<=BigInt(max)?n:null;}
 function rounded(n,d){return (n+d/2n)/d;}
+let lineProfiles=JSON.parse($('bhTaxData')?.textContent||'{}').profiles||[];
+function fillLineProfiles(select){
+ const old=select.value;
+ select.replaceChildren(new Option('Choose saved tax…',''));
+ for(const p of lineProfiles)select.add(new Option(p.name+' · '+(Number(p.rate_bps)/100).toFixed(2)+'%',String(p.id)));
+ if(lineProfiles.some(p=>String(p.id)===old))select.value=old;
+}
+document.addEventListener('bh-tax-profiles-updated',e=>{
+ lineProfiles=e.detail;lines.querySelectorAll('[data-line-tax-profile]').forEach(fillLineProfiles);
+});
+function itemTax(row,mode,bps){
+ const m=row.querySelector('[data-line-tax-mode]').value;
+ const b=m==='inherit'?bps:m==='none'?0n:scaled(row.querySelector('[data-line-tax-rate]').value,2,10000);
+ return {mode:m==='inherit'?mode:m,bps:b,override:m!=='inherit',label:row.querySelector('[data-line-tax-label]').value.trim()};
+}
+function taxCaption(t){
+ if(!t.override)return '';
+ if(t.mode==='none')return 'No tax';
+ return t.bps===null?'Check item tax':(t.label||'Tax')+' '+(Number(t.bps)/100).toFixed(2).replace(/\.?0+$/,'')+'% ('+(t.mode==='inclusive'?'included':'added')+')';
+}
 function calculate(){
- const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n,dm=$('bhDiscountMode').value;
+ const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000),dm=$('bhDiscountMode').value;
  const value=dm==='none'?0n:scaled($('bhDiscountValue').value,2,dm==='percent'?10000:50000000000000);
  const rows=[...lines.querySelectorAll('.bh-line')].map(row=>{
   const q=scaled(row.querySelector('[data-qty]').value,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
-  return {row,g:q===null||p===null||q===0n?null:rounded(q*p,1000n)};
+  return {row,g:q===null||p===null||q===0n?null:rounded(q*p,1000n),tax:itemTax(row,mode,bps)};
  });
  const gross=rows.reduce((s,r)=>s+(r.g??0n),0n);
  const discount=value===null?null:dm==='percent'?rounded(gross*value,10000n):value;
- const valid=discount!==null&&discount<=gross;
+ const validDiscount=discount!==null&&discount<=gross;
+ const validTax=bps!==null&&rows.every(r=>r.tax.bps!==null);
+ const valid=validDiscount&&validTax;
  const applied=valid?discount:0n;
  let net=0n,tax=0n,total=0n,cumulative=0n,allocated=0n;
  for(const r of rows){
   if(r.g===null)continue;
   cumulative+=r.g;
   const target=gross?rounded(cumulative*applied,gross):0n,d=target-allocated;allocated=target;
-  const g=r.g-d,t=mode==='none'?0n:rounded(g*bps,mode==='inclusive'?10000n+bps:10000n),n=mode==='inclusive'?g-t:g;
+  const g=r.g-d,tm=r.tax.mode,tb=r.tax.bps??0n,t=tm==='none'?0n:rounded(g*tb,tm==='inclusive'?10000n+tb:10000n),n=tm==='inclusive'?g-t:g;
   net+=n;tax+=t;total+=n+t;
  }
- return {rows,net,tax,total,discount:applied,valid,mode};
+ return {rows,net,tax,total,discount:applied,valid,validDiscount,validTax,mode,hasItemTax:rows.some(r=>r.tax.override)};
 }
 function totals(){
  const c=calculate();
  for(const r of c.rows)r.row.querySelector('output').textContent=r.g===null?'—':money(r.g);
  $('bhDiscountValue').disabled=$('bhDiscountMode').value==='none';
- $('bhDiscountValue').setCustomValidity(c.valid?'':'Enter a valid discount no greater than the subtotal.');
+ $('bhDiscountValue').setCustomValidity(c.validDiscount?'':'Enter a valid discount no greater than the subtotal.');
+ for(const r of c.rows){const rate=r.row.querySelector('[data-line-tax-rate]');rate.setCustomValidity(r.tax.bps===null&&!rate.disabled?'Enter a valid item tax rate from 0 to 100.':'');r.row.querySelector('[data-line-tax-summary]').textContent=taxCaption(r.tax)||'Document default';}
  $('bhDiscountLine').hidden=$('bhDiscountMode').value==='none';
  $('bhDiscountTotal').textContent=c.valid?money(c.discount):'—';
  $('bhDiscountSummary').textContent=c.valid?(c.discount>0n?money(c.discount):''):'Check discount';
@@ -107,9 +130,17 @@ function totals(){
 }
 function addLine(record={}){
  if(lines.children.length>=50)return;const idx=seq++,row=document.createElement('div');row.className='bh-line';
- row.innerHTML='<div class="bh-picker"><label>Item</label><input class="form-control" data-description autocomplete="off" placeholder="Search or type description" required><input type="hidden" data-item><div class="bh-results" hidden></div><details class="bh-line-detail"><summary>Item details</summary><textarea class="form-control" rows="2" data-detail maxlength="600" aria-label="Item details" placeholder="Optional description"></textarea></details></div><div><label>Qty</label><input class="form-control" data-qty inputmode="decimal" aria-label="Quantity" required></div><div><label>Price (₦)</label><input class="form-control" data-price inputmode="decimal" aria-label="Unit price" required></div><div class="bh-line-amount"><label>Amount</label><output>₦0.00</output></div><button class="bh-remove" type="button" aria-label="Remove item"><i class="bi bi-x-lg"></i></button>';
+ row.innerHTML='<div class="bh-picker"><label>Item</label><input class="form-control" data-description autocomplete="off" placeholder="Search or type description" required><input type="hidden" data-item><div class="bh-results" hidden></div><details class="bh-line-detail"><summary>Item details</summary><textarea class="form-control" rows="2" data-detail maxlength="600" aria-label="Item details" placeholder="Optional description"></textarea></details><details class="bh-line-detail bh-line-tax"><summary>Item tax <span data-line-tax-summary></span></summary><select class="form-select form-select-sm mt-1" data-line-tax-profile aria-label="Select saved item tax"></select><select class="form-select form-select-sm mt-1" data-line-tax-mode aria-label="Item tax treatment"><option value="inherit">Use invoice tax</option><option value="none">No tax</option><option value="exclusive">Add tax</option><option value="inclusive">Tax included</option></select><input class="form-control form-control-sm mt-1" data-line-tax-rate inputmode="decimal" aria-label="Item tax rate percent" placeholder="Rate (%)"><input class="form-control form-control-sm mt-1" data-line-tax-label maxlength="80" aria-label="Item tax name" placeholder="Tax name (optional)"></details></div><div><label>Qty</label><input class="form-control" data-qty inputmode="decimal" aria-label="Quantity" required></div><div><label>Price (₦)</label><input class="form-control" data-price inputmode="decimal" aria-label="Unit price" required></div><div class="bh-line-amount"><label>Amount</label><output>₦0.00</output></div><button class="bh-remove" type="button" aria-label="Remove item"><i class="bi bi-x-lg"></i></button>';
  const desc=row.querySelector('[data-description]'),item=row.querySelector('[data-item]'),qty=row.querySelector('[data-qty]'),price=row.querySelector('[data-price]'),detail=row.querySelector('[data-detail]');
  for(const [el,key,val] of [[desc,'description',record.description||''],[detail,'detail',record.detail||''],[item,'item_id',record.item_id||''],[qty,'quantity',record.quantity||'1'],[price,'price',record.price||'0.00']]){el.name='lines['+idx+']['+key+']';el.value=val;}
+ const mode=row.querySelector('[data-line-tax-mode]'),rate=row.querySelector('[data-line-tax-rate]'),label=row.querySelector('[data-line-tax-label]'),profile=row.querySelector('[data-line-tax-profile]');
+ for(const [el,key,val] of [[mode,'line_tax_mode',record.line_tax_mode||'inherit'],[rate,'line_tax_rate',record.line_tax_rate||'0'],[label,'line_tax_label',record.line_tax_label||'']]){el.name='lines['+idx+']['+key+']';el.value=val;}
+ fillLineProfiles(profile);
+ function taxFields(){rate.disabled=label.disabled=mode.value==='inherit'||mode.value==='none';rate.hidden=label.hidden=rate.disabled;}
+ taxFields();
+ mode.addEventListener('change',()=>{profile.value='';taxFields();});
+ rate.addEventListener('input',()=>{profile.value='';});label.addEventListener('input',()=>{profile.value='';});
+ profile.addEventListener('change',()=>{const p=lineProfiles.find(x=>String(x.id)===profile.value);if(!p)return;mode.value=p.mode;rate.value=(Number(p.rate_bps)/100).toFixed(2);label.value=p.abbreviation||p.name;taxFields();});
  desc.setAttribute('aria-label','Item name');desc.maxLength=300;
  if(detail.value)detail.closest('details').open=true;
  picker(desc,item,row.querySelector('.bh-results'),items,'item',r=>{price.value=(Number(r.unit_minor)/100).toFixed(2);detail.value=r.detail||'';detail.closest('details').open=Boolean(detail.value);totals();});
@@ -195,17 +226,17 @@ function renderPreview(){
  const tbody=add(table,'tbody','');const calculated=calculate();
  const mode=$('bhTax').value,bps=scaled($('bhRate').value,2,10000)||0n;
  for(const row of lines.querySelectorAll('.bh-line')){
-  const desc=row.querySelector('[data-description]').value,qText=row.querySelector('[data-qty]').value,q=scaled(qText,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000);
-  const r=add(tbody,'tr','');const cell=add(r,'td','');add(cell,'strong','',desc||'Item');const extra=row.querySelector('[data-detail]').value.trim();if(extra)add(cell,'div','bh-paper-detail',extra);add(r,'td','',qText||'—');add(r,'td','',p===null?'—':money(p));
+  const desc=row.querySelector('[data-description]').value,qText=row.querySelector('[data-qty]').value,q=scaled(qText,3,1000000),p=scaled(row.querySelector('[data-price]').value,2,1000000000),caption=taxCaption(itemTax(row,mode,bps));
+  const r=add(tbody,'tr','');const cell=add(r,'td','');add(cell,'strong','',desc||'Item');const extra=row.querySelector('[data-detail]').value.trim();if(extra)add(cell,'div','bh-paper-detail',extra);if(caption)add(cell,'div','bh-paper-detail',caption);add(r,'td','',qText||'—');add(r,'td','',p===null?'—':money(p));
   if(q===null||p===null||q===0n){add(r,'td','','—');continue;}
   add(r,'td','',money(rounded(q*p,1000n)));
  }
  const sum=add(paper,'div','bh-paper-sum');
  const sumRow=(label,value,cls='')=>{const r=add(sum,'div',cls);add(r,'span','',label);add(r,'strong','',money(value));};
- if(!calculated.valid){add(sum,'p','','Check discount before saving.');}
+ if(!calculated.valid){add(sum,'p','','Check tax rates and discount before saving.');}
  else{
   if(calculated.discount>0n)sumRow('Discount applied',-calculated.discount);
-  sumRow('Subtotal before tax',calculated.net);if(mode!=='none')sumRow('Tax ('+$('bhRate').value+'%'+(mode==='inclusive'?', included':'')+')',calculated.tax);
+  sumRow('Subtotal before tax',calculated.net);if(calculated.hasItemTax)sumRow('Item taxes',calculated.tax);else if(mode!=='none')sumRow('Tax ('+$('bhRate').value+'%'+(mode==='inclusive'?', included':'')+')',calculated.tax);
   sumRow(data.estimate?'Estimated total':'Total payable',calculated.total,'bh-paper-total');
  }
  const notes=$('bhNotes').value.trim();if(notes){const n=add(paper,'div','bh-paper-notes');add(n,'small','','NOTES');add(n,'p','',notes);}
@@ -221,5 +252,5 @@ function setPreview(open){
  if(open)preview.scrollIntoView({block:'nearest'});
 }
 previewBtn.addEventListener('click',()=>setPreview(preview.hidden));
-editor.addEventListener('invalid',e=>{if(!preview.hidden)setPreview(false);if(e.target.id==='bhDiscountValue')$('bhDiscountPanel').open=true;},true);
+editor.addEventListener('invalid',e=>{if(!preview.hidden)setPreview(false);if(e.target.id==='bhDiscountValue')$('bhDiscountPanel').open=true;if(e.target.matches('[data-line-tax-rate]'))e.target.closest('details').open=true;},true);
 })();
