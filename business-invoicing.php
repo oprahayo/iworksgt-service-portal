@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
 require __DIR__.'/app/business_hub.php';
 require __DIR__.'/app/bh_invoicing.php';
+require __DIR__.'/app/bh_statements.php';
 require_roles(['client']);
 $user=current_user();
 header('Cache-Control: private, no-store');
@@ -10,7 +11,7 @@ $pilot=bh_inv_pilot($user)&&iw_bh_schema_ready()&&bh_inv_ready();
 $wid=max(0,(int)($_GET['workspace']??0));
 $ws=null;$workspaces=[];$customers=[];$items=[];$drafts=[];$draft=null;$companies=[];$issued=null;
 $tab=(string)($_GET['tab']??'invoices');
-if(!in_array($tab,['invoices','estimates','estimate_editor','estimate_review','estimate_final','customers','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
+if(!in_array($tab,['invoices','estimates','estimate_editor','estimate_review','estimate_final','customers','statements','items','branding','recurring','reminders','editor','review','issued'],true)) $tab='invoices';
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string {
     return 'business-invoicing.php?'.http_build_query(['workspace'=>$wid,'tab'=>$tab]+($draft?['draft'=>$draft]:[]));
 }
@@ -120,7 +121,18 @@ if($pilot) {
     if($wid) {
         try {$ws=bh_inv_workspace($user,$wid);}
         catch(Throwable $e){http_response_code(404);exit('Workspace not found.');}
-        if(in_array($tab,['editor','estimate_editor','customers'],true)) $customers=bh_inv_list($user,$wid,'customers');
+        if(in_array($tab,['editor','estimate_editor','customers','statements'],true)) $customers=bh_inv_list($user,$wid,'customers');
+        if($tab==='statements'){
+            $statement=null;$statementError='';
+            $statementCustomer=max(0,(int)($_GET['customer']??0));
+            $statementTo=is_string($_GET['to']??null)?$_GET['to']:bh_inv_today();
+            $statementFrom=is_string($_GET['from']??null)?$_GET['from']:substr(bh_inv_today(),0,7).'-01';
+            if($statementCustomer){
+                try{$statement=bh_statement_get($user,$wid,$statementCustomer,$statementFrom,$statementTo);}
+                catch(InvalidArgumentException $e){$statementError=$e->getMessage();}
+                catch(Throwable $e){$statementError='Statement unavailable. Select a customer and try again.';}
+            }
+        }
         if($tab==='items') $items=bh_inv_list($user,$wid,'items');
         if(in_array($tab,['branding','editor','estimate_editor'],true))$taxProfiles=bh_inv_tax_profiles($user,$wid);
         if($tab==='estimates') $estimates=bh_inv_estimates($user,$wid);
