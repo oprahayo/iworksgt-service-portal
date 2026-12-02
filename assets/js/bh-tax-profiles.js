@@ -11,6 +11,7 @@ function apply(p){
  mode.dispatchEvent(new Event('change',{bubbles:true}));rate.dispatchEvent(new Event('change',{bubbles:true}));
 }
 function refresh(){
+ document.dispatchEvent(new CustomEvent('bh-tax-profiles-updated',{detail:profiles.slice()}));
  if(select){const old=select.value;select.replaceChildren(new Option('Custom / existing rate',''));for(const p of profiles)select.add(new Option(p.name+' · '+fmt(p)+'%'+(p.mode==='inclusive'?' included':' added'),String(p.id)));select.value=profiles.some(p=>String(p.id)===old)?old:'';}
  if(directory){directory.replaceChildren();for(const p of profiles){const row=make('div','bh-list-row flex-wrap'),info=make('span','');info.append(make('strong','',p.name+(p.abbreviation?' ('+p.abbreviation+')':'')),make('small','',fmt(p)+'% · '+(p.mode==='inclusive'?'Included in price':'Added to price')));row.append(info);
  const edit=make('button','btn btn-sm btn-outline-secondary','Edit');edit.type='button';edit.addEventListener('click',()=>open(p));row.append(edit);
@@ -31,6 +32,6 @@ $('bhTaxClose').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('close',()=>focusBefore?.isConnected&&focusBefore.focus());
 select?.addEventListener('change',()=>{const p=profiles.find(x=>String(x.id)===select.value);if(p)apply(p);});
 for(const el of [mode,rate])el?.addEventListener('input',()=>{if(select)select.value='';});
-form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button[type=submit]');button.disabled=true;$('bhTaxError').textContent='';try{const p=await request(new FormData(form));profiles=profiles.filter(x=>String(x.id)!==String(p.id));profiles.push(p);profiles.sort((a,b)=>a.name.localeCompare(b.name));refresh();if(!directory&&select){select.value=String(p.id);apply(p);}dialog.close();}catch(e){$('bhTaxError').textContent=e.message;}finally{button.disabled=false;}});
+form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button[type=submit]');button.disabled=true;$('bhTaxError').textContent='';try{const p=await request(new FormData(form));profiles=profiles.filter(x=>String(x.id)!==String(p.id));profiles.push(p);profiles.sort((a,b)=>a.name.localeCompare(b.name));refresh();if(!directory&&select&&form.elements.record_id.value==='0'){select.value=String(p.id);apply(p);}dialog.close();}catch(e){$('bhTaxError').textContent=e.message;}finally{button.disabled=false;}});
 refresh();
 })();
