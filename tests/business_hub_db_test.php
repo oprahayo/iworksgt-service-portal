@@ -213,3 +213,26 @@ bh_assert((int)bh_inv_draft($one,$w1,$discountInvoice)['total_minor']===193500,'
 bh_inv_tax_profile_archive($one,$w1,$taxProfile['id']);
 bh_assert(bh_inv_tax_profiles($one,$w1)===[],'Archived profile still selectable');
 echo "PASS: workspace tax profiles, unique names, editing, archival and saved rates preserved.\n";
+
+$mixedInput=$estInput;
+$mixedInput['lines']=[
+ ['item_id'=>0,'description'=>'Taxable service','quantity'=>'1','price'=>'1000'],
+ ['item_id'=>0,'description'=>'No tax product','quantity'=>'1','price'=>'1000','line_tax_mode'=>'none'],
+ ['item_id'=>0,'description'=>'Inclusive item','quantity'=>'1','price'=>'1100','line_tax_mode'=>'inclusive','line_tax_rate'=>'10','line_tax_label'=>'Sample VAT']
+];
+$mixedId=bh_inv_save_draft($one,$w1,$mixedInput,$ignored,true);
+$mixed=bh_inv_estimate($one,$w1,$mixedId);
+bh_assert((int)$mixed['total_minor']===317500&&(int)$mixed['tax_minor']===17500,'Mixed estimate totals');
+$mixedFinal=bh_inv_issue($one,$w1,$mixedId,bh_inv_issue_review($mixed,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1)),true);
+$mixedInvoice=bh_inv_convert_estimate($one,$w1,$mixedId,bh_inv_revision($mixed));
+$mixedSaved=bh_inv_draft($one,$w1,$mixedInvoice);
+bh_assert((int)$mixedSaved['total_minor']===317500,'Mixed tax conversion');
+$mixedIssued=bh_inv_issue($one,$w1,$mixedInvoice,bh_inv_issue_review($mixedSaved,bh_inv_workspace($one,$w1),$qc,bh_inv_logo($w1)));
+$mixedSnapshot=json_decode(bh_inv_issued($one,$w1,$mixedIssued)['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+bh_assert($mixedSnapshot['lines'][2]['line_tax_bps']===1000&&$mixedSnapshot['lines'][2]['line_tax_label']==='Sample VAT','Mixed tax snapshot');
+$mixedDuplicate=bh_inv_duplicate($one,$w1,$mixedIssued);
+bh_assert((int)bh_inv_draft($one,$w1,$mixedDuplicate)['total_minor']===317500,'Mixed tax duplication');
+$mixedSchedule=bh_inv_schedule_create($one,$w1,$mixedIssued,['start_on'=>bh_inv_today(),'frequency'=>'monthly']);
+$mixedRecurring=bh_inv_generate_occurrence($one,$w1,$mixedSchedule,bh_inv_today());
+bh_assert((int)bh_inv_draft($one,$w1,$mixedRecurring)['total_minor']===317500,'Mixed tax recurrence');
+echo "PASS: mixed item tax in estimates, issued snapshots, conversion, duplication and recurring drafts.\n";
