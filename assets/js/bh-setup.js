@@ -1,0 +1,1 @@
+(()=>{'use strict';const company=document.getElementById('bhCompany'),trade=document.getElementById('bhTrade'),field=document.getElementById('bhTradeField');if(!company||!trade||!field)return;function sync(){const own=company.value==='0';field.hidden=!own;trade.required=own;trade.disabled=!own;}company.addEventListener('change',sync);sync();})();
