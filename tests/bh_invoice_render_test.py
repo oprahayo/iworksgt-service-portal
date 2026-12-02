@@ -14,14 +14,19 @@ with tempfile.TemporaryDirectory() as d:
     root=Path(d);source=root/'snapshot.json'
     row={'description':'Website development & support','quantity_milli':1000,'unit_minor':1000000,'net_minor':1000000,'tax_minor':75000,'total_minor':1075000}
     data={'version':1,'number':'INV-00001','currency':'NGN','business':{'name':'Example Business','color':'#EA580C','template':'professional'},'customer':{'name':'Example Customer'},'issue_on':'2026-12-02','due_on':'2026-12-17','tax_mode':'exclusive','tax_bps':750,'lines':[row],'net_minor':1000000,'tax_minor':75000,'total_minor':1075000,'notes':'Thank you.'}
-    for template in ('professional','merchandise','minimal'):
+    variants=set()
+    for template in ('professional','merchandise','minimal','executive','studio','classic'):
         data['business']['template']=template
         source.write_text(json.dumps(data))
         render(source,root,fonts,'pdf');render(source,root,fonts,'png')
         reader=PdfReader(root/'invoice.pdf')
         assert len(reader.pages)==1
         assert '10,750.00' in reader.pages[0].extract_text()
-        with Image.open(root/'invoice.png') as im:assert im.size==(1785,2526)
+        with Image.open(root/'invoice.png') as im:
+            assert im.size==(1785,2526)
+            import hashlib
+            variants.add(hashlib.sha256(im.tobytes()).hexdigest())
+    assert len(variants)==6,'Template rendering must be distinct'
     data['document_type']='estimate';data['number']='EST-00001'
     source.write_text(json.dumps(data))
     render(source,root,fonts,'pdf');render(source,root,fonts,'png')
@@ -70,4 +75,4 @@ with tempfile.TemporaryDirectory() as d:
     data['total_minor']+=1;source.write_text(json.dumps(data))
     try:render(source,root,fonts,'pdf');raise AssertionError('Altered total accepted')
     except ValueError:pass
-print('PASS: three layouts, searchable PDF, PNG dimensions, multipage ZIP, exact totals and tamper rejection.')
+print('PASS: six distinct layouts, searchable PDF, PNG dimensions, multipage ZIP, exact totals and tamper rejection.')
