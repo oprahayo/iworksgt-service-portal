@@ -158,7 +158,7 @@ function setDue(){
  const term=$('bhTerm').value,issue=$('bhIssue').value;
  if(term!=='custom'&&issue){const date=new Date(issue+'T12:00:00Z');if(!isNaN(date)){date.setUTCDate(date.getUTCDate()+Number(term));$('bhDue').value=date.toISOString().slice(0,10);}}
  document.querySelectorAll('[data-term]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.term===term)));
- $('bhTermLabel').textContent=term==='custom'?'Custom due date':term==='0'?'Due today':'Within '+term+' day'+(term==='1'?'':'s');
+ $('bhTermLabel').textContent=term==='custom'?'Custom due date':term==='0'?'Due today':'Due in '+term+' day'+(term==='1'?'':'s');
 }
 const termMenu=$('bhTermMenu');
 document.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',()=>{$('bhTerm').value=b.dataset.term;setDue();termMenu.open=false;$('bhTermLabel').focus();editor.dispatchEvent(new Event('change',{bubbles:true}));}));
@@ -168,6 +168,8 @@ $('bhIssue').addEventListener('change',setDue);$('bhDue').addEventListener('chan
 // Autosave only a previously saved draft. No browser/localStorage copies of customer data.
 const savedId=Number(initial.draft_id||0),state=$('bhSaveState'),saveBtn=$('bhSaveBtn');
 let dirty=false,busy=false,conflict=Boolean(initial.conflict),timer=null,generation=0,submitting=false;
+const saveMenu=$('bhSaveMenu');
+if(saveMenu){document.addEventListener('pointerdown',e=>{if(!saveMenu.contains(e.target))saveMenu.open=false;});saveMenu.addEventListener('keydown',e=>{if(e.key==='Escape'){saveMenu.open=false;saveMenu.querySelector('summary').focus();}});}
 const reviewLink=$('bhReviewLink');
 if(reviewLink)reviewLink.addEventListener('click',e=>{if(dirty||busy||conflict){e.preventDefault();state.textContent='Save changes before reviewing';}});
 if(conflict){saveBtn.disabled=true;state.textContent='Changed elsewhere — reopen draft';}
