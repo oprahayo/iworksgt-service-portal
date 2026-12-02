@@ -187,6 +187,7 @@ $socialIcons = [
 
         <div class="public-footer-bottom">
           <span>© <?= date('Y') ?> <?= e($footerCompany) ?>. All rights reserved.</span>
+          <a href="https://db-ip.com" rel="noopener noreferrer" class="small">IP Geolocation by DB-IP</a>
         </div>
       </div>
     </div>
