@@ -122,6 +122,7 @@ function renderPreview(){
  paper.replaceChildren();paper.dataset.template=template.value;
  paper.style.setProperty('--bh-accent',/^#[0-9a-f]{6}$/i.test(brand.color||'')?brand.color:'#EA580C');
  const header=add(paper,'header','bh-paper-header');const identity=add(header,'div','bh-paper-identity');
+ if(typeof brand.logo==='string'&&brand.logo.length<=800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(brand.logo)){const logo=add(identity,'img','bh-paper-logo');logo.src='data:image/png;base64,'+brand.logo;logo.alt='';logo.style.maxWidth='170px';logo.style.maxHeight='65px';logo.style.objectFit='contain';logo.style.objectPosition='left';}
  add(identity,'span','bh-paper-brand',brand.name||'Your business');add(identity,'small','','NGN · Nigerian naira');
  const heading=add(header,'div','bh-paper-heading');add(heading,'strong','','INVOICE');add(heading,'small','','DRAFT');
  const meta=add(paper,'div','bh-paper-meta');const bill=add(meta,'div','');add(bill,'small','','BILL TO');

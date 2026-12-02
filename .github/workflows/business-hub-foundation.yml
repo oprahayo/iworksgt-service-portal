@@ -4,6 +4,10 @@ on:
     paths:
       - 'app/business_hub.php'
       - 'app/bh_invoicing.php'
+      - 'app/bh_invoice_exports.php'
+      - 'business-invoice-export.php'
+      - 'scripts/render_bh_invoice.py'
+      - 'tests/bh_invoice_render_test.py'
       - 'business-invoicing.php'
       - 'views/business-invoicing.php'
       - 'views/business-invoice-paper.php'
@@ -49,6 +53,8 @@ jobs:
           php tests/business_hub_status_test.php
           php tests/business_hub_storage_test.php
           php -l app/bh_invoicing.php
+          php -l app/bh_invoice_exports.php
+          php -l business-invoice-export.php
           php -l business-invoicing.php
           php -l views/business-invoicing.php
           php -l views/business-invoice-paper.php
@@ -82,3 +88,16 @@ jobs:
       - run: |
           php -l tests/business_hub_db_test.php
           php tests/business_hub_db_test.php
+
+  invoice-render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-lato
+          python -m pip install 'reportlab==4.4.9' 'Pillow==12.0.0' 'pypdf==6.5.0'
+          python tests/bh_invoice_render_test.py /usr/share/fonts/truetype/lato

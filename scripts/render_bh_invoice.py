@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Render an issued invoice from a private, immutable JSON snapshot.
+Shared page geometry for searchable vector PDF and high-resolution PNG.
+No network, HTML, external image paths, or shell calls.
+"""
+import base64
+import io
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+from reportlab.pdfgen import canvas
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.colors import HexColor
+from reportlab.lib.utils import ImageReader
+
+W,H=595,842
+M=36
+S=3
+INK='#202935'
+MUTED='#525e6b'
+LINE='#e2e6eb'
+FILL='#f3f5f7'
+WHITE='#ffffff'
+FONT_NAMES={'regular':'InvoiceRegular','bold':'InvoiceBold'}
+FONT_FILES={'regular':'Lato-Regular.ttf','bold':'Lato-Bold.ttf'}
+
+def cash(n):
+    n=int(n)
+    if n<0: raise ValueError('Negative amount')
+    return '₦'+format(n//100,',')+'.'+str(n%100).zfill(2)
+
+def decimal(n,scale):
+    whole,frac=divmod(int(n),10**scale)
+    return str(whole)+('.'+str(frac).zfill(scale).rstrip('0') if frac else '')
+
+def wrap(value,width,size=10,weight='regular'):
+    text=str(value).replace('\r',' ').replace('\n',' ').strip()
+    if not text:return ['']
+    def fits(s):return pdfmetrics.stringWidth(s,FONT_NAMES[weight],size)<=width
+    result=[];line=''
+    for word in text.split():
+        if line and fits(line+' '+word):line+=' '+word;continue
+        if line:result.append(line);line=''
+        while not fits(word):
+            end=1
+            while end<len(word) and fits(word[:end+1]):end+=1
+            result.append(word[:end]);word=word[end:]
+        line=word
+    if line:result.append(line)
+    return result or ['']
+
+def logo_image(brand):
+    data=brand.get('logo','')
+    if not data:return None
+    if not isinstance(data,str) or len(data)>800000:raise ValueError('Invalid logo')
+    raw=base64.b64decode(data,validate=True)
+    if len(raw)>600000:raise ValueError('Invalid logo')
+    with Image.open(io.BytesIO(raw)) as im:
+        if im.format!='PNG' or im.width>600 or im.height>220:raise ValueError('Invalid logo dimensions')
+        im.load()
+        return im.convert('RGBA')
+
+def validate(data):
+    if data.get('version')!=1 or data.get('currency')!='NGN' or not re.fullmatch(r'INV-\d{5,9}',data.get('number','')):
+        raise ValueError('Unsupported invoice')
+    lines=data['lines']
+    if not isinstance(lines,list) or not 1<=len(lines)<=50:raise ValueError('Invalid lines')
+    mode=data['tax_mode'];bps=int(data['tax_bps'])
+    if mode not in ('none','inclusive','exclusive') or not 0<=bps<=10000:raise ValueError('Invalid tax')
+    sums=[0,0,0]
+    for row in lines:
+        q,p=int(row['quantity_milli']),int(row['unit_minor'])
+        if not 1<=q<=1000000 or not 0<=p<=1000000000 or len(str(row['description']))>300:raise ValueError('Invalid line')
+        g=(q*p+500)//1000
+        den=10000+bps if mode=='inclusive' else 10000
+        tax=0 if mode=='none' else (g*bps+den//2)//den
+        net=g-tax if mode=='inclusive' else g
+        expected=[net,tax,net+tax]
+        if expected!=[int(row[k]) for k in ('net_minor','tax_minor','total_minor')]:raise ValueError('Line mismatch')
+        sums=[a+b for a,b in zip(sums,expected)]
+    if sums!=[int(data[k]) for k in ('net_minor','tax_minor','total_minor')]:raise ValueError('Total mismatch')
+    for key in ('issue_on','due_on'):
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(data[key])):raise ValueError('Invalid date')
+    if len(str(data.get('notes','')))>1000:raise ValueError('Invalid notes')
+
+class Page:
+    def __init__(self):self.ops=[]
+    def text(self,x,y,value,size=10,weight='regular',color=INK,align='left'):
+        self.ops.append(('text',x,y,str(value),size,weight,color,align))
+    def box(self,x,y,w,h,color):self.ops.append(('box',x,y,w,h,color))
+    def logo(self,x,y,w,h,image):self.ops.append(('logo',x,y,w,h,image))
+    def multiline(self,x,y,value,width,size=10,weight='regular',color=INK):
+        lines=wrap(value,width,size,weight)
+        for i,line in enumerate(lines):self.text(x,y+i*(size+4),line,size,weight,color)
+        return y+len(lines)*(size+4)
+
+def layout(data):
+    validate(data)
+    b=data['business'];customer=data['customer'];image=logo_image(b)
+    accent=b.get('color','#EA580C')
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#EA580C'
+    template=b.get('template','professional')
+    if template not in ('professional','merchandise','minimal'):template='professional'
+    pages=[]
+    def start(first=False):
+        page=Page();pages.append(page)
+        if template=='professional':page.box(0,0,W,8,accent)
+        elif template=='merchandise':page.box(M,27,42,4,accent)
+        else:page.box(M,28,20,3,accent)
+        if first:
+            top=42
+            if image:
+                ratio=min(150/image.width,45/image.height,1.0)
+                page.logo(M,top,image.width*ratio,image.height*ratio,image)
+                top+=image.height*ratio+16
+            y=page.multiline(M,top+14,b['name'],300,17,'bold')
+            page.text(W-M,62,'INVOICE',27 if template=='minimal' else 24,'bold',INK,'right')
+            page.text(W-M,82,data['number'],11,'bold',MUTED,'right')
+            y=max(y+6,107)
+            page.box(M,y,W-2*M,2,accent);y+=25
+            page.text(M,y,'BILL TO',9,'bold',MUTED)
+            left=page.multiline(M,y+17,customer['name'],280,13,'bold')
+            for key in ('email','phone'):
+                if customer.get(key):left=page.multiline(M,left+3,customer[key],280,10,'regular',MUTED)
+            page.text(W-M,y,'INVOICE DATE',9,'bold',MUTED,'right')
+            page.text(W-M,y+17,data['issue_on'],11,'regular',INK,'right')
+            page.text(W-M,y+36,'DUE DATE',9,'bold',MUTED,'right')
+            page.text(W-M,y+53,data['due_on'],11,'regular',INK,'right')
+            y=max(left+14,y+78)
+        else:
+            page.text(M,57,'INVOICE  '+data['number'],15,'bold')
+            page.text(W-M,57,'CONTINUED',9,'bold',MUTED,'right')
+            y=78
+        if y>620:raise ValueError('Header too long')
+        return page,y
+    def table_head(page,y):
+        if template!='minimal':page.box(M,y,W-2*M,25,FILL)
+        page.box(M,y+24,W-2*M,1.5,accent)
+        page.text(M+8,y+16,'DESCRIPTION',9,'bold',MUTED)
+        page.text(321,y+16,'QTY',9,'bold',MUTED,'right')
+        page.text(430,y+16,'UNIT PRICE',9,'bold',MUTED,'right')
+        page.text(W-M-8,y+16,'AMOUNT',9,'bold',MUTED,'right')
+        return y+26
+    page,y=start(True);y=table_head(page,y)
+    for index,row in enumerate(data['lines']):
+        desc=wrap(row['description'],246,10)
+        height=max(30,12+len(desc)*14)
+        if y+height>H-70:
+            page,y=start();y=table_head(page,y)
+        if template=='merchandise' and index%2==1:page.box(M,y,W-2*M,height,'#f8f9fa')
+        for i,line in enumerate(desc):page.text(M+8,y+17+i*14,line)
+        q=int(row['quantity_milli']);price=int(row['unit_minor'])
+        gross=(q*price+500)//1000
+        page.text(321,y+17,decimal(q,3),10,'regular',INK,'right')
+        page.text(430,y+17,cash(price),10,'regular',INK,'right')
+        page.text(W-M-8,y+17,cash(gross),10,'bold',INK,'right')
+        page.box(M,y+height-1,W-2*M,0.65,LINE)
+        y+=height
+    if y+125>H-70:page,y=start()
+    y+=22
+    page.text(314,y,'Subtotal before tax',10,'regular',MUTED)
+    page.text(W-M-8,y,cash(data['net_minor']),11,'bold',INK,'right')
+    if data['tax_mode']!='none':
+        y+=20;label='Tax ('+decimal(data['tax_bps'],2)+'%'+(', included' if data['tax_mode']=='inclusive' else '')+')'
+        page.text(314,y,label,10,'regular',MUTED)
+        page.text(W-M-8,y,cash(data['tax_minor']),11,'bold',INK,'right')
+    y+=15;page.box(306,y,W-M-306,2,accent);y+=8
+    page.box(306,y,W-M-306,42,FILL)
+    page.text(314,y+26,'TOTAL PAYABLE',10,'bold')
+    page.text(W-M-8,y+26,cash(data['total_minor']),14,'bold',INK,'right')
+    y+=65
+    notes=str(data.get('notes','')).strip()
+    if notes:
+        note_lines=wrap(notes,W-2*M,10)
+        if y+35>H-70:page,y=start()
+        page.text(M,y,'NOTES',9,'bold',MUTED);y+=18
+        for line in note_lines:
+            if y+14>H-70:page,y=start();page.text(M,y,'NOTES (CONTINUED)',9,'bold',MUTED);y+=18
+            page.text(M,y,line);y+=14
+    if len(pages)>20:raise ValueError('Invoice too long')
+    for i,page in enumerate(pages):
+        page.box(M,H-42,W-2*M,0.7,LINE)
+        page.text(M,H-27,'Issued invoice · not a receipt',9,'regular',MUTED)
+        page.text(W-M,H-27,f'{i+1} / {len(pages)}',9,'regular',MUTED,'right')
+    return pages
+
+def pdf_export(pages,out):
+    c=canvas.Canvas(str(out),pagesize=(W,H),pageCompression=1)
+    c.setTitle('Invoice')
+    for page in pages:
+        for op in page.ops:
+            kind,*v=op
+            if kind=='text':
+                x,y,text,size,weight,color,align=v
+                c.setFont(FONT_NAMES[weight],size);c.setFillColor(HexColor(color))
+                (c.drawRightString if align=='right' else c.drawString)(x,H-y,text)
+            elif kind=='box':
+                x,y,w,h,color=v;c.setFillColor(HexColor(color));c.rect(x,H-y-h,w,h,fill=1,stroke=0)
+            elif kind=='logo':
+                x,y,w,h,im=v;c.drawImage(ImageReader(im),x,H-y-h,w,h,mask='auto')
+        c.showPage()
+    c.save()
+
+def png_page(page,fonts):
+    image=Image.new('RGB',(W*S,H*S),WHITE);draw=ImageDraw.Draw(image);cache={}
+    for op in page.ops:
+        kind,*v=op
+        if kind=='text':
+            x,y,text,size,weight,color,align=v
+            key=(weight,size)
+            if key not in cache:cache[key]=ImageFont.truetype(str(fonts/FONT_FILES[weight]),round(size*S))
+            draw.text((round(x*S),round(y*S)),text,font=cache[key],fill=color,anchor='rs' if align=='right' else 'ls')
+        elif kind=='box':
+            x,y,w,h,color=v;draw.rectangle((round(x*S),round(y*S),round((x+w)*S)-1,round((y+h)*S)-1),fill=color)
+        elif kind=='logo':
+            x,y,w,h,im=v;resized=im.resize((max(1,round(w*S)),max(1,round(h*S))),Image.Resampling.LANCZOS)
+            image.paste(resized,(round(x*S),round(y*S)),resized)
+    return image
+
+def render(source,outdir,fonts,fmt):
+    source,outdir,fonts=map(Path,(source,outdir,fonts))
+    if source.stat().st_size>1000000:raise ValueError('Snapshot too large')
+    for k,file in FONT_FILES.items():pdfmetrics.registerFont(TTFont(FONT_NAMES[k],str(fonts/file)))
+    pages=layout(json.loads(source.read_text(encoding='utf-8')))
+    if fmt=='pdf':pdf_export(pages,outdir/'invoice.pdf')
+    elif fmt=='png':
+        if len(pages)==1:png_page(pages[0],fonts).save(outdir/'invoice.png',format='PNG',dpi=(216,216))
+        else:
+            with zipfile.ZipFile(outdir/'invoice.zip','w',compression=zipfile.ZIP_STORED) as z:
+                for i,page in enumerate(pages):
+                    buf=io.BytesIO();png_page(page,fonts).save(buf,format='PNG',dpi=(216,216))
+                    z.writestr(f'page-{i+1:02d}.png',buf.getvalue())
+    else:raise ValueError('Unsupported format')
+
+if __name__=='__main__':
+    if len(sys.argv)!=5:raise SystemExit('Usage: render_bh_invoice.py INPUT OUTPUT_DIRECTORY FONT_DIRECTORY pdf|png')
+    render(*sys.argv[1:])
