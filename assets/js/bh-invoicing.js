@@ -204,7 +204,7 @@ function renderPreview(){
  const sumRow=(label,value,cls='')=>{const r=add(sum,'div',cls);add(r,'span','',label);add(r,'strong','',money(value));};
  if(!calculated.valid){add(sum,'p','','Check discount before saving.');}
  else{
-  if(calculated.discount>0n)sumRow('Discount applied',calculated.discount);
+  if(calculated.discount>0n)sumRow('Discount applied',-calculated.discount);
   sumRow('Subtotal before tax',calculated.net);if(mode!=='none')sumRow('Tax ('+$('bhRate').value+'%'+(mode==='inclusive'?', included':'')+')',calculated.tax);
   sumRow(data.estimate?'Estimated total':'Total payable',calculated.total,'bh-paper-total');
  }
@@ -221,5 +221,5 @@ function setPreview(open){
  if(open)preview.scrollIntoView({block:'nearest'});
 }
 previewBtn.addEventListener('click',()=>setPreview(preview.hidden));
-editor.addEventListener('invalid',()=>{if(!preview.hidden)setPreview(false);},true);
+editor.addEventListener('invalid',e=>{if(!preview.hidden)setPreview(false);if(e.target.id==='bhDiscountValue')$('bhDiscountPanel').open=true;},true);
 })();

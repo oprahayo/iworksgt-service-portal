@@ -18,7 +18,7 @@ if(method_is('POST')) {
     require_csrf();
     if(!$pilot) { http_response_code(403);exit('Invoicing is not enabled.'); }
     $action=(string)($_POST['form_action']??'');
-    $ajax=in_array($action,['add_customer','edit_customer','add_item','edit_item','draft','estimate'],true)&&($_POST['inline']??'')==='1';
+    $ajax=in_array($action,['add_customer','edit_customer','add_item','edit_item','draft','estimate','tax_profile_save','tax_profile_archive'],true)&&($_POST['inline']??'')==='1';
     try {
         if($action==='workspace') {
             $wid=bh_inv_create_workspace($user,$_POST);
@@ -29,6 +29,8 @@ if(method_is('POST')) {
         elseif($action==='edit_customer') $result=bh_inv_edit_customer($user,$wid,(int)($_POST['record_id']??0),$_POST);
         elseif($action==='add_item') $result=bh_inv_add_item($user,$wid,$_POST);
         elseif($action==='edit_item') $result=bh_inv_save_item($user,$wid,(int)($_POST['record_id']??0),$_POST);
+        elseif($action==='tax_profile_save') $result=bh_inv_tax_profile_save($user,$wid,(int)($_POST['record_id']??0),$_POST);
+        elseif($action==='tax_profile_archive') { bh_inv_tax_profile_archive($user,$wid,(int)($_POST['record_id']??0));$result=['id'=>(int)$_POST['record_id']]; }
         elseif($action==='defaults') { bh_inv_defaults($user,$wid,$_POST);$result=[]; }
         elseif($action==='logo') { bh_inv_save_logo($user,$wid,$_FILES['logo']??[]);$result=[]; }
         elseif($action==='remove_logo') { bh_inv_remove_logo($user,$wid);$result=[]; }
@@ -120,6 +122,7 @@ if($pilot) {
         catch(Throwable $e){http_response_code(404);exit('Workspace not found.');}
         if(in_array($tab,['editor','estimate_editor','customers'],true)) $customers=bh_inv_list($user,$wid,'customers');
         if($tab==='items') $items=bh_inv_list($user,$wid,'items');
+        if(in_array($tab,['branding','editor','estimate_editor'],true))$taxProfiles=bh_inv_tax_profiles($user,$wid);
         if($tab==='estimates') $estimates=bh_inv_estimates($user,$wid);
         if(in_array($tab,['editor','estimate_editor'],true)) {
             $items=bh_inv_list($user,$wid,'items');

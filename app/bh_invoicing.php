@@ -17,7 +17,7 @@ function bh_inv_pilot(array $user): bool {
     } catch(Throwable $e){return false;}
 }
 function bh_inv_ready(): bool {
-    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details','bh_inv_estimates','bh_inv_estimate_issued'] as $table)
+    foreach(['bh_inv_workspaces','bh_inv_customers','bh_inv_items','bh_inv_drafts','bh_inv_issued','bh_inv_brand_assets','bh_inv_shares','bh_inv_payments','bh_inv_schedules','bh_inv_occurrences','bh_inv_item_details','bh_inv_estimates','bh_inv_estimate_issued','bh_inv_tax_profiles'] as $table)
         if (!schema_table_exists($table)) return false;
     return true;
 }
@@ -190,6 +190,44 @@ function bh_inv_list(array $user,int $wid,string $kind): array {
     ];
     if (!isset($queries[$kind])) throw new InvalidArgumentException('Invalid list.');
     return db_all($queries[$kind],['wid'=>$wid]);
+}
+/** Saved tax profiles are workspace-specific shortcuts; draft tax rates are copied,
+ * never linked dynamically to a changing profile. No tax-law eligibility is implied.
+ */
+function bh_inv_tax_profiles(array $user,int $wid):array {
+    bh_inv_workspace($user,$wid);
+    return db_all('SELECT id,name,abbreviation,mode,rate_bps FROM bh_inv_tax_profiles WHERE workspace_id=:wid AND archived_at IS NULL ORDER BY name,id',['wid'=>$wid]);
+}
+function bh_inv_tax_profile_save(array $user,int $wid,int $id,array $input):array {
+    bh_inv_workspace($user,$wid);
+    $name=bh_inv_text($input['name']??'',80);
+    $abbr=bh_inv_text($input['abbreviation']??'',16,false);
+    $mode=(string)($input['mode']??'exclusive');
+    if(!in_array($mode,['exclusive','inclusive'],true))throw new InvalidArgumentException('Choose how tax is calculated.');
+    $rate=bh_inv_scaled($input['rate']??'',2,10000);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        db_one('SELECT id FROM bh_inv_workspaces WHERE id=:wid FOR UPDATE',['wid'=>$wid]);
+        if($id&&!db_one('SELECT id FROM bh_inv_tax_profiles WHERE workspace_id=:wid AND id=:id AND archived_at IS NULL FOR UPDATE',['wid'=>$wid,'id'=>$id]))throw new RuntimeException('Tax profile not found.',404);
+        if(db_one('SELECT id FROM bh_inv_tax_profiles WHERE workspace_id=:wid AND name=:name AND id<>:id AND archived_at IS NULL',['wid'=>$wid,'name'=>$name,'id'=>$id]))throw new InvalidArgumentException('A tax profile with this name already exists.');
+        $p=['wid'=>$wid,'name'=>$name,'abbr'=>$abbr,'mode'=>$mode,'rate'=>$rate];
+        if($id)db_execute('UPDATE bh_inv_tax_profiles SET name=:name,abbreviation=:abbr,mode=:mode,rate_bps=:rate WHERE workspace_id=:wid AND id=:id',$p+['id'=>$id]);
+        else{
+            db_execute('INSERT INTO bh_inv_tax_profiles(workspace_id,name,abbreviation,mode,rate_bps) VALUES (:wid,:name,:abbr,:mode,:rate)',$p);
+            $id=db_last_id();
+        }
+        $pdo->commit();return ['id'=>$id,'name'=>$name,'abbreviation'=>$abbr,'mode'=>$mode,'rate_bps'=>$rate];
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function bh_inv_tax_profile_archive(array $user,int $wid,int $id):void {
+    bh_inv_workspace($user,$wid);
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        db_one('SELECT id FROM bh_inv_workspaces WHERE id=:wid FOR UPDATE',['wid'=>$wid]);
+        if(!db_one('SELECT id FROM bh_inv_tax_profiles WHERE workspace_id=:wid AND id=:id FOR UPDATE',['wid'=>$wid,'id'=>$id]))throw new RuntimeException('Tax profile not found.',404);
+        db_execute('UPDATE bh_inv_tax_profiles SET archived_at=UTC_TIMESTAMP() WHERE workspace_id=:wid AND id=:id AND archived_at IS NULL',['wid'=>$wid,'id'=>$id]);
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 function bh_inv_defaults(array $user,int $wid,array $input): void {
     bh_inv_workspace($user,$wid);
@@ -704,5 +742,13 @@ function bh_inv_schema(): void {
         UNIQUE KEY bh_est_number(workspace_id,invoice_number),
         CONSTRAINT bh_est_final_ws FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id),
         CONSTRAINT bh_est_final_draft FOREIGN KEY(draft_id) REFERENCES bh_inv_estimates(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    db_execute("CREATE TABLE IF NOT EXISTS bh_inv_tax_profiles (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, workspace_id INT UNSIGNED NOT NULL,
+        name VARCHAR(80) NOT NULL, abbreviation VARCHAR(16) NOT NULL DEFAULT '',
+        mode VARCHAR(12) NOT NULL, rate_bps SMALLINT UNSIGNED NOT NULL,
+        archived_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY bh_inv_tax_scope(workspace_id,archived_at,name),
+        CONSTRAINT bh_inv_tax_workspace FOREIGN KEY(workspace_id) REFERENCES bh_inv_workspaces(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }

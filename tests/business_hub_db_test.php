@@ -201,3 +201,15 @@ $discountSchedule=bh_inv_schedule_create($one,$w1,$discountIssued,['start_on'=>b
 $discountRecurring=bh_inv_generate_occurrence($one,$w1,$discountSchedule,bh_inv_today());
 bh_assert((int)bh_inv_draft($one,$w1,$discountRecurring)['total_minor']===193500,'Recurring draft lost discount');
 echo "PASS: discount preservation through finalization, conversion, duplication and recurring drafts.\n";
+
+$taxProfile=bh_inv_tax_profile_save($one,$w1,0,['name'=>'Sample VAT','abbreviation'=>'VAT','mode'=>'exclusive','rate'=>'7.50']);
+bh_assert($taxProfile['rate_bps']===750,'Profile tax basis points');
+bh_assert(count(bh_inv_tax_profiles($one,$w1))===1&&count(bh_inv_tax_profiles($two,$w2))===0,'Profile isolation');
+try{bh_inv_tax_profile_save($two,$w2,$taxProfile['id'],['name'=>'Foreign','mode'=>'inclusive','rate'=>'1']);throw new LogicException('Foreign tax profile edited');}catch(RuntimeException $e){bh_assert($e->getCode()===404,'Tax profile owner guard');}
+try{bh_inv_tax_profile_save($one,$w1,0,['name'=>'Sample VAT','mode'=>'exclusive','rate'=>'7.5']);throw new LogicException('Duplicate profile accepted');}catch(InvalidArgumentException $e){}
+bh_inv_tax_profile_save($one,$w1,$taxProfile['id'],['name'=>'Sample VAT','mode'=>'inclusive','rate'=>'8']);
+bh_assert((int)bh_inv_tax_profiles($one,$w1)[0]['rate_bps']===800,'Profile update');
+bh_assert((int)bh_inv_draft($one,$w1,$discountInvoice)['total_minor']===193500,'Tax profile changed saved document');
+bh_inv_tax_profile_archive($one,$w1,$taxProfile['id']);
+bh_assert(bh_inv_tax_profiles($one,$w1)===[],'Archived profile still selectable');
+echo "PASS: workspace tax profiles, unique names, editing, archival and saved rates preserved.\n";

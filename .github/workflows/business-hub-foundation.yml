@@ -22,6 +22,7 @@ on:
       - 'assets/js/bh-estimate-final.js'
       - 'assets/css/bh-invoicing.css'
       - 'assets/js/bh-invoicing.js'
+      - 'assets/js/bh-tax-profiles.js'
       - 'assets/js/bh-invoice-insights.js'
       - 'scripts/migrate_bh_invoicing.php'
       - 'scripts/deploy_bh_invoicing.sh'
@@ -83,6 +84,7 @@ jobs:
           php -l scripts/bh_invoicing_pilot_control.php
           php tests/bh_invoicing_test.php
           node --check assets/js/bh-invoicing.js
+          node --check assets/js/bh-tax-profiles.js
           node --check assets/js/bh-invoice-insights.js
 
   database:
