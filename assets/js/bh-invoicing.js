@@ -74,7 +74,8 @@ document.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',(
 $('bhIssue').addEventListener('change',setDue);$('bhDue').addEventListener('change',()=>{$('bhTerm').value='custom';setDue();});setDue();
 // Autosave only a previously saved draft. No browser/localStorage copies of customer data.
 const savedId=Number(initial.draft_id||0),state=$('bhSaveState'),saveBtn=$('bhSaveBtn');
-let dirty=false,busy=false,conflict=false,timer=null,generation=0,submitting=false;
+let dirty=false,busy=false,conflict=Boolean(initial.conflict),timer=null,generation=0,submitting=false;
+if(conflict){saveBtn.disabled=true;state.textContent='Changed elsewhere — reopen draft';}
 function validDraft(){
  if(!customerId.value||!$('bhIssue').value||!$('bhDue').value||$('bhDue').value<$('bhIssue').value)return false;
  if(scaled($('bhRate').value,2,10000)===null)return false;
@@ -109,7 +110,7 @@ editor.addEventListener('submit',e=>{
  clearTimeout(timer);submitting=true;dirty=false;
 });
 window.addEventListener('beforeunload',e=>{if(!submitting&&(dirty||busy)){e.preventDefault();e.returnValue='';}});
-if(initial.draft_id&&document.querySelector('.bh-inv .alert-danger')){dirty=true;state.textContent='Review unsaved changes';}
+if(initial.draft_id&&document.querySelector('.bh-inv .alert-danger')){dirty=true;if(!conflict)state.textContent='Review unsaved changes';}
 // Live preview uses text nodes only; financial calculation mirrors integer server rounding.
 const preview=$('bhPreviewDialog'),paper=$('bhPaper'),template=$('bhPreviewTemplate');
 const brand=data.brand||{};

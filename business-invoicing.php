@@ -31,10 +31,10 @@ if(method_is('POST')) {
         elseif($action==='draft') {
             // Autosave updates an existing draft only; first save is explicit.
             if($ajax && (int)($_POST['draft_id']??0)<1) throw new InvalidArgumentException('Save the new draft first.');
-            $id=bh_inv_save_draft($user,$wid,$_POST);
+            $savedRevision=null;
+            $id=bh_inv_save_draft($user,$wid,$_POST,$savedRevision);
             if($ajax) {
-                $saved=bh_inv_draft($user,$wid,$id);
-                $result=['id'=>$id,'revision'=>bh_inv_revision($saved)];
+                $result=['id'=>$id,'revision'=>$savedRevision];
             } else {
                 flash('success','Draft saved.');
                 redirect(bh_inv_link($wid,'editor',$id));
@@ -50,7 +50,7 @@ if(method_is('POST')) {
         $message=$e instanceof InvalidArgumentException || $e->getCode()===409 ? $e->getMessage():'Could not save your request. Please try again.';
         if($ajax) { http_response_code($e->getCode()===409?409:422);header('Content-Type: application/json; charset=UTF-8');echo json_encode(['ok'=>false,'message'=>$message]);exit; }
         // Render the submitted editor state after validation instead of discarding it.
-        if($action==='draft'&&$wid) { $tab='editor';$formError=$message;$submitted=$_POST; }
+        if($action==='draft'&&$wid) { $tab='editor';$formError=$message;$submitted=$_POST;if($e->getCode()===409)$submitted['conflict']=true; }
         else { flash('error',$message);redirect(bh_inv_link($wid,$tab)); }
     }
 }

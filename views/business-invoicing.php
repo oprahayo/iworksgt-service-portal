@@ -40,7 +40,7 @@ $initial=$submitted??[
 'tax_mode'=>$draft['tax_mode']??$ws['tax_mode'],'tax_rate'=>number_format((int)($draft['tax_bps']??$ws['tax_bps'])/100,2,'.',''),
 'notes'=>$draft['notes']??'','lines'=>array_map(static fn($l)=>['item_id'=>$l['item_id'],'description'=>$l['description'],'quantity'=>number_format($l['quantity_milli']/1000,3,'.',''),'price'=>number_format($l['unit_minor']/100,2,'.','')],$draft?json_decode($draft['lines_json'],true,512,JSON_THROW_ON_ERROR):[])
 ];
-$initial['lines']=is_array($initial['lines']??null)?array_values($initial['lines']):[];
+$initial['lines']=is_array($initial['lines']??null)?array_values(array_filter($initial['lines'],'is_array')):[];
 ?>
 <div class="bh-inv-head"><h2 class="h5 mb-0"><?= $draft?'Edit draft':'New invoice' ?></h2><div class="d-flex align-items-center gap-2"><span class="bh-save-state" id="bhSaveState" role="status"><?= $draft?'Saved draft':'Unsaved draft' ?></span><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid)) ?>" aria-label="Close editor"><i class="bi bi-x-lg"></i></a></div></div>
 <?php if(isset($formError)): ?><div class="alert alert-danger" role="alert"><?= e($formError) ?></div><?php endif; ?>

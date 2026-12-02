@@ -143,7 +143,7 @@ function bh_inv_revision(array $draft): string {
         $values[$field]=(string)($draft[$field]??'');
     return hash('sha256',json_encode($values,JSON_THROW_ON_ERROR));
 }
-function bh_inv_save_draft(array $user,int $wid,array $input): int {
+function bh_inv_save_draft(array $user,int $wid,array $input,?string &$savedRevision=null): int {
     $ws=bh_inv_workspace($user,$wid);
     $id=(int)($input['draft_id']??0);
     $customer=db_one('SELECT id,name FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',
@@ -178,6 +178,9 @@ function bh_inv_save_draft(array $user,int $wid,array $input): int {
             if(!hash_equals(bh_inv_revision($current),$revision))
                 throw new RuntimeException('This draft changed in another session. Reopen it before saving.',409);
             db_execute('UPDATE bh_inv_drafts SET customer_id=:customer,customer_name=:name,issue_on=:issue,due_on=:due,lines_json=:lines,tax_mode=:mode,tax_bps=:bps,net_minor=:net,tax_minor=:tax,total_minor=:total,notes=:notes WHERE id=:id AND workspace_id=:wid',$p+['id'=>$id]);
+            $saved=db_one('SELECT * FROM bh_inv_drafts WHERE id=:id AND workspace_id=:wid',['id'=>$id,'wid'=>$wid]);
+            if(!$saved) throw new RuntimeException('Draft save could not be verified.');
+            $savedRevision=bh_inv_revision($saved);
             $pdo->commit();return $id;
         } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();throw $e; }
     }
