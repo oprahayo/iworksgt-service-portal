@@ -164,7 +164,7 @@ if($pilot) {
             $finalEstimate=bh_inv_final_estimate($user,$wid,(int)$draft['id'],true);
             if($finalEstimate)redirect(bh_inv_link($wid,'estimate_final',(int)$finalEstimate['id']));
             if($draft['converted_draft_id'])redirect(bh_inv_link($wid,'editor',(int)$draft['converted_draft_id']));
-            $reviewCustomer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
+            $reviewCustomer=db_one('SELECT name,phone,email,billing_address FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
             if(!$reviewCustomer){http_response_code(404);exit('Customer not found.');}
             $logo=bh_inv_logo($wid);
             $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer,$logo);
@@ -184,7 +184,7 @@ if($pilot) {
             if(!$draft){http_response_code(404);exit('Draft not found.');}
             $already=bh_inv_issued_for_draft($user,$wid,(int)$draft['id']);
             if($already)redirect(bh_inv_link($wid,'issued',(int)$already['id']));
-            $reviewCustomer=db_one('SELECT name,phone,email FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
+            $reviewCustomer=db_one('SELECT name,phone,email,billing_address FROM bh_inv_customers WHERE id=:id AND workspace_id=:wid',['id'=>(int)$draft['customer_id'],'wid'=>$wid]);
             if(!$reviewCustomer){http_response_code(404);exit('Customer not found.');}
             $logo=bh_inv_logo($wid);
             $reviewRevision=bh_inv_issue_review($draft,$ws,$reviewCustomer,$logo);
