@@ -684,7 +684,8 @@ function iworks_client_country_currency(?array $user): string
     if (!$user || (string) ($user['role'] ?? '') !== 'client') return '';
     $country = strtolower(trim((string) ($user['country'] ?? '')));
     if ($country === '') return '';
-    return in_array($country, ['nigeria', 'ng'], true) ? 'NGN' : 'USD';
+    require_once __DIR__.'/regional_pricing.php';
+    return iw_pricing_market($user);
 }
 
 function iworks_enforce_client_currency(string $requested, ?array $user): string
