@@ -5,7 +5,7 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=3af54f991a8ff8ddbae0ff73c9bff6a3667e198c
-RELEASE=d8be7a4cc2579f2ab1e7d271cf61a33639342933
+RELEASE=96aee2149b3488cac45ad6db107c0c6ec263d516
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
