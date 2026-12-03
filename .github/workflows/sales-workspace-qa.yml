@@ -23,6 +23,7 @@ jobs:
           php -l tests/bh_template_browser_fixture.php
           node --check assets/js/bh-sales-register.js
           bash -n scripts/deploy_sales_workspace.sh
+          bash tests/sales_workspace_installer_test.sh
       - run: |
           npm install --no-save playwright@1.51.1 bootstrap@5.3.3
           npx playwright install --with-deps chromium
