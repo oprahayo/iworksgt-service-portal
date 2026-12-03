@@ -73,8 +73,6 @@ try{
   $s=preg_replace_callback($pattern,static fn($m)=>$m[1].$include."\n".$m[0],$s,-1,$n);
   if($n!==1)throw new RuntimeException('Expected unique customer dashboard link');
  }
- $s=str_replace('$clientRoute === \x27business_hub\x27 ? \x27active\x27', '$clientRoute === \x27business_hub\x27 && !isset($pilot,$tab) ? \x27active\x27',$s);
- // PHP single quoted strings preserve hex escapes, so use literal single quotes here.
  $s=str_replace("\$clientRoute === 'business_hub' ? 'active'", "\$clientRoute === 'business_hub' && !isset(\$pilot,\$tab) ? 'active'",$s);
  if(file_put_contents($file,$s)===false)throw new RuntimeException('Staging write failed');
  echo "PASS: sales navigation added; existing header metadata preserved\n";
