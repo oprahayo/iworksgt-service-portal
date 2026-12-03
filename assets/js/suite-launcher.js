@@ -1,6 +1,8 @@
 (()=>{'use strict';
 const root=document.getElementById('iwSuite');if(!root)return;
 const trigger=root.querySelector('summary'),panel=root.querySelector('.iw-suite-panel'),edit=root.querySelector('.iw-suite-edit'),favorites=root.querySelector('[data-suite-group=favorites]'),more=root.querySelector('[data-suite-group=more]'),empty=root.querySelector('.iw-suite-empty');
+const mobile=document.querySelector('[data-iw-open-apps]');
+if(mobile)mobile.addEventListener('click',e=>{e.preventDefault();root.open=!root.open;if(root.open)trigger.focus();});
 const tiles=Array.from(root.querySelectorAll('[data-app]'));const valid=new Set(tiles.map(t=>t.dataset.app));
 const key='iw-suite-favorites-v1:'+root.dataset.scope;
 let selected=new Set(tiles.filter(t=>t.dataset.default==='1').map(t=>t.dataset.app));
@@ -15,8 +17,8 @@ function close(focus=false){root.open=false;editing(false);if(focus)trigger.focu
 for(const tile of tiles){const pin=tile.querySelector('.iw-suite-pin');pin.addEventListener('click',()=>{const id=tile.dataset.app;if(selected.has(id))selected.delete(id);else selected.add(id);try{localStorage.setItem(key,JSON.stringify([...selected]));}catch(e){}render();pin.focus();});}
 edit.addEventListener('click',()=>editing(!root.hasAttribute('data-editing')));
 root.querySelector('.iw-suite-close').addEventListener('click',()=>close(true));
-root.addEventListener('toggle',()=>{if(root.open){position();for(const d of document.querySelectorAll('details[data-iw-account-menu][open]'))d.open=false;}else editing(false);});
-document.addEventListener('pointerdown',e=>{if(root.open&&!root.contains(e.target))close();});
+root.addEventListener('toggle',()=>{if(mobile)mobile.setAttribute('aria-expanded',String(root.open));if(root.open){position();for(const d of document.querySelectorAll('details[data-iw-account-menu][open]'))d.open=false;}else editing(false);});
+document.addEventListener('pointerdown',e=>{if(root.open&&!root.contains(e.target)&&!(mobile&&mobile.contains(e.target)))close();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.open){e.preventDefault();close(true);}});
 window.addEventListener('resize',position,{passive:true});
 window.addEventListener('scroll',position,{passive:true});
