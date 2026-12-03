@@ -53,6 +53,59 @@ for f in "${FILES[@]}"; do
   assets/css/suite-phone.css|assets/js/suite-install.js)
    if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "BLOCK: existing custom file $f"; exit 3; fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
+  views/partials/client-header.php)
+   [[ -f "$ROOT/$f" ]] || exit 3
+   cp "$ROOT/$f" "$WORK/stage/$f"
+   # Change individual static head elements, not the surrounding branding/favicon markup.
+   cat > "$WORK/patch-header.php" <<'PHP'
+<?php
+declare(strict_types=1);
+try {
+    $file=$argv[1];$source=file_get_contents($file);
+    if($source===false)throw new RuntimeException('Header unreadable');
+    if(substr_count($source,'</head>')!==1)throw new RuntimeException('Expected one closing head');
+    [$head,$body]=explode('</head>',$source,2);
+    $one=static function(string $pattern,string $label)use(&$head):array{
+        $n=preg_match_all($pattern,$head,$matches,PREG_SET_ORDER);
+        if($n!==1)throw new RuntimeException('Expected one '.$label.'; found '.(int)$n);
+        return $matches[0];
+    };
+    $viewport=$one('~<meta\b[^>]*\bname\s*=\s*["\x27]viewport["\x27][^>]*>~i','viewport meta');
+    $tag=$viewport[0];
+    if(!preg_match('~\bviewport-fit\s*=\s*cover\b~i',$tag)){
+        $new=preg_replace_callback('~(\bcontent\s*=\s*)(["\x27])([^"\x27]*)\2~i',static function($m){
+            $value=preg_replace('~(?:^|,\s*)viewport-fit\s*=\s*[^,]+~i','',$m[3]);
+            return $m[1].$m[2].rtrim($value," ,").', viewport-fit=cover'.$m[2];
+        },$tag,-1,$count);
+        if($count!==1)throw new RuntimeException('Viewport content missing');
+        $head=str_replace($tag,$new,$head);
+    }
+    $insert=[];
+    foreach(['theme-color'=>'#ffffff','apple-mobile-web-app-capable'=>'yes','apple-mobile-web-app-status-bar-style'=>'default'] as $name=>$value){
+        $n=preg_match_all('~<meta\b[^>]*\bname\s*=\s*["\x27]'.preg_quote($name,'~').'["\x27][^>]*>~i',$head);
+        if($n>1)throw new RuntimeException('Duplicate meta '.$name);
+        if(!$n)$insert[]='<meta name="'.$name.'" content="'.$value.'">';
+    }
+    foreach(['manifest'=>'/portal.webmanifest','apple-touch-icon'=>'/assets/branding/iworks-favicon-180.png'] as $rel=>$href){
+        $n=preg_match_all('~<link\b[^>]*\brel\s*=\s*["\x27]'.preg_quote($rel,'~').'["\x27][^>]*>~i',$head,$matches);
+        if($rel==='manifest'&&$n>1)throw new RuntimeException('Duplicate manifest');
+        if($rel==='manifest'&&$n===1&&!str_contains($matches[0][0],$href))throw new RuntimeException('Different manifest already configured');
+        if(!$n)$insert[]='<link rel="'.$rel.'" href="'.$href.'">';
+    }
+    $launcher=$one('~<script\b[^>]*\bsrc\s*=\s*["\x27](?:/)?assets/js/suite-launcher\.js(?:\?v=[0-9]+)?["\x27][^>]*>\s*</script>~i','suite launcher script');
+    $head=str_replace($launcher[0],preg_replace('~suite-launcher\.js(?:\?v=[0-9]+)?~','suite-launcher.js?v=3',$launcher[0]),$head);
+    foreach(['assets/css/suite-phone.css'=>'<link rel="stylesheet" href="assets/css/suite-phone.css?v=1">','assets/js/suite-install.js'=>'<script src="assets/js/suite-install.js?v=1" defer></script>'] as $asset=>$markup){
+        $n=substr_count($head,$asset);
+        if($n>1||($n===1&&!str_contains($head,$asset.'?v=1')))throw new RuntimeException('Conflicting asset '.$asset);
+        if(!$n)$insert[]=$markup;
+    }
+    if(!str_contains($head,'portal-transition-head.php')||!str_contains($body,'mobile-suite-nav.php')||!str_contains($body,'suite-launcher.php'))throw new RuntimeException('Required existing suite integration missing');
+    if($insert)$head=rtrim($head)."\n  ".implode("\n  ",$insert)."\n";
+    if(file_put_contents($file,$head.'</head>'.$body)===false)throw new RuntimeException('Staging write failed');
+    echo "PASS: targeted header reconciliation; existing branding and navigation preserved\n";
+}catch(Throwable $e){fwrite(STDERR,"BLOCK: header reconciliation: ".$e->getMessage()."\n");exit(3);}
+PHP
+   "$PHP" -d display_errors=stderr "$WORK/patch-header.php" "$WORK/stage/$f";;
   *)
    [[ -f "$ROOT/$f" ]] || exit 3
    cp "$ROOT/$f" "$WORK/stage/$f"
