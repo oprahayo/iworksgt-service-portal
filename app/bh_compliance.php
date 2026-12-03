@@ -13,10 +13,16 @@ function iw_bh_compliance_revision(array $company):string {
 }
 function iw_bh_compliance_detail(array $admin,array $company):array {
     iw_bh_review_admin($admin);$id=(int)$company['id'];
-    return ['rows'=>db_all('SELECT * FROM bh_obligations WHERE company_id=:id ORDER BY filing_year DESC',['id'=>$id]),
+    $pdo=db();$pdo->beginTransaction();
+    try{
+    $company=db_one('SELECT * FROM bh_companies WHERE id=:id FOR UPDATE',['id'=>$id]);
+    if(!$company)throw new RuntimeException('Business not found.',404);
+    $result=['rows'=>db_all('SELECT * FROM bh_obligations WHERE company_id=:id ORDER BY filing_year DESC',['id'=>$id]),
         'evidence'=>db_all("SELECT id,original_name,obligation_id FROM bh_documents WHERE company_id=:id AND kind='annual_return' ORDER BY id DESC",['id'=>$id]),
         'history'=>db_all("SELECT actor_id,detail,created_at FROM bh_events WHERE company_id=:id AND event_key LIKE 'compliance:%' ORDER BY id DESC LIMIT 50",['id'=>$id]),
         'revision'=>iw_bh_compliance_revision($company)];
+    $pdo->commit();return $result;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 function iw_bh_compliance_lock(array $admin,int $id,string $revision):array {
     iw_bh_review_admin($admin);
