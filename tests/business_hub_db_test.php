@@ -287,6 +287,11 @@ echo "PASS: new template defaults persist without changing earlier issued snapsh
 require dirname(__DIR__).'/app/bh_verification.php';
 db_execute('CREATE TABLE IF NOT EXISTS users (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(200) NOT NULL, email VARCHAR(254) NOT NULL)');
 db_execute("INSERT INTO users (id,full_name,email) VALUES (101,'Example client','client@example.invalid'),(102,'Another client','other@example.invalid')");
+db_execute('CREATE TABLE bh_test_notices (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,message TEXT,target_url VARCHAR(200))');
+function notify_roles(array $roles,string $title,string $message,string $targetUrl=''):void {
+    bh_assert($roles===['admin'],'Unexpected verification notification recipients');
+    create_notification(1001,$title,$message,$targetUrl);
+}
 $admin=['role'=>'admin','id'=>1001];
 $staff=['role'=>'agent','id'=>1002];
 $reviewId=iw_bh_add_company($one,array_replace($input,['registration_number'=>'RC987654']));
@@ -306,17 +311,23 @@ $detail=iw_bh_review_detail($admin,$reviewId);
 db_execute("INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size) VALUES (:id,101,'other',:storage,'authority.pdf','application/pdf',100)",['id'=>$reviewId,'storage'=>str_repeat('c',48).'.pdf']);
 try{iw_bh_review_decide($admin,$reviewId,'verified','Checked',$detail['revision'],true);throw new LogicException('Stale evidence accepted');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale review guard');}
 $detail=iw_bh_review_detail($admin,$reviewId);
-iw_bh_review_decide($admin,$reviewId,'verified','Registration and authority checked.',$detail['revision'],true);
+iw_bh_review_decide($admin,$reviewId,'verified','',$detail['revision'],true);
 $verified=iw_bh_company($one,$reviewId);
 bh_assert($verified['review_state']==='verified'&&(int)$verified['verified_by']===1001&&$verified['verified_at']!==null,'Approval metadata');
 bh_assert(iw_bh_portfolio_state($verified,[],bh_inv_today())==='unverified','Identity approval must not certify compliance');
 bh_assert(count(iw_bh_review_detail($admin,$reviewId)['history'])===4,'Audit history');
-echo "PASS: business verification workflow, admin authorization, stale evidence and independent compliance status.\n";
+$verificationNotices=db_all('SELECT * FROM bh_test_notices ORDER BY id');
+bh_assert(count($verificationNotices)===4,'Duplicate or missing verification notices');
+bh_assert(array_map('intval',array_column($verificationNotices,'user_id'))===[1001,101,1001,101],'Verification recipient isolation');
+bh_assert($verificationNotices[0]['target_url']==='admin-business-hub.php?id='.$reviewId&&$verificationNotices[3]['target_url']==='business-hub.php?id='.$reviewId,'Incorrect verification links');
+bh_assert(iw_bh_review_detail($admin,$reviewId)['history'][0]['detail']==='Registration and authority evidence checked.','Automatic approval audit missing');
+db_execute('DELETE FROM bh_test_notices');
+echo "PASS: comment-free approval, notification recipients, duplicate prevention, automatic audit and existing verification guards.\n";
 
 require dirname(__DIR__).'/app/bh_compliance.php';
 // Isolated notification adapter: verify correct recipient and transaction,
  // without triggering configured email or push delivery.
-db_execute('CREATE TABLE bh_test_notices (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,message TEXT,target_url VARCHAR(200))');
+
 function create_notification(int $userId,string $title,string $message,string $targetUrl=''):void {
     if(!db()->inTransaction())throw new LogicException('Notification outside transaction');
     db_execute('INSERT INTO bh_test_notices (user_id,message,target_url) VALUES (:id,:msg,:url)',['id'=>$userId,'msg'=>$message,'url'=>$targetUrl]);
