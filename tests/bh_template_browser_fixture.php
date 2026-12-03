@@ -11,6 +11,24 @@ $pilot=true;$wid=1;$tab='branding';$taxProfiles=[];
 $ws=['id'=>1,'name'=>'Example business','template'=>'professional','accent_color'=>'#EA580C','default_term'=>15,'tax_mode'=>'none','tax_bps'=>0];
 $today='2026-12-02';$draft=null;$customers=[['id'=>1,'name'=>'Example customer','phone'=>'','email'=>'','billing_address'=>'Example billing address']];$items=[['id'=>1,'name'=>'Logo design','unit_minor'=>6000000,'detail'=>'Corporate logo','kind'=>'service']];
 if(($_GET['editor']??'')==='1')$tab='editor';
+if(($_GET['register']??'')==='invoice')$tab='invoices';
+if(($_GET['register']??'')==='estimate')$tab='estimates';
+$dt=new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos'));
+$past=$dt->modify('-10 days')->format('Y-m-d');$next=$dt->modify('+10 days')->format('Y-m-d');
+$drafts=[
+ ['id'=>1,'customer_name'=>'Alpha Ltd','issue_on'=>$past,'due_on'=>$past,'total_minor'=>6000000,'paid_minor'=>1000000,'issued_id'=>11,'invoice_number'=>'INV-001'],
+ ['id'=>2,'customer_name'=>'Beta Ltd','issue_on'=>$dt->format('Y-m-d'),'due_on'=>$next,'total_minor'=>2000000,'paid_minor'=>0,'issued_id'=>12,'invoice_number'=>'INV-002'],
+ ['id'=>3,'customer_name'=>'Gamma Ltd','issue_on'=>$past,'due_on'=>$next,'total_minor'=>3000000,'paid_minor'=>0,'issued_id'=>null,'invoice_number'=>null],
+ ['id'=>4,'customer_name'=>'Delta Ltd','issue_on'=>$past,'due_on'=>$past,'total_minor'=>1000000,'paid_minor'=>1000000,'issued_id'=>14,'invoice_number'=>'INV-004']
+];
+$estimates=[
+ ['id'=>1,'customer_name'=>'Alpha Ltd','issue_on'=>$past,'due_on'=>$next,'total_minor'=>6000000,'finalized_id'=>21,'estimate_number'=>'EST-001','converted_draft_id'=>0],
+ ['id'=>2,'customer_name'=>'Beta Ltd','issue_on'=>$past,'due_on'=>$past,'total_minor'=>2000000,'finalized_id'=>22,'estimate_number'=>'EST-002','converted_draft_id'=>0],
+ ['id'=>3,'customer_name'=>'Gamma Ltd','issue_on'=>$past,'due_on'=>$past,'total_minor'=>3000000,'finalized_id'=>null,'estimate_number'=>null,'converted_draft_id'=>0],
+ ['id'=>4,'customer_name'=>'Delta Ltd','issue_on'=>$past,'due_on'=>$past,'total_minor'=>1000000,'finalized_id'=>24,'estimate_number'=>'EST-004','converted_draft_id'=>4]
+];
+$salesSeries=[['label'=>'Nov','invoiced'=>6000000,'received'=>1000000]];
+
 $workspaces=[$ws];$companies=[['id'=>17,'name'=>'Example registered company']];
 if(($_GET['setup']??'')==='1'){$ws=null;$wid=0;}
 if(($_GET['shell']??'')==='1'){
