@@ -27,14 +27,13 @@ $clientLogo = logo_path();
     <link rel="stylesheet" href="assets/css/customer-focused-checkout.css?v=20261113-catalog2">
   <?php endif; ?>
   <link rel="stylesheet" href="assets/css/iworks-responsive-logo.css?v=20261113-logo1">
-  <?php require __DIR__ . '/portal-transition-head.php'; ?>
   <style id="iwPortalMobileLayout"><?php if(is_readable(__DIR__.'/../../assets/css/portal-mobile-workspace.css')) readfile(__DIR__.'/../../assets/css/portal-mobile-workspace.css'); ?></style>
   <link rel="stylesheet" href="assets/css/suite-launcher.css?v=1">
-  <script src="assets/js/suite-launcher.js?v=1" defer></script>
+  <link rel="stylesheet" href="assets/css/mobile-suite.css?v=1">
+  <script src="assets/js/suite-launcher.js?v=2" defer></script>
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
 <body class="portal-authenticated iw-client-page <?= e($pageBodyClass ?? '') ?>">
-<?php require __DIR__ . '/portal-transition-overlay.php'; ?>
 <div class="portal-layout iw-client-layout">
   <aside class="portal-sidebar iw-client-sidebar" id="portalSidebar" aria-label="Customer navigation">
     <div class="iw-client-side-brand">
@@ -71,6 +70,7 @@ $clientLogo = logo_path();
         <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
+    <?php require __DIR__ . '/mobile-suite-nav.php'; ?>
     <main class="portal-content iw-client-content" id="main-content">
       <?php if ($msg = flash('success')): ?><div class="alert alert-success" role="status"><?= e($msg) ?></div><?php endif; ?>
       <?php if ($msg = flash('error')): ?><div class="alert alert-danger" role="alert"><?= e($msg) ?></div><?php endif; ?>
