@@ -2,3 +2,17 @@
 @media(min-width:1000px){.iw-client-page .bh-sales-workspace>.bh-inv-tabs{display:none}}
 @media(max-width:1050px){.bh-register-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-register-table th,.bh-register-table td{padding:9px 5px}.bh-register-table{font-size:12px}.bh-register-action-group{gap:4px}}
 @media(max-width:1050px){.bh-register-summary{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:10px;margin-bottom:14px}.bh-register-summary>div:last-child{grid-column:1/-1;border-top:1px solid #e5e7eb;padding-top:8px}.bh-register-summary strong{font-size:17px}.bh-register-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-register-filters label:last-child{grid-column:1/-1}.bh-register-filters .form-control,.bh-register-filters .form-select{min-height:44px;font-size:16px}.bh-register-groups{margin:12px 0}.bh-register-groups button{padding:8px 9px;min-height:44px;font-size:12px}.bh-register-table,.bh-register-table tbody{display:block;width:100%}.bh-register-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.bh-register-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:11px;border:1px solid #e3e7ed;border-radius:10px;margin:0 0 8px;background:var(--bs-body-bg,#fff)}.bh-register-table td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}.bh-register-table td[data-cell=customer]{grid-row:1;grid-column:1;font-size:14px;font-weight:650}.bh-register-table td[data-cell=amount]{grid-row:1;grid-column:2;font-size:15px}.bh-register-table td[data-cell=status]{grid-row:2;grid-column:1}.bh-register-table td[data-cell=due]{grid-row:2;grid-column:2;text-align:right;font-size:12px}.bh-register-table td[data-cell=date]{grid-column:1;color:#68717c;font-size:11px}.bh-register-table td[data-cell=number]{grid-column:2;text-align:right;font-size:11px;color:#68717c}.bh-register-table td[data-cell=actions]{grid-column:1/-1;border-top:1px solid #e5e7eb;padding-top:6px}.bh-register-menu summary{width:44px;height:44px}.bh-register-action-group>a{padding:10px 4px}.bh-register-menu-content a,.bh-register-menu-content button{min-height:44px}.bh-register-money strong{white-space:normal}.bh-register-status{font-size:11px}}
+
+/* Business Hub owns all business tools, including Sales & Payments. */
+.iw-client-menu .iw-business-nav{margin:0;border:0;min-width:0}
+.iw-business-nav>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:10px 13px 10px 16px;min-height:46px;color:#344054;font-weight:650;font-size:13px;border-radius:6px;cursor:pointer}
+.iw-business-nav>summary::-webkit-details-marker{display:none}
+.iw-business-nav>summary .bi-chevron-down{margin-left:auto;font-size:12px}
+.iw-business-nav[open]>summary .bi-chevron-down{transform:rotate(180deg)}
+.iw-business-nav>summary:hover{background:#f9f9fa}
+.iw-client-menu .iw-business-nav>.iw-business-overview{padding:9px 10px 9px 27px;min-height:40px;font-size:12px}
+.iw-client-menu .iw-business-nav>.iw-sales-nav{margin:2px 0 3px 15px;border-left:1px solid #e6e9ed;padding-left:4px}
+.iw-business-nav>.iw-sales-nav>summary{padding-left:9px;min-height:40px;font-size:12px;gap:7px}
+.iw-client-menu .iw-business-nav .iw-sales-nav a{padding-left:26px;min-height:35px}
+.iw-business-nav summary:focus-visible{outline:2px solid #c64e0a;outline-offset:-2px}
+@media(max-width:767px){.iw-client-menu .iw-business-nav .iw-sales-nav a,.iw-client-menu .iw-business-nav>.iw-business-overview,.iw-business-nav>.iw-sales-nav>summary{min-height:44px}}
