@@ -361,3 +361,29 @@ $notices=db_all('SELECT * FROM bh_test_notices');
 bh_assert(count($notices)===4,'Duplicate or missing notices');
 foreach($notices as $notice)bh_assert((int)$notice['user_id']===101&&$notice['target_url']==='business-hub.php?id='.$reviewId,'Incorrect notice recipient');
 echo "PASS: compliance records, evidence ownership, history confirmation, stale edits and notification transaction.\n";
+
+require dirname(__DIR__).'/app/bh_deadline_reminders.php';
+db_execute("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'client', ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'active', ADD COLUMN account_state VARCHAR(20) NOT NULL DEFAULT 'active', ADD COLUMN deleted_at DATETIME NULL");
+db_execute('DELETE FROM bh_test_notices');
+$reminderToday='2031-01-01';
+$setReminder=static function(int $company,int $year,string $due,string $state='outstanding',bool $verified=true):void {
+    db_execute('INSERT INTO bh_obligations (company_id,filing_year,due_on,state,verified_by,verified_at,deadline_source) VALUES (:id,:year,:due,:state,:actor,:at,:source) ON DUPLICATE KEY UPDATE due_on=VALUES(due_on),state=VALUES(state),verified_by=VALUES(verified_by),verified_at=VALUES(verified_at),deadline_source=VALUES(deadline_source)', ['id'=>$company,'year'=>$year,'due'=>$due,'state'=>$state,'actor'=>$verified?1001:null,'at'=>$verified?'2030-12-01 00:00:00':null,'source'=>'Synthetic test evidence']);
+};
+$setReminder($reviewId,2025,'2031-03-02'); // exactly 60 days
+$setReminder($reviewId,2026,'2031-03-03'); // 61 days
+$setReminder($reviewId,2027,'2031-01-01','filed');
+$setReminder($reviewId,2028,'2031-01-02','outstanding',false);
+$setReminder($reviewId,2029,'2030-12-31');
+$setReminder($reviewId,2030,'2031-01-05','processing');
+bh_assert(iw_bh_reminders_run($reminderToday,false)['eligible']===1,'60 day boundary or eligibility');
+bh_assert(count(db_all('SELECT * FROM bh_test_notices'))===0,'Dry-run sent notices');
+db_execute("UPDATE users SET account_state='restricted' WHERE id=101");
+bh_assert(iw_bh_reminders_run($reminderToday,true)['sent']===0,'Restricted account received reminder');
+db_execute("UPDATE users SET account_state='active' WHERE id=101");
+bh_assert(iw_bh_reminders_run($reminderToday,true)['sent']===1,'Reminder not sent');
+bh_assert(iw_bh_reminders_run($reminderToday,true)['sent']===0,'Duplicate reminder');
+$notices=db_all('SELECT * FROM bh_test_notices');
+bh_assert(count($notices)===1&&(int)$notices[0]['user_id']===101&&$notices[0]['target_url']==='business-hub.php?id='.$reviewId,'Reminder recipient/link');
+$setReminder($reviewId,2025,'2031-03-01');
+bh_assert(iw_bh_reminders_run($reminderToday,true)['sent']===1,'Changed confirmed deadline not recognized');
+echo "PASS: confirmed deadline reminders, boundary, no duplicates, inactive-account restriction and dry-run.\n";
