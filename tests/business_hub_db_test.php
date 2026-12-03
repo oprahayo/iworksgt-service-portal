@@ -3,7 +3,7 @@ declare(strict_types=1);
 // This test may only run against its isolated disposable database, never app/config.php.
 if (PHP_SAPI!=='cli' || getenv('BH_TEST_DB')!=='business_hub_test') exit(2);
 function app_config(): array {
-    return ['db'=>['host'=>'127.0.0.1','port'=>3306,'name'=>'business_hub_test','user'=>'bh_test','pass'=>(string)getenv('BH_TEST_PASSWORD')]];
+    return ['files'=>['business_hub_private_dir'=>(string)getenv('BH_TEST_STORAGE')],'db'=>['host'=>'127.0.0.1','port'=>3306,'name'=>'business_hub_test','user'=>'bh_test','pass'=>(string)getenv('BH_TEST_PASSWORD')]];
 }
 function iworks_schema_mutation_allowed(): bool { return true; }
 function schema_table_exists(string $table): bool {
@@ -312,3 +312,41 @@ bh_assert($verified['review_state']==='verified'&&(int)$verified['verified_by']=
 bh_assert(iw_bh_portfolio_state($verified,[],bh_inv_today())==='unverified','Identity approval must not certify compliance');
 bh_assert(count(iw_bh_review_detail($admin,$reviewId)['history'])===4,'Audit history');
 echo "PASS: business verification workflow, admin authorization, stale evidence and independent compliance status.\n";
+
+require dirname(__DIR__).'/app/bh_compliance.php';
+// Isolated notification adapter: verify correct recipient and transaction,
+ // without triggering configured email or push delivery.
+db_execute('CREATE TABLE bh_test_notices (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,message TEXT,target_url VARCHAR(200))');
+function create_notification(int $userId,string $title,string $message,string $targetUrl=''):void {
+    if(!db()->inTransaction())throw new LogicException('Notification outside transaction');
+    db_execute('INSERT INTO bh_test_notices (user_id,message,target_url) VALUES (:id,:msg,:url)',['id'=>$userId,'msg'=>$message,'url'=>$targetUrl]);
+}
+$private=sys_get_temp_dir().'/bh-compliance-'.bin2hex(random_bytes(12));
+mkdir($private,0700);putenv('BH_TEST_STORAGE='.$private);
+$key=str_repeat('d',48).'.pdf';file_put_contents($private.'/'.$key,"%PDF-1.4\nSynthetic test fixture\n");chmod($private.'/'.$key,0600);
+register_shutdown_function(static function()use($private,$key){@unlink($private.'/'.$key);@rmdir($private);});
+db_execute("INSERT INTO bh_documents (company_id,uploaded_by,kind,storage_key,original_name,mime,byte_size) VALUES (:id,101,'annual_return',:storage,'filing.pdf','application/pdf',32)",['id'=>$reviewId,'storage'=>$key]);
+$evidenceId=db_last_id();
+$rev=static fn()=>iw_bh_compliance_revision(iw_bh_company($one,$reviewId));
+$filing=['filing_year'=>'2025','state'=>'outstanding','due_on'=>'2026-01-15','source'=>'Reviewed registry record','confirmed'=>'1','revision'=>$rev()];
+try{iw_bh_compliance_save($one,$reviewId,$filing);throw new LogicException('Client changed filing');}catch(RuntimeException $e){bh_assert($e->getCode()===403,'Admin guard');}
+try{iw_bh_compliance_save($admin,$reviewId,array_replace($filing,['due_on'=>'']));throw new LogicException('Unconfirmed deadline');}catch(InvalidArgumentException $e){}
+iw_bh_compliance_save($admin,$reviewId,$filing);
+try{iw_bh_compliance_save($admin,$reviewId,$filing);throw new LogicException('Stale update');}catch(RuntimeException $e){bh_assert($e->getCode()===409,'Stale filing guard');}
+$rows=iw_bh_obligations($one,$reviewId);
+bh_assert(count($rows)===1&&iw_bh_obligation_state($rows[0],'2026-12-03')==='overdue','Confirmed outstanding state');
+$pay=array_replace($filing,['state'=>'filed','filed_on'=>'2026-11-30','evidence_id'=>$evidenceId,'revision'=>$rev()]);
+try{iw_bh_compliance_save($admin,$reviewId,array_replace($pay,['evidence_id'=>0]));throw new LogicException('Filed without evidence');}catch(InvalidArgumentException $e){}
+iw_bh_compliance_save($admin,$reviewId,$pay);
+bh_assert((int)db_one('SELECT obligation_id FROM bh_documents WHERE id=:id',['id'=>$evidenceId])['obligation_id']===(int)$rows[0]['id'],'Evidence not linked');
+try{iw_bh_compliance_save($admin,$reviewId,array_replace($pay,['filing_year'=>'2024','revision'=>$rev()]));throw new LogicException('Reused evidence');}catch(InvalidArgumentException $e){}
+iw_bh_compliance_confirm_history($admin,$reviewId,$rev(),true);
+bh_assert(iw_bh_portfolio_state(iw_bh_company($one,$reviewId),iw_bh_obligations($one,$reviewId),'2026-12-03')==='up_to_date','History confirmation');
+iw_bh_compliance_confirm_history($admin,$reviewId,$rev(),true);
+iw_bh_compliance_save($admin,$reviewId,array_replace($filing,['filing_year'=>'2026','state'=>'unknown','due_on'=>'','revision'=>$rev()]));
+bh_assert(iw_bh_company($one,$reviewId)['history_verified_at']===null,'Changed history not invalidated');
+try{iw_bh_compliance_confirm_history($admin,$reviewId,$rev(),true);throw new LogicException('Unconfirmed year accepted');}catch(InvalidArgumentException $e){}
+$notices=db_all('SELECT * FROM bh_test_notices');
+bh_assert(count($notices)===4,'Duplicate or missing notices');
+foreach($notices as $notice)bh_assert((int)$notice['user_id']===101&&$notice['target_url']==='business-hub.php?id='.$reviewId,'Incorrect notice recipient');
+echo "PASS: compliance records, evidence ownership, history confirmation, stale edits and notification transaction.\n";
