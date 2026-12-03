@@ -4,13 +4,14 @@ import path from 'node:path';
 const browser=await chromium.launch();
 try{
 const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844},serviceWorkers:'block'});
-await page.route('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',r=>r.fulfill({path:path.resolve('node_modules/bootstrap/dist/css/bootstrap.min.css'),contentType:'text/css'}));
 await page.route('https://**',r=>r.abort());
+await page.route('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',r=>r.fulfill({path:path.resolve('node_modules/bootstrap/dist/css/bootstrap.min.css'),contentType:'text/css'}));
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const base='http://127.0.0.1:8098/tests/bh_template_browser_fixture.php?shell=1';
 for(const width of [320,360,390,430]){
  await page.setViewportSize({width,height:780});
  await page.goto(base+'&editor=1');
+ await page.evaluate(()=>localStorage.clear());await page.reload();
  const panel=page.locator('#iwSuitePanel'),nav=page.locator('.iw-mobile-tabs');
  assert.equal(await nav.isVisible(),true);
  await nav.locator('[data-iw-open-apps]').tap();
