@@ -19,6 +19,8 @@ for f in "${files[@]}" views/partials/mobile-suite-nav.php assets/css/mobile-sui
  git show "$BASE:$f" > "$ROOT/$f"
 done
 git show "$OLD:assets/css/suite-motion.css" > "$ROOT/assets/css/suite-motion.css"
+# Simulate a live header with missing PWA tags and nearby branding metadata.
+sed -i '/rel="manifest"/d; /rel="apple-touch-icon"/d; s/initial-scale=1/initial-scale=1.0/; /name="robots"/a\  <meta name="theme-color" content="#EA580C">' "$ROOT/views/partials/client-header.php"
 printf '\n<?php /* local custom marker */ ?>\n' >> "$ROOT/views/partials/client-header.php"
 cat > "$TEMP/bin/curl" <<'MOCK'
 #!/usr/bin/env bash
@@ -47,11 +49,17 @@ bash scripts/deploy_suite_phone.sh --check
 bash scripts/deploy_suite_phone.sh --apply
 cmp "$ROOT/assets/css/suite-motion.css" <(git show "$TARGET:assets/css/suite-motion.css")
 grep -Fq 'local custom marker' "$ROOT/views/partials/client-header.php"
+grep -Fq 'initial-scale=1.0, viewport-fit=cover' "$ROOT/views/partials/client-header.php"
+grep -Fq 'name="theme-color" content="#EA580C"' "$ROOT/views/partials/client-header.php"
+grep -Fq 'href="/portal.webmanifest"' "$ROOT/views/partials/client-header.php"
+[[ $(grep -c 'name="theme-color"' "$ROOT/views/partials/client-header.php") == 1 ]]
 for f in "${files[@]}" assets/css/suite-phone.css assets/js/suite-install.js; do
  [[ "$f" == views/partials/client-header.php ]] || cmp "$ROOT/$f" <(git show "$TARGET:$f")
 done
+cp "$ROOT/views/partials/client-header.php" "$TEMP/installed-header.php"
 bash scripts/deploy_suite_phone.sh --check
 bash scripts/deploy_suite_phone.sh --apply
+cmp "$ROOT/views/partials/client-header.php" "$TEMP/installed-header.php"
 printf '\n/* unrelated custom stylesheet */\n' >> "$ROOT/assets/css/suite-phone.css"
 cp "$ROOT/assets/css/suite-phone.css" "$TEMP/custom.css"
 if bash scripts/deploy_suite_phone.sh --apply; then echo 'FAIL: custom conflict accepted';exit 1;fi
