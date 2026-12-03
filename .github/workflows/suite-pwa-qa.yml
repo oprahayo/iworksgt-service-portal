@@ -1,0 +1,33 @@
+name: iWorks PWA installation
+on:
+  push:
+    branches:
+      - fix/suite-installable-app
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - run: |
+          php -l views/partials/client-header.php
+          php -l views/partials/header.php
+          node --check assets/js/suite-install.js
+          node --check portal-sw.js
+          bash -n scripts/deploy_suite_pwa.sh
+          python3 tests/suite_pwa_contract_test.py
+          bash tests/suite_pwa_installer_test.sh
+      - run: |
+          npm install --no-save playwright@1.51.1 bootstrap@5.3.3
+          npx playwright install --with-deps chromium
+          mkdir -p test-results
+          php -S 127.0.0.1:8098 >/tmp/suite-fixture.log 2>&1 &
+          for n in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/suite_launcher_fixture.php >/dev/null && break; sleep 1; done
+          node tests/suite_launcher_browser_test.mjs
+          node tests/suite_phone_browser_test.mjs
