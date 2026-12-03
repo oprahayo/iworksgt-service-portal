@@ -19,6 +19,8 @@ for f in "${files[@]}" views/partials/mobile-suite-nav.php assets/css/mobile-sui
  git show "$BASE:$f" > "$ROOT/$f"
 done
 git show "$OLD:assets/css/suite-motion.css" > "$ROOT/assets/css/suite-motion.css"
+deps=(views/partials/mobile-suite-nav.php assets/css/mobile-suite.css portal.webmanifest portal-sw.js)
+for dep in "${deps[@]}"; do rm "$ROOT/$dep"; done
 # Simulate a live header with missing PWA tags and nearby branding metadata.
 sed -i '/rel="manifest"/d; /rel="apple-touch-icon"/d; s/initial-scale=1/initial-scale=1.0/; /name="robots"/a\  <meta name="theme-color" content="#EA580C">' "$ROOT/views/partials/client-header.php"
 printf '\n<?php /* local custom marker */ ?>\n' >> "$ROOT/views/partials/client-header.php"
@@ -46,7 +48,12 @@ chmod +x "$TEMP/bin/curl"
 export PATH="$TEMP/bin:$PATH"
 bash scripts/deploy_suite_phone.sh --check
 [[ ! -e "$ROOT/assets/css/suite-phone.css" ]]
+for dep in "${deps[@]}"; do [[ ! -e "$ROOT/$dep" ]]; done
 bash scripts/deploy_suite_phone.sh --apply
+for dep in "${deps[@]}"; do cmp "$ROOT/$dep" <(git show "$TARGET:$dep"); done
+echo 'PASS: missing dependencies restored and dry run remained read-only'
+printf '\n/* existing mobile customization */\n' >> "$ROOT/assets/css/mobile-suite.css"
+cp "$ROOT/assets/css/mobile-suite.css" "$TEMP/existing-mobile.css"
 cmp "$ROOT/assets/css/suite-motion.css" <(git show "$TARGET:assets/css/suite-motion.css")
 grep -Fq 'local custom marker' "$ROOT/views/partials/client-header.php"
 grep -Fq 'initial-scale=1.0, viewport-fit=cover' "$ROOT/views/partials/client-header.php"
@@ -60,6 +67,7 @@ cp "$ROOT/views/partials/client-header.php" "$TEMP/installed-header.php"
 bash scripts/deploy_suite_phone.sh --check
 bash scripts/deploy_suite_phone.sh --apply
 cmp "$ROOT/views/partials/client-header.php" "$TEMP/installed-header.php"
+cmp "$ROOT/assets/css/mobile-suite.css" "$TEMP/existing-mobile.css"
 printf '\n/* unrelated custom stylesheet */\n' >> "$ROOT/assets/css/suite-phone.css"
 cp "$ROOT/assets/css/suite-phone.css" "$TEMP/custom.css"
 if bash scripts/deploy_suite_phone.sh --apply; then echo 'FAIL: custom conflict accepted';exit 1;fi
