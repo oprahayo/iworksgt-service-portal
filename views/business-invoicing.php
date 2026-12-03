@@ -5,7 +5,7 @@ $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
 <link rel="stylesheet" href="assets/css/bh-invoicing.css?v=15">
-<link rel="stylesheet" href="assets/css/bh-sales-register.css?v=1">
+<link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">
 <div class="bh-inv bh-sales-workspace">
 <div class="bh-inv-head"><div><a class="small text-decoration-none" href="business-hub.php"><i class="bi bi-arrow-left"></i> Business Hub</a><h1><?= e($tab==='invoices'?'Invoices':($tab==='estimates'?'Estimates':'Invoicing')) ?></h1></div>
 <?php if($ws): ?><form method="get" class="bh-switch"><label for="bhWorkspace" class="visually-hidden">Business workspace</label><?php if(isset($tabs[$tab])): ?><input type="hidden" name="tab" value="<?= e($tab) ?>"><?php endif; ?><select class="form-select" id="bhWorkspace" name="workspace" onchange="this.form.submit()"><?php foreach($workspaces as $w): ?><option value="<?= (int)$w['id'] ?>" <?= (int)$w['id']===$wid?'selected':'' ?>><?= e($w['name']) ?></option><?php endforeach; ?></select><noscript><button>Switch</button></noscript></form><a class="btn btn-sm btn-outline-secondary" href="business-invoicing.php?setup=1"><i class="bi bi-plus-lg"></i> Business</a><?php if($pilot&&in_array($tab,['invoices','estimates'],true)): ?><a class="btn bh-primary" href="<?= e(bh_inv_link($wid,$tab==='estimates'?'estimate_editor':'editor')) ?>"><i class="bi bi-plus"></i> <?= $tab==='estimates'?'Create estimate':'Create invoice' ?></a><?php endif; ?><?php endif; ?></div>
