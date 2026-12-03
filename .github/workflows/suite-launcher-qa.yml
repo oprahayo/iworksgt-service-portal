@@ -16,6 +16,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          extensions: pdo_mysql, mbstring
       - run: |
           php -l views/partials/client-header.php
           php -l views/partials/footer.php
@@ -30,6 +31,8 @@ jobs:
           if [ -f scripts/deploy_suite_phone.sh ]; then bash -n scripts/deploy_suite_phone.sh; fi
           bash -n scripts/deploy_suite_launcher.sh
           wc -c assets/css/suite-launcher.css assets/js/suite-launcher.js views/partials/suite-launcher.php views/partials/suite-app-tile.php
+      - run: |
+          if [ -f tests/suite_phone_installer_test.sh ]; then bash tests/suite_phone_installer_test.sh; fi
       - run: |
           npm install --no-save playwright@1.51.1 bootstrap@5.3.3
           npx playwright install --with-deps chromium
