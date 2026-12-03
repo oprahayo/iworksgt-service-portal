@@ -13,4 +13,18 @@ $today='2026-12-02';$draft=null;$customers=[['id'=>1,'name'=>'Example customer',
 if(($_GET['editor']??'')==='1')$tab='editor';
 $workspaces=[$ws];$companies=[['id'=>17,'name'=>'Example registered company']];
 if(($_GET['setup']??'')==='1'){$ws=null;$wid=0;}
+if(($_GET['shell']??'')==='1'){
+ $user=['id'=>1,'full_name'=>'Synthetic customer','role'=>'client'];$title='Fixture';$_GET['page']='business_hub';
+ function url($p){return '/index.php?page='.rawurlencode($p);}
+ function logo_path(){return '/assets/branding/iworks-compact.svg';}
+ function favicon_path(){return '/assets/branding/iworks-favicon.svg';}
+ function iworks_official_favicon_active(){return true;}
+ function iworks_official_favicon_url($p='iworks-favicon.svg'){return '/assets/branding/'.$p;}
+ function portal_absolute_url($p){return '/'.ltrim($p,'/');}
+ function public_url($p){return '/';}
+ function flash($type){return null;}
+ ob_start();require __DIR__.'/../views/partials/client-header.php';$head=ob_get_clean();echo str_replace('<head>','<head><base href="/">',$head);
+ require __DIR__.'/../views/business-invoicing.php';
+ echo '</main></div></div></body></html>';return;
+}
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><style>body{margin:0;padding:8px;font:14px Arial,sans-serif}*{box-sizing:border-box}input,select,button{max-width:100%}.row{display:flex;flex-wrap:wrap;gap:8px}.col-12{width:100%}.col-6{width:47%}.form-control{display:block;width:100%}</style></head><body><?php require __DIR__.'/../views/business-invoicing.php'; ?></body></html>
