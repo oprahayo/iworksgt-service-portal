@@ -10,6 +10,7 @@ on:
       - feature/bh-wave-usability-refinement
       - feature/business-hub-admin-verification
       - feature/business-hub-compliance-review
+      - feature/suite-mobile-notifications
   pull_request:
     paths:
       - 'app/business_hub.php'
