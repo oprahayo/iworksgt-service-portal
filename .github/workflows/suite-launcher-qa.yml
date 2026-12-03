@@ -5,6 +5,7 @@ on:
       - feature/iworks-suite-launcher
       - feature/suite-mobile-notifications
       - feature/suite-motion-graphics
+      - fix/suite-mobile-app-invoicing
 permissions:
   contents: read
 jobs:
@@ -25,15 +26,18 @@ jobs:
           php -l views/partials/suite-app-tile.php
           php -l tests/suite_launcher_fixture.php
           node --check assets/js/suite-launcher.js
+          if [ -f assets/js/suite-install.js ]; then node --check assets/js/suite-install.js; php -l views/business-invoicing.php; php -l tests/bh_template_browser_fixture.php; fi
+          if [ -f scripts/deploy_suite_phone.sh ]; then bash -n scripts/deploy_suite_phone.sh; fi
           bash -n scripts/deploy_suite_launcher.sh
           wc -c assets/css/suite-launcher.css assets/js/suite-launcher.js views/partials/suite-launcher.php views/partials/suite-app-tile.php
       - run: |
-          npm install --no-save playwright@1.51.1
+          npm install --no-save playwright@1.51.1 bootstrap@5.3.3
           npx playwright install --with-deps chromium
           mkdir -p test-results
           php -S 127.0.0.1:8098 >/tmp/suite-fixture.log 2>&1 &
           for n in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/suite_launcher_fixture.php >/dev/null && break; sleep 1; done
           node tests/suite_launcher_browser_test.mjs
+          if [ -f tests/suite_phone_browser_test.mjs ]; then node tests/suite_phone_browser_test.mjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
