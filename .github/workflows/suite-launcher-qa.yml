@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/iworks-suite-launcher
+      - feature/suite-mobile-notifications
 permissions:
   contents: read
 jobs:
@@ -15,6 +16,9 @@ jobs:
           php-version: '8.2'
       - run: |
           php -l views/partials/client-header.php
+          php -l views/partials/footer.php
+          php -l views/partials/mobile-suite-nav.php
+          bash -n scripts/deploy_suite_mobile.sh
           php -l views/partials/suite-launcher.php
           php -l views/partials/suite-app-tile.php
           php -l tests/suite_launcher_fixture.php
