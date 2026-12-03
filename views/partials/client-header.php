@@ -37,7 +37,7 @@ $clientLogo = logo_path();
   <link rel="stylesheet" href="assets/css/suite-phone.css?v=1">
   <script src="assets/js/suite-launcher.js?v=3" defer></script>
   <script src="assets/js/suite-install.js?v=2" defer></script>
-  <link rel="stylesheet" href="assets/css/bh-sales-register.css?v=1">
+  <link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
 <body class="portal-authenticated iw-client-page <?= e($pageBodyClass ?? '') ?>">
@@ -51,7 +51,6 @@ $clientLogo = logo_path();
       <button class="iw-client-nav-close" id="sidebarCloseBtn" aria-label="Close menu" type="button"><i class="bi bi-x-lg"></i></button>
     </div>
     <nav class="iw-client-menu" aria-label="Customer navigation">
-      <a class="<?= $clientRoute === 'business_hub' && !isset($pilot,$tab) ? 'active' : '' ?>" href="business-hub.php"><i class="bi bi-buildings"></i> Business Hub</a>
       <?php require __DIR__.'/sales-sidebar.php'; ?>
       <a class="<?= $clientRoute === 'dashboard' ? 'active' : '' ?>" href="<?= e(url('dashboard')) ?>"><i class="bi bi-plus-square"></i> New application</a>
       <a class="<?= in_array($clientRoute, ['applications','trademark','job','jobs'], true) ? 'active' : '' ?>" href="<?= e(url('applications')) ?>"><i class="bi bi-folder2-open"></i> My services</a>
