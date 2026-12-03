@@ -1,0 +1,31 @@
+/* Shared authenticated portal motion. No navigation interception or loader delay. */
+:root{--iw-motion-fast:120ms;--iw-motion-normal:180ms;--iw-motion-ease:cubic-bezier(.2,.7,.25,1)}
+@view-transition { navigation: auto; }
+@supports (view-transition-name: iw-workspace){
+  .portal-authenticated .portal-content{view-transition-name:iw-workspace}
+  ::view-transition-old(root){animation:none;opacity:0}
+  ::view-transition-new(root){animation:none;mix-blend-mode:normal}
+  ::view-transition-old(iw-workspace){animation:none;opacity:0}
+  ::view-transition-new(iw-workspace){animation:iw-workspace-in var(--iw-motion-fast) ease-out both;mix-blend-mode:normal}
+}
+@keyframes iw-workspace-in{from{opacity:.65}to{opacity:1}}
+@keyframes iw-pop-in{from{opacity:0;transform:translateY(-5px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.portal-authenticated .iw-suite[open] .iw-suite-panel{animation:iw-pop-in var(--iw-motion-normal) var(--iw-motion-ease) both;transform-origin:top right}
+.portal-authenticated .iw-suite-glyph{transition:transform var(--iw-motion-fast) var(--iw-motion-ease);background:linear-gradient(150deg,color-mix(in srgb,var(--iw-suite-color) 7%,white),color-mix(in srgb,var(--iw-suite-color) 17%,white))}
+.portal-authenticated .iw-suite-link:active .iw-suite-glyph{transform:scale(.94)}
+.portal-authenticated .iw-suite-trigger,.portal-authenticated .iw-mobile-tab,.portal-authenticated .bh-hub-tool,.portal-authenticated .bh-hub-business,.portal-authenticated .bhv-row,.portal-authenticated .notification-center-item{transition:background-color var(--iw-motion-fast) ease,border-color var(--iw-motion-fast) ease,color var(--iw-motion-fast) ease}
+.portal-authenticated .iw-mobile-tab i,.portal-authenticated .bh-hub-icon{transition:transform var(--iw-motion-fast) var(--iw-motion-ease)}
+.portal-authenticated .iw-mobile-tab:active i,.portal-authenticated .bh-hub-tool:active .bh-hub-icon{transform:scale(.93)}
+.portal-authenticated .iw-mobile-tab i{display:grid;place-items:center;width:50px;height:29px;padding:0!important;border-radius:10px}
+.portal-authenticated .bhv-illustrated-head{display:flex;align-items:center;gap:12px;min-width:0}
+.portal-authenticated .bhv-illustrated-head img{width:78px;height:64px;flex:none;object-fit:contain}
+.portal-authenticated .bhv-illustrated-head h1{letter-spacing:-.025em}
+.portal-authenticated .bhv-illustrated-head p{max-width:48ch}
+@media(max-width:600px){.portal-authenticated .bhv-illustrated-head img{width:56px;height:49px}.portal-authenticated .bhv-illustrated-head{gap:8px}}
+@media(prefers-reduced-motion:reduce){
+  @view-transition { navigation: none; }
+  .portal-authenticated .portal-content{view-transition-name:none}
+  ::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  .portal-authenticated .iw-suite[open] .iw-suite-panel{animation:none!important}
+  .portal-authenticated .iw-suite-glyph,.portal-authenticated .iw-suite-link,.portal-authenticated .iw-suite-trigger,.portal-authenticated .iw-mobile-tab,.portal-authenticated .iw-mobile-tab i,.portal-authenticated .bh-hub-tool,.portal-authenticated .bh-hub-icon,.portal-authenticated .bh-hub-business,.portal-authenticated .bhv-row,.portal-authenticated .notification-center-item{transition:none!important;transform:none!important}
+}
