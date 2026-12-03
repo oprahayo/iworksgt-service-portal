@@ -4,6 +4,7 @@ on:
     branches:
       - feature/iworks-suite-launcher
       - feature/suite-mobile-notifications
+      - feature/suite-motion-graphics
 permissions:
   contents: read
 jobs:
@@ -19,6 +20,7 @@ jobs:
           php -l views/partials/footer.php
           php -l views/partials/mobile-suite-nav.php
           bash -n scripts/deploy_suite_mobile.sh
+          if [ -f scripts/deploy_suite_motion.sh ]; then bash -n scripts/deploy_suite_motion.sh; php -l views/partials/portal-transition-head.php; php -l views/partials/portal-transition-overlay.php; php -l views/admin-business-hub.php; wc -c assets/css/suite-motion.css assets/branding/suite-compliance.svg; fi
           php -l views/partials/suite-launcher.php
           php -l views/partials/suite-app-tile.php
           php -l tests/suite_launcher_fixture.php
