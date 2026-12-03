@@ -2,13 +2,10 @@
 :root{--iw-motion-fast:120ms;--iw-motion-normal:180ms;--iw-motion-ease:cubic-bezier(.2,.7,.25,1)}
 @view-transition { navigation: auto; }
 @supports (view-transition-name: iw-workspace){
-  .portal-authenticated .portal-content{view-transition-name:iw-workspace}
   ::view-transition{pointer-events:none}
   ::view-transition-group(*){animation-duration:var(--iw-motion-fast)}
   ::view-transition-old(root){animation:none;opacity:0}
-  ::view-transition-new(root){animation:none;mix-blend-mode:normal}
-  ::view-transition-old(iw-workspace){animation:none;opacity:0}
-  ::view-transition-new(iw-workspace){animation:iw-workspace-in var(--iw-motion-fast) ease-out both;mix-blend-mode:normal}
+  ::view-transition-new(root){animation:iw-workspace-in var(--iw-motion-fast) ease-out both;mix-blend-mode:normal}
 }
 @keyframes iw-workspace-in{from{opacity:.65}to{opacity:1}}
 @keyframes iw-pop-in{from{opacity:0;transform:translateY(-5px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -26,7 +23,6 @@
 @media(max-width:600px){.portal-authenticated .bhv-illustrated-head img{width:56px;height:49px}.portal-authenticated .bhv-illustrated-head{gap:8px}}
 @media(prefers-reduced-motion:reduce){
   @view-transition { navigation: none; }
-  .portal-authenticated .portal-content{view-transition-name:none}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
   .portal-authenticated .iw-suite[open] .iw-suite-panel{animation:none!important}
   .portal-authenticated .iw-suite-glyph,.portal-authenticated .iw-suite-link,.portal-authenticated .iw-suite-trigger,.portal-authenticated .iw-mobile-tab,.portal-authenticated .iw-mobile-tab i,.portal-authenticated .bh-hub-tool,.portal-authenticated .bh-hub-icon,.portal-authenticated .bh-hub-business,.portal-authenticated .bhv-row,.portal-authenticated .notification-center-item{transition:none!important;transform:none!important}
