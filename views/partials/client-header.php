@@ -29,6 +29,8 @@ $clientLogo = logo_path();
   <link rel="stylesheet" href="assets/css/iworks-responsive-logo.css?v=20261113-logo1">
   <?php require __DIR__ . '/portal-transition-head.php'; ?>
   <style id="iwPortalMobileLayout"><?php if(is_readable(__DIR__.'/../../assets/css/portal-mobile-workspace.css')) readfile(__DIR__.'/../../assets/css/portal-mobile-workspace.css'); ?></style>
+  <link rel="stylesheet" href="assets/css/suite-launcher.css?v=1">
+  <script src="assets/js/suite-launcher.js?v=1" defer></script>
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
 <body class="portal-authenticated iw-client-page <?= e($pageBodyClass ?? '') ?>">
@@ -65,6 +67,7 @@ $clientLogo = logo_path();
         <a class="iw-client-notification" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" aria-label="Notifications">
           <i class="bi bi-bell" aria-hidden="true"></i><span id="topbarUnreadBadge" class="badge rounded-pill text-bg-danger <?= ($unreadCount??0)>0?'':'d-none' ?>" data-unread="<?= (int)($unreadCount??0) ?>" data-latest="<?= (int)($latestNotificationId??0) ?>"><?= (int)($unreadCount??0) ?></span>
         </a>
+        <?php require __DIR__.'/suite-launcher.php'; ?>
         <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
