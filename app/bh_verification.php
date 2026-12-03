@@ -36,6 +36,7 @@ function iw_bh_submit_review(array $user,int $id):void {
         if(!iw_bh_review_evidence(iw_bh_review_docs($id)))throw new InvalidArgumentException('Upload a registration certificate or CAC status report first.');
         db_execute("UPDATE bh_companies SET review_state='submitted',verified_at=NULL,verified_by=NULL WHERE id=:id",['id'=>$id]);
         iw_bh_review_event($id,$actor,'submitted','Customer requested verification.');
+        notify_roles(['admin'],'Business verification requested','A business is ready for document review.','admin-business-hub.php?id='.$id);
         $pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
@@ -64,7 +65,8 @@ function iw_bh_review_queue(array $user,string $filter,string $search,int $offse
 function iw_bh_review_decide(array $user,int $id,string $decision,string $note,string $revision,bool $confirmed):void {
     $actor=iw_bh_review_admin($user);$note=trim($note);
     if(!in_array($decision,['verified','needs_information','rejected'],true))throw new InvalidArgumentException('Choose a verification action.');
-    if($note===''||mb_strlen($note)>240||preg_match('/[[:cntrl:]]/u',$note))throw new InvalidArgumentException('Provide a review note (1–240 characters, one line).');
+    if($decision==='verified'&&$note==='')$note='Registration and authority evidence checked.';
+    if($note===''||mb_strlen($note)>240||preg_match('/[[:cntrl:]]/u',$note))throw new InvalidArgumentException('Provide a reason (1–240 characters, one line).');
     if($decision==='verified'&&!$confirmed)throw new InvalidArgumentException('Confirm that the registration and authority evidence were checked.');
     $pdo=db();$pdo->beginTransaction();
     try{
@@ -77,6 +79,8 @@ function iw_bh_review_decide(array $user,int $id,string $decision,string $note,s
         db_execute('UPDATE bh_companies SET review_state=:state,verified_by=:actor,verified_at='.($decision==='verified'?'NOW()':'NULL').' WHERE id=:id',
             ['state'=>$decision,'actor'=>$decision==='verified'?$actor:null,'id'=>$id]);
         iw_bh_review_event($id,$actor,$decision,$note);
+        $message=match($decision){'verified'=>'Your business identity has been verified.','needs_information'=>'More information is needed to verify your business. Open Business Hub to see the request.','rejected'=>'Your business could not be verified. Open Business Hub to see the reason.'};
+        create_notification((int)$company['client_id'],iw_bh_review_labels()[$decision],$message,'business-hub.php?id='.$id);
         $pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
