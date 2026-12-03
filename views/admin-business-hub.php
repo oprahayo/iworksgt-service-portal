@@ -21,6 +21,7 @@
 <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="1"> I checked registration details and authority to manage this business (required for approval).</label></div>
 <div class="col-12"><button class="btn btn-primary">Save decision</button></div>
 </form></section><?php endif; ?>
+<?php require __DIR__.'/partials/bh-admin-compliance.php'; ?>
 <details class="bhv-panel"><summary class="fw-semibold">Review history (<?= count($detail['history']) ?>)</summary><ul class="bhv-timeline mb-0 mt-2"><?php foreach($detail['history'] as $event): ?><li><strong><?= e(str_replace('_',' ',explode(':',$event['event_key'])[1]??'Review')) ?></strong> · <?= e($event['created_at']) ?> · Account #<?= (int)$event['actor_id'] ?><br><?= e($event['detail']) ?></li><?php endforeach; ?></ul></details>
 <?php else: ?>
 <nav class="bhv-filters" aria-label="Review status"><?php foreach($filters as $key=>$label): ?><a class="<?= $key===$filter?'active':'' ?>" href="<?= e('admin-business-hub.php?'.http_build_query(['filter'=>$key,'q'=>$search])) ?>" <?= $key===$filter?'aria-current="page"':'' ?>><?= e($label) ?></a><?php endforeach; ?></nav>
