@@ -9,6 +9,7 @@ on:
       - feature/business-hub-rollout
       - feature/bh-wave-usability-refinement
       - feature/business-hub-admin-verification
+      - feature/business-hub-compliance-review
   pull_request:
     paths:
       - 'app/business_hub.php'
@@ -73,6 +74,7 @@ jobs:
           bash -n scripts/rollout_business_hub.sh
           if [ -f scripts/deploy_bh_usability.sh ]; then bash -n scripts/deploy_bh_usability.sh; fi
           php -l app/business_hub.php
+          if [ -f app/bh_compliance.php ]; then php -l app/bh_compliance.php; php -l views/partials/bh-admin-compliance.php; bash -n scripts/deploy_bh_compliance.sh; fi
           php -l index.php
           php -l views/register.php
           php tests/registration_phone_test.php
