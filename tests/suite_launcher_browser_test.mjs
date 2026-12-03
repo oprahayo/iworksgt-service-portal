@@ -24,7 +24,7 @@ try{
   await page.reload();await trigger.click();
   assert.equal(await root.locator('[data-suite-group=favorites] [data-app=estimates]').count(),1);
   assert.equal(await root.locator('[data-app=invoice] a').getAttribute('href'),'business-invoicing.php');
-  await page.locator('#outside').click({force:true});assert.equal(await panel.isVisible(),false);
+  await page.mouse.click(2,2);assert.equal(await panel.isVisible(),false);
   await page.goto('http://127.0.0.1:8098/tests/suite_launcher_fixture.php?account=2&dark=1');await trigger.click();
   assert.equal(await root.locator('[data-suite-group=favorites] [data-app=hub]').count(),1);
   assert.equal(await root.locator('[data-suite-group=more] [data-app=estimates]').count(),1);
