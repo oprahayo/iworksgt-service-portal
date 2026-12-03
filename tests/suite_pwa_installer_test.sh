@@ -9,7 +9,7 @@ ROOT="$IW_FIXTURE_ROOT"
 mkdir -p "$ROOT"/{app,assets/branding,assets/js,views/partials} "$TEMP/bin"
 touch "$ROOT/app/bootstrap.php"
 BASE=3af54f991a8ff8ddbae0ff73c9bff6a3667e198c
-RELEASE=d8be7a4cc2579f2ab1e7d271cf61a33639342933
+RELEASE=96aee2149b3488cac45ad6db107c0c6ec263d516
 for ref in "$BASE" "$RELEASE"; do git cat-file -e "$ref^{commit}" || git fetch --no-tags --depth=1 origin "$ref"; done
 for f in portal.webmanifest portal-sw.js assets/js/suite-install.js views/partials/client-header.php views/partials/header.php .htaccess; do git show "$BASE:$f" > "$ROOT/$f"; done
 sed -i '/rel="manifest"/d; /rel="apple-touch-icon"/d' "$ROOT/views/partials/client-header.php"
