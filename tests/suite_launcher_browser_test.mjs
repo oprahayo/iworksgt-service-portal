@@ -42,5 +42,18 @@ try{
   await trigger.click();
   await page.screenshot({path:'test-results/suite-'+width+'.png'});
  }
+ await page.setViewportSize({width:390,height:700});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('http://127.0.0.1:8098/tests/suite_launcher_fixture.php');
+ await page.locator('#iwSuite summary').click();
+ assert.equal(await page.locator('#iwSuitePanel').evaluate(el=>getComputedStyle(el).animationName),'none');
+ await page.keyboard.press('Escape');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.locator('#iwSuite summary').click();
+ assert.equal(await page.locator('#iwSuitePanel').evaluate(el=>getComputedStyle(el).animationName),'iw-pop-in');
+ await page.keyboard.press('Escape');
+ await page.locator('#nextPage').click();
+ await page.waitForURL('**?account=2');
+ assert.equal(await page.locator('#iwSuite').count(),1);
  assert.deepEqual(errors,[]);console.log('PASS: responsive launcher, favorites persistence, account isolation and keyboard dismissal');
 }finally{await browser.close();}
