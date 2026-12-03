@@ -1,0 +1,50 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+const browser=await chromium.launch();
+try{
+const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844},serviceWorkers:'block'});
+await page.route('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',r=>r.fulfill({path:path.resolve('node_modules/bootstrap/dist/css/bootstrap.min.css'),contentType:'text/css'}));
+await page.route('https://**',r=>r.abort());
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const base='http://127.0.0.1:8098/tests/bh_template_browser_fixture.php?shell=1';
+for(const width of [320,360,390,430]){
+ await page.setViewportSize({width,height:780});
+ await page.goto(base+'&editor=1');
+ const panel=page.locator('#iwSuitePanel'),nav=page.locator('.iw-mobile-tabs');
+ assert.equal(await nav.isVisible(),true);
+ await nav.locator('[data-iw-open-apps]').tap();
+ assert.equal(await panel.isVisible(),true);
+ assert.equal(await panel.locator('[data-app=invoice] .iw-suite-label').isVisible(),true);
+ assert.equal(await panel.locator('[data-app=invoice] .iw-suite-glyph').isVisible(),true);
+ await panel.locator('.iw-suite-edit').tap();
+ await panel.locator('[data-app=hub] .iw-suite-pin').tap();
+ assert.equal(await panel.locator('[data-suite-group=more] [data-app=hub]').count(),1);
+ await panel.locator('.iw-suite-close').tap();
+ assert.equal(await panel.isVisible(),false);
+ await nav.locator('[data-iw-open-apps]').tap();
+ await panel.locator('#iwInstallApp').tap();
+ assert.equal(await panel.locator('#iwInstallHelp').isVisible(),true);
+ await panel.locator('.iw-suite-close').tap();
+ assert.equal(await page.locator('#bhEditor').isVisible(),true);
+ assert.equal(await page.locator('.bh-inv-tabs').isVisible(),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+ const qty=await page.locator('[data-qty]').first().boundingBox(),price=await page.locator('[data-price]').first().boundingBox();
+ assert.ok(qty.width>=60&&price.width>=95&&price.x+price.width<=width);
+ await page.locator('#bhIssue').fill('2026-12-03');
+ await page.locator('#bhTermLabel').tap();await page.locator('[data-term="7"]').tap();
+ assert.equal(await page.locator('#bhDue').inputValue(),'2026-12-10');
+ await page.locator('[data-description]').first().fill('Logo design');
+ await page.locator('[data-qty]').first().fill('1');
+ await page.locator('[data-price]').first().fill('60000');
+ assert.ok((await page.locator('#bhTotal').textContent()).includes('60,000'));
+ await page.locator('#bhPreviewBtn').tap();
+ assert.equal(await page.locator('#bhPreviewPanel').isVisible(),true);
+ assert.equal(await page.locator('#bhPaper').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+ await page.screenshot({path:'test-results/phone-preview-'+width+'.png',fullPage:true});
+ await page.locator('#bhPreviewBtn').tap();
+ assert.equal(await page.locator('[data-price]').first().inputValue(),'60000');
+ await page.screenshot({path:'test-results/phone-editor-'+width+'.png',fullPage:true});
+}
+assert.deepEqual(errors,[]);console.log('PASS: real portal shell, touch shortcuts, install help, responsive editor, date and preview controls');
+}finally{await browser.close();}
