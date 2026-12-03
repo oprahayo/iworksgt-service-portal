@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/sales-workspace-layout
+      - feature/business-hub-grouped-sales
 permissions:
   contents: read
 jobs:
