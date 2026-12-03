@@ -52,8 +52,9 @@ try{
  await page.locator('#iwSuite summary').click();
  assert.equal(await page.locator('#iwSuitePanel').evaluate(el=>getComputedStyle(el).animationName),'iw-pop-in');
  await page.keyboard.press('Escape');
- await page.locator('#nextPage').click();
- await page.waitForURL('**?account=2');
+ const previousScope=await page.locator('#iwSuite').getAttribute('data-scope');
+ await Promise.all([page.waitForURL(url=>url.pathname.endsWith('/suite_launcher_fixture.php')&&url.searchParams.get('account')==='2'),page.locator('#nextPage').click()]);
+ assert.notEqual(await page.locator('#iwSuite').getAttribute('data-scope'),previousScope);
  assert.equal(await page.locator('#iwSuite').count(),1);
  assert.deepEqual(errors,[]);console.log('PASS: responsive launcher, favorites persistence, account isolation and keyboard dismissal');
 }finally{await browser.close();}
