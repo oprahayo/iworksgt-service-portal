@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
 require __DIR__.'/app/business_hub.php';
 require __DIR__.'/app/bh_verification.php';
+require __DIR__.'/app/bh_compliance.php';
 require_roles(['admin']);
 $user=current_user();
 iw_bh_review_admin($user);
@@ -18,14 +19,19 @@ $base='admin-business-hub.php?'.http_build_query(['filter'=>$filter,'q'=>$search
 if(method_is('POST')){
     require_csrf();
     try{
-        if(!$id||($_POST['form_action']??'')!=='review')throw new InvalidArgumentException('Invalid review action.');
-        iw_bh_review_decide($user,$id,(string)($_POST['decision']??''),(string)($_POST['note']??''),(string)($_POST['revision']??''),($_POST['confirmed']??'')==='1');
-        flash('success','Verification decision saved.');
+        if(!$id)throw new InvalidArgumentException('Choose a business.');
+        switch($_POST['form_action']??''){
+          case 'review':
+            iw_bh_review_decide($user,$id,(string)($_POST['decision']??''),(string)($_POST['note']??''),(string)($_POST['revision']??''),($_POST['confirmed']??'')==='1');flash('success','Verification decision saved.');break;
+          case 'compliance_year':iw_bh_compliance_save($user,$id,$_POST);flash('success','Filing year saved.');break;
+          case 'compliance_history':iw_bh_compliance_confirm_history($user,$id,(string)($_POST['revision']??''),($_POST['confirmed']??'')==='1');flash('success','Filing history reviewed.');break;
+          default:throw new InvalidArgumentException('Invalid review action.');
+        }
     }catch(InvalidArgumentException $e){flash('error',$e->getMessage());}
     catch(Throwable $e){flash('error',$e->getCode()===409?'Review changed. Check the latest details.':'Could not save this decision.');error_log('Business Hub review: '.get_class($e));}
     redirect($base.'&id='.$id);
 }
-try{$detail=$id?iw_bh_review_detail($user,$id):null;$queue=iw_bh_review_queue($user,$filter,$search,$offset);}
+try{$detail=$id?iw_bh_review_detail($user,$id):null;$compliance=$detail?iw_bh_compliance_detail($user,$detail['company']):null;$queue=$detail?[]:iw_bh_review_queue($user,$filter,$search,$offset);}
 catch(Throwable $e){http_response_code($e->getCode()===404?404:503);exit('Review unavailable.');}
 $_GET['page']='business_hub_admin';$title='Business Hub - '.app_name();
 require __DIR__.'/views/partials/header.php';
