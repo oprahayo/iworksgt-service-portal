@@ -1,0 +1,39 @@
+name: Sales workspace layout
+on:
+  push:
+    branches:
+      - feature/sales-workspace-layout
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring
+      - run: |
+          php -l views/partials/bh-sales-register.php
+          php -l views/partials/sales-sidebar.php
+          php -l views/partials/client-header.php
+          php -l views/business-invoicing.php
+          php -l views/business-invoice-paper.php
+          php -l tests/bh_template_browser_fixture.php
+          node --check assets/js/bh-sales-register.js
+          bash -n scripts/deploy_sales_workspace.sh
+      - run: |
+          npm install --no-save playwright@1.51.1 bootstrap@5.3.3
+          npx playwright install --with-deps chromium
+          mkdir -p test-results
+          php -S 127.0.0.1:8098 >/tmp/sales-fixture.log 2>&1 &
+          for n in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/bh_template_browser_fixture.php >/dev/null && break; sleep 1; done
+          node tests/bh_sales_register_browser_test.mjs
+          node tests/suite_phone_browser_test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sales-register-screenshots
+          path: test-results/*.png
+          if-no-files-found: ignore
