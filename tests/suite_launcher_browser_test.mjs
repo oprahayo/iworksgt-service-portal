@@ -28,6 +28,18 @@ try{
   await page.goto('http://127.0.0.1:8098/tests/suite_launcher_fixture.php?account=2&dark=1');await trigger.click();
   assert.equal(await root.locator('[data-suite-group=favorites] [data-app=hub]').count(),1);
   assert.equal(await root.locator('[data-suite-group=more] [data-app=estimates]').count(),1);
+  await page.keyboard.press('Escape');
+  const nav=page.locator('.iw-mobile-tabs');
+  assert.equal(await nav.isVisible(),width<768);
+  if(width<768){
+    const bounds=await nav.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=701);
+    assert.equal(await nav.locator('a').count(),4);
+    await nav.locator('[data-iw-open-apps]').click();
+    assert.equal(await panel.isVisible(),true);
+    await nav.locator('[data-iw-open-apps]').click();
+    assert.equal(await panel.isVisible(),false);
+  }
+  await trigger.click();
   await page.screenshot({path:'test-results/suite-'+width+'.png'});
  }
  assert.deepEqual(errors,[]);console.log('PASS: responsive launcher, favorites persistence, account isolation and keyboard dismissal');
