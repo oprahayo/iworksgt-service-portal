@@ -696,6 +696,8 @@ $socialIcons = [
   var csrf = drawer ? (drawer.getAttribute('data-csrf') || '') : '';
   var latestSeen = unreadBadge ? parseInt(unreadBadge.getAttribute('data-latest') || '0', 10) : 0;
   var initialLoaded = false;
+  var notificationRequest = null;
+  var notificationRefreshPending = false;
   var latestNotifications = [];
   var shownToastIds = Object.create(null);
 
@@ -765,6 +767,7 @@ $socialIcons = [
     drawer.setAttribute('aria-hidden', 'false');
     body.classList.add('notification-center-open');
     renderNotificationCenter(latestNotifications);
+    pollNotificationState(true);
   }
 
   function closeDrawerView() {
@@ -857,7 +860,7 @@ $socialIcons = [
             .then(function () {
               latestNotifications = latestNotifications.filter(function (n) { return String(n.id) !== String(item.id); });
               renderNotificationCenter(latestNotifications);
-              pollNotificationState();
+              pollNotificationState(true);
             })
             .catch(function () {
               // Ignore clear errors.
@@ -881,12 +884,10 @@ $socialIcons = [
     });
   }
 
-  function pollNotificationState() {
-    if (!unreadBadge) {
-      return;
-    }
-
-    fetch('index.php?page=realtime&scope=notifications', {
+  function pollNotificationState(force) {
+    if (!unreadBadge || (document.hidden && !force)) return;
+    if (notificationRequest) { if(force) notificationRefreshPending=true; return notificationRequest; }
+    notificationRequest = fetch('index.php?page=realtime&scope=notifications', {
       method: 'GET',
       credentials: 'same-origin',
       cache: 'no-store'
@@ -940,8 +941,12 @@ $socialIcons = [
         }
       })
       .catch(function () {
-        // Ignore polling errors.
+        // Preserve the last known state if the connection is unavailable.
+      }).finally(function () {
+        notificationRequest=null;
+        if(notificationRefreshPending){notificationRefreshPending=false;pollNotificationState(true);}
       });
+    return notificationRequest;
   }
 
   if (unreadBadge) {
@@ -966,7 +971,7 @@ $socialIcons = [
       drawerMarkAllBtn.addEventListener('click', function () {
         postNotificationAction('read_all')
           .then(function () {
-            pollNotificationState();
+            pollNotificationState(true);
           })
           .catch(function () {
             // Ignore mark-all errors.
@@ -983,7 +988,7 @@ $socialIcons = [
           .then(function () {
             latestNotifications = [];
             renderNotificationCenter([]);
-            pollNotificationState();
+            pollNotificationState(true);
           })
           .catch(function () {
             // Ignore clear-all errors.
@@ -997,8 +1002,10 @@ $socialIcons = [
       }
     });
 
-    setTimeout(pollNotificationState, 1600);
-    setInterval(pollNotificationState, 7000);
+    setTimeout(pollNotificationState, 1000);
+    setInterval(pollNotificationState, 12000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)pollNotificationState(true);});
+    window.addEventListener('online',function(){pollNotificationState(true);});
   }
 })();
 </script>
