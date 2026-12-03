@@ -23,7 +23,8 @@ if ! mkdir "$ALOCK"; then rmdir "$LOCK"; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0; PHASE=startup
 NEW=(assets/css/suite-phone.css assets/js/suite-install.js)
 PATCHED=(assets/css/suite-motion.css views/partials/portal-transition-head.php views/partials/client-header.php views/partials/suite-launcher.php assets/js/suite-launcher.js views/business-invoicing.php)
-FILES=("${NEW[@]}" "${PATCHED[@]}")
+DEPENDENCIES=(views/partials/mobile-suite-nav.php assets/css/mobile-suite.css portal.webmanifest portal-sw.js)
+FILES=("${DEPENDENCIES[@]}" "${NEW[@]}" "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
 finish(){
  rc=$?
@@ -50,6 +51,16 @@ for f in "${FILES[@]}"; do
  mkdir -p "$WORK/stage/$(dirname "$f")" "$WORK/original/$(dirname "$f")"
  if [[ -f "$ROOT/$f" ]]; then PRESENT+=("$f"); cp -p "$ROOT/$f" "$WORK/original/$f"; else ABSENT+=("$f"); fi
  case "$f" in
+  views/partials/mobile-suite-nav.php|assets/css/mobile-suite.css|portal.webmanifest|portal-sw.js)
+   if [[ -f "$ROOT/$f" ]]; then
+     cp -p "$ROOT/$f" "$WORK/stage/$f"
+     echo "PASS: existing dependency preserved: $f"
+   elif [[ -e "$ROOT/$f" ]]; then
+     echo "BLOCK: dependency is not a regular file: $f"; exit 3
+   else
+     cp "$WORK/target/$f" "$WORK/stage/$f"
+     echo "READY: restore missing dependency: $f"
+   fi;;
   assets/css/suite-phone.css|assets/js/suite-install.js)
    if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "BLOCK: existing custom file $f"; exit 3; fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
@@ -122,14 +133,23 @@ PHP
  case "$f" in *.php) "$PHP" -d display_errors=stderr -l "$WORK/stage/$f";; *.js) if command -v node >/dev/null; then node --check "$WORK/stage/$f"; fi;; esac
 done
 PHASE='mobile app integration checks'
-[[ -f "$ROOT/views/partials/mobile-suite-nav.php" && -f "$ROOT/assets/css/mobile-suite.css" && -f "$ROOT/portal.webmanifest" && -f "$ROOT/portal-sw.js" ]] || { echo 'BLOCK: install preceding mobile update first'; exit 3; }
+for dep in "${DEPENDENCIES[@]}"; do
+ [[ -s "$WORK/stage/$dep" ]] || { echo "BLOCK: missing or empty staged dependency: $dep"; exit 3; }
+done
+"$PHP" -d display_errors=stderr -r '
+try {
+ $m=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);
+ if(!is_array($m)||empty($m["name"])||empty($m["start_url"])||empty($m["display"]))throw new RuntimeException("Incomplete manifest");
+ echo "PASS: staged app manifest is valid JSON\n";
+}catch(Throwable $e){fwrite(STDERR,"BLOCK: manifest validation: ".$e->getMessage()."\n");exit(3);}
+' "$WORK/stage/portal.webmanifest"
 grep -Fq 'mobile-suite-nav.php' "$WORK/stage/views/partials/client-header.php"
 grep -Fq 'suite-phone.css?v=1' "$WORK/stage/views/partials/client-header.php"
 grep -Fq 'suite-install.js?v=1' "$WORK/stage/views/partials/client-header.php"
 grep -Fq 'suite-motion.css?v=2' "$WORK/stage/views/partials/portal-transition-head.php"
 grep -Fq 'iwInstallApp' "$WORK/stage/views/partials/suite-launcher.php"
 ! grep -Fq 'view-transition-name:iw-workspace' "$WORK/stage/assets/css/suite-motion.css" || { echo 'BLOCK: obsolete animation layer remains'; exit 3; }
-echo 'PASS: phone shell and existing app manifest; no database changes'
+echo 'PASS: phone shell and staged app dependencies; no database changes'
 if [[ "$MODE" == --check ]]; then echo 'CHECK PASSED: no production changes'; exit 0; fi
 PHASE=backup
 BACKUP="$(mktemp -d "$OPS/suite-phone-backup-XXXXXXXX")"; chmod 0700 "$BACKUP"
