@@ -2,7 +2,7 @@
 const root=document.getElementById('iwSuite');if(!root)return;
 const trigger=root.querySelector('summary'),panel=root.querySelector('.iw-suite-panel'),edit=root.querySelector('.iw-suite-edit'),favorites=root.querySelector('[data-suite-group=favorites]'),more=root.querySelector('[data-suite-group=more]'),empty=root.querySelector('.iw-suite-empty');
 const mobile=document.querySelector('[data-iw-open-apps]');
-if(mobile)mobile.addEventListener('click',e=>{e.preventDefault();root.open=!root.open;if(root.open)trigger.focus();});
+if(mobile)mobile.addEventListener('click',e=>{e.preventDefault();root.open=!root.open;if(root.open){position();panel.querySelector('.iw-suite-close').focus({preventScroll:true});}});
 const tiles=Array.from(root.querySelectorAll('[data-app]'));const valid=new Set(tiles.map(t=>t.dataset.app));
 const key='iw-suite-favorites-v1:'+root.dataset.scope;
 let selected=new Set(tiles.filter(t=>t.dataset.default==='1').map(t=>t.dataset.app));
