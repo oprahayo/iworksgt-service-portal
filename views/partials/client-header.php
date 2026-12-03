@@ -30,6 +30,7 @@ $clientLogo = logo_path();
   <style id="iwPortalMobileLayout"><?php if(is_readable(__DIR__.'/../../assets/css/portal-mobile-workspace.css')) readfile(__DIR__.'/../../assets/css/portal-mobile-workspace.css'); ?></style>
   <link rel="stylesheet" href="assets/css/suite-launcher.css?v=1">
   <link rel="stylesheet" href="assets/css/mobile-suite.css?v=1">
+  <?php require __DIR__ . '/portal-transition-head.php'; ?>
   <script src="assets/js/suite-launcher.js?v=2" defer></script>
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
