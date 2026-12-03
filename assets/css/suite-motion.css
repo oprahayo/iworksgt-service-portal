@@ -3,6 +3,8 @@
 @view-transition { navigation: auto; }
 @supports (view-transition-name: iw-workspace){
   .portal-authenticated .portal-content{view-transition-name:iw-workspace}
+  ::view-transition{pointer-events:none}
+  ::view-transition-group(*){animation-duration:var(--iw-motion-fast)}
   ::view-transition-old(root){animation:none;opacity:0}
   ::view-transition-new(root){animation:none;mix-blend-mode:normal}
   ::view-transition-old(iw-workspace){animation:none;opacity:0}
@@ -25,7 +27,7 @@
 @media(prefers-reduced-motion:reduce){
   @view-transition { navigation: none; }
   .portal-authenticated .portal-content{view-transition-name:none}
-  ::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
   .portal-authenticated .iw-suite[open] .iw-suite-panel{animation:none!important}
   .portal-authenticated .iw-suite-glyph,.portal-authenticated .iw-suite-link,.portal-authenticated .iw-suite-trigger,.portal-authenticated .iw-mobile-tab,.portal-authenticated .iw-mobile-tab i,.portal-authenticated .bh-hub-tool,.portal-authenticated .bh-hub-icon,.portal-authenticated .bh-hub-business,.portal-authenticated .bhv-row,.portal-authenticated .notification-center-item{transition:none!important;transform:none!important}
 }
