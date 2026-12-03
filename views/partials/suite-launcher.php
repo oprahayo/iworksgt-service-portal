@@ -46,6 +46,7 @@ $iwSuiteScope=hash('sha256','iw-suite-v1:'.(int)($user['id']??0));
   <div class="iw-suite-section iw-suite-all-title"><strong>More apps</strong></div><div class="iw-suite-grid" data-suite-group="more">
   <?php foreach($iwSuiteApps as [$key,$label,$href,$icon,$color,$favorite]): if($favorite)continue; require __DIR__.'/suite-app-tile.php'; endforeach; ?>
   </div>
+  <button type="button" class="iw-install-app" id="iwInstallApp"><i class="bi bi-phone" aria-hidden="true"></i> Install iWorks app</button><p class="iw-install-help" id="iwInstallHelp" role="status" hidden></p>
   <p class="iw-suite-note">Invoicing tools are available to eligible accounts. Favorites are saved in this browser.</p>
  </section>
 </details>
