@@ -5,7 +5,8 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=3470ecb413c08ed3f555297143d87e6b17ce2b00
-RELEASE=93058cbfb627c8091187a208c7f12f8d06dfab18
+PREVIOUS=93058cbfb627c8091187a208c7f12f8d06dfab18
+RELEASE=5d910384e7f45615d2f4141563cbfb87df5ffdf5
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
@@ -50,7 +51,10 @@ for f in "${FILES[@]}"; do
  if [[ -f "$ROOT/$f" ]]; then PRESENT+=("$f"); cp -p "$ROOT/$f" "$WORK/original/$f"; else ABSENT+=("$f"); fi
  case "$f" in
   assets/css/bh-sales-register.css|assets/js/bh-sales-register.js|views/partials/bh-sales-register.php|views/partials/sales-sidebar.php)
-   if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "BLOCK: existing custom file $f"; exit 3; fi
+   if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then
+     fetch "$PREVIOUS" "$f" "$WORK/base/$f"
+     cmp -s "$ROOT/$f" "$WORK/base/$f" || { echo "BLOCK: existing custom file $f"; exit 3; }
+   fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
   views/partials/client-header.php)
    [[ -f "$ROOT/$f" ]] || exit 3
@@ -61,19 +65,25 @@ declare(strict_types=1);
 try{
  $file=$argv[1];$s=file_get_contents($file);
  if($s===false||substr_count($s,'</head>')!==1)throw new RuntimeException('Invalid header');
- $asset='<link rel="stylesheet" href="assets/css/bh-sales-register.css?v=1">';
+ $asset='<link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">';
+ $old='<link rel="stylesheet" href="assets/css/bh-sales-register.css?v=1">';
+ $s=str_replace($old,$asset,$s);
  if(!str_contains($s,$asset)){
   if(str_contains($s,'bh-sales-register.css'))throw new RuntimeException('Different sales stylesheet');
   $s=str_replace('</head>',"  ".$asset."\n</head>",$s);
  }
  $include="<?php require __DIR__.'/sales-sidebar.php'; ?>";
+ if(substr_count($s,$include)>1)throw new RuntimeException('Duplicate sales navigation include');
  if(!str_contains($s,$include)){
   if(str_contains($s,'sales-sidebar.php'))throw new RuntimeException('Different sales navigation include');
   $pattern='~^([ \t]*)<a class="<\?= \$clientRoute === \x27dashboard\x27 \? \x27active\x27 : \x27\x27 \?>".*$~m';
   $s=preg_replace_callback($pattern,static fn($m)=>$m[1].$include."\n".$m[0],$s,-1,$n);
   if($n!==1)throw new RuntimeException('Expected unique customer dashboard link');
  }
- $s=str_replace("\$clientRoute === 'business_hub' ? 'active'", "\$clientRoute === 'business_hub' && !isset(\$pilot,\$tab) ? 'active'",$s);
+ // Remove only the original Business Hub link, not any other customer routes.
+ $pattern='~^[ \t]*<a class="<\?= \$clientRoute === \x27business_hub\x27(?: && !isset\(\$pilot,\$tab\))? \? \x27active\x27 : \x27\x27 \?>"\s+href="business-hub\.php"><i class="bi bi-buildings"></i> Business Hub</a>[ \t]*\r?\n~m';
+ $s=preg_replace($pattern,'',$s,-1,$n);
+ if($n>1||preg_match('~<a\b[^>]*href="business-hub\.php"[^>]*>[^<]*(?:<i[^>]*></i>)?\s*Business Hub</a>~i',$s))throw new RuntimeException('Unexpected duplicate Business Hub link');
  if(file_put_contents($file,$s)===false)throw new RuntimeException('Staging write failed');
  echo "PASS: sales navigation added; existing header metadata preserved\n";
 }catch(Throwable $e){fwrite(STDERR,"BLOCK: header: ".$e->getMessage()."\n");exit(3);}
@@ -83,7 +93,9 @@ PHP
    [[ -f "$ROOT/$f" ]] || exit 3
    cp "$ROOT/$f" "$WORK/stage/$f"
    if ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then
-     fetch "$BASE" "$f" "$WORK/base/$f"
+     baseline="$BASE"
+     if [[ "$f" == views/business-invoicing.php ]] && grep -Fq 'bh-sales-register.php' "$ROOT/$f"; then baseline="$PREVIOUS"; fi
+     fetch "$baseline" "$f" "$WORK/base/$f"
      diff -u "$WORK/base/$f" "$WORK/target/$f" > "$WORK/change.patch" || [[ $? == 1 ]]
      if cmp -s "$ROOT/$f" "$WORK/base/$f"; then cp "$WORK/target/$f" "$WORK/stage/$f"
      elif patch --force --reverse --dry-run --fuzz=0 "$WORK/stage/$f" < "$WORK/change.patch" >/dev/null 2>&1; then echo "Already updated: $f"
@@ -95,7 +107,8 @@ PHP
 done
 PHASE='sales layout integration checks'
 grep -Fq 'sales-sidebar.php' "$WORK/stage/views/partials/client-header.php"
-grep -Fq 'bh-sales-register.css' "$WORK/stage/views/partials/client-header.php"
+grep -Fq 'bh-sales-register.css?v=2' "$WORK/stage/views/partials/client-header.php"
+grep -Fq 'class="iw-business-nav"' "$WORK/stage/views/partials/sales-sidebar.php"
 grep -Fq 'bh-sales-register.php' "$WORK/stage/views/business-invoicing.php"
 grep -Fq 'bhPaymentActions' "$WORK/stage/views/business-invoice-paper.php"
 echo 'PASS: integrated register, sales navigation and reminder link; no database changes'
@@ -122,4 +135,4 @@ for f in business-hub.php business-invoicing.php admin-business-hub.php; do
  case "$status" in 302|303|401|403) echo "PASS: protected $f HTTP $status";; *) echo "BLOCK: $f HTTP $status"; exit 3;; esac
 done
 STARTED=0
-echo "SUCCESS: sales workspace layout installed; customer data and pilot access unchanged. Backup: $BACKUP"
+echo "SUCCESS: sales workspace grouped under Business Hub; customer data and pilot access unchanged. Backup: $BACKUP"
