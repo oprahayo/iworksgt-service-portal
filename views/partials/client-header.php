@@ -7,10 +7,13 @@ $clientLogo = logo_path();
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <title><?= e($title ?: 'iWorks — Client Workspace') ?></title>
   <?php require __DIR__ . '/favicon-head.php'; ?>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/portal.webmanifest">
   <link rel="apple-touch-icon" href="/assets/branding/iworks-favicon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +34,9 @@ $clientLogo = logo_path();
   <link rel="stylesheet" href="assets/css/suite-launcher.css?v=1">
   <link rel="stylesheet" href="assets/css/mobile-suite.css?v=1">
   <?php require __DIR__ . '/portal-transition-head.php'; ?>
-  <script src="assets/js/suite-launcher.js?v=2" defer></script>
+  <link rel="stylesheet" href="assets/css/suite-phone.css?v=1">
+  <script src="assets/js/suite-launcher.js?v=3" defer></script>
+  <script src="assets/js/suite-install.js?v=1" defer></script>
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
 <body class="portal-authenticated iw-client-page <?= e($pageBodyClass ?? '') ?>">
