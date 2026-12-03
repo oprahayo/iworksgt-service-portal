@@ -5,7 +5,7 @@
 <div class="bhv-wrap">
 <header class="bhv-head"><div><h1>Business Hub</h1><p>Registered businesses, documents and verification in one workspace.</p></div><?php if($detail): ?><a href="<?= e($base) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Back to businesses</a><?php endif; ?></header>
 <?php if($detail): $company=$detail['company'];$docs=$detail['documents']; ?>
-<section class="bhv-panel"><div class="d-flex justify-content-between align-items-start gap-2"><h2><?= e($company['name']) ?></h2><span class="small"><?= e($reviewLabels[$company['review_state']]??'Unknown') ?></span></div><div class="bhv-grid">
+<section class="bhv-panel"><div class="d-flex justify-content-between align-items-start gap-2"><h2><?= e($company['name']) ?> <?php if($company['review_state']==='verified'): ?><i class="bi bi-patch-check-fill text-primary" role="img" aria-label="Verified by iWorks" title="Verified by iWorks"></i><?php endif; ?></h2><span class="small"><?= e($reviewLabels[$company['review_state']]??'Unknown') ?></span></div><div class="bhv-grid">
 <?php foreach(['Registration number'=>$company['registration_number'],'Entity type'=>str_replace('_',' ',$company['entity_type']),'Registered on'=>$company['registered_on'],'Jurisdiction'=>$company['jurisdiction'],'Customer'=>$company['customer_name']??'Unknown','Customer email'=>$company['customer_email']??'Unknown'] as $label=>$value): ?><div><small><?= e($label) ?></small><strong><?= e($value) ?></strong></div><?php endforeach; ?>
 </div></section>
 <section class="bhv-panel"><h2><i class="bi bi-file-earmark-text"></i> Supporting documents</h2>
@@ -14,13 +14,19 @@
 </section>
 <?php if(in_array($company['review_state'],['submitted','pending'],true)): ?>
 <section class="bhv-panel"><h2>Verification decision</h2><p class="small text-muted">Review registration evidence and the customer's authority. This does not verify annual returns or official CAC standing.</p>
-<form method="post" class="row g-2">
+<?php if(iw_bh_review_evidence($docs)): ?>
+<form method="post" class="mb-3">
+<input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="review"><input type="hidden" name="revision" value="<?= e($detail['revision']) ?>"><input type="hidden" name="decision" value="verified">
+<label class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="confirmed" value="1" required> I checked the registration and authority evidence.</label>
+<button class="btn btn-primary btn-sm"><i class="bi bi-patch-check"></i> Verify business</button>
+</form>
+<?php endif; ?>
+<details class="mt-2"><summary class="small fw-semibold">Request information or decline</summary><form method="post" class="row g-2 mt-1">
 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="review"><input type="hidden" name="revision" value="<?= e($detail['revision']) ?>">
-<div class="col-12"><label for="bhvDecision" class="form-label">Decision</label><select class="form-select" name="decision" id="bhvDecision" required><option value="">Select action</option><?php if(iw_bh_review_evidence($docs)): ?><option value="verified">Verify business</option><?php endif; ?><option value="needs_information">Request more information</option><option value="rejected">Decline verification</option></select></div>
-<div class="col-12"><label for="bhvNote" class="form-label">Note to customer / audit record</label><input id="bhvNote" class="form-control" name="note" maxlength="240" required placeholder="Evidence checked or information needed"></div>
-<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="1"> I checked registration details and authority to manage this business (required for approval).</label></div>
-<div class="col-12"><button class="btn btn-primary">Save decision</button></div>
-</form></section><?php endif; ?>
+<div class="col-12"><label for="bhvDecision" class="form-label">Action</label><select class="form-select" name="decision" id="bhvDecision" required><option value="needs_information">Request more information</option><option value="rejected">Decline verification</option></select></div>
+<div class="col-12"><label for="bhvNote" class="form-label">Reason for customer</label><input id="bhvNote" class="form-control" name="note" maxlength="240" required></div>
+<div class="col-12"><button class="btn btn-outline-secondary btn-sm">Save decision</button></div>
+</form></details></section><?php endif; ?>
 <?php require __DIR__.'/partials/bh-admin-compliance.php'; ?>
 <details class="bhv-panel"><summary class="fw-semibold">Review history (<?= count($detail['history']) ?>)</summary><ul class="bhv-timeline mb-0 mt-2"><?php foreach($detail['history'] as $event): ?><li><strong><?= e(str_replace('_',' ',explode(':',$event['event_key'])[1]??'Review')) ?></strong> · <?= e($event['created_at']) ?> · Account #<?= (int)$event['actor_id'] ?><br><?= e($event['detail']) ?></li><?php endforeach; ?></ul></details>
 <?php else: ?>
@@ -28,7 +34,7 @@
 <form method="get" class="bhv-search"><input type="hidden" name="filter" value="<?= e($filter) ?>"><input class="form-control" name="q" value="<?= e($search) ?>" maxlength="100" placeholder="Search business, registration or email" aria-label="Search businesses"><button class="btn btn-outline-secondary">Search</button></form>
 <section class="bhv-panel"><h2><?= e($filters[$filter]) ?></h2>
 <?php if(!$queue): ?><p class="small text-muted mb-0">No matching businesses.</p><?php endif; ?>
-<?php foreach(array_slice($queue,0,25) as $row): ?><a class="bhv-row" href="<?= e($base.'&id='.(int)$row['id']) ?>"><span class="bhv-icon"><i class="bi bi-buildings"></i></span><span class="bhv-info"><strong><?= e($row['name']) ?></strong><small><?= e($row['registration_number']) ?> · <?= e($row['customer_name']??'Customer') ?> · <?= (int)$row['document_count'] ?> documents</small></span><span class="bhv-state"><?= e($row['review_state']==='pending'&&$filter==='review'?'Ready for review':($reviewLabels[$row['review_state']]??'Unknown')) ?></span><i class="bi bi-chevron-right"></i></a><?php endforeach; ?>
+<?php foreach(array_slice($queue,0,25) as $row): ?><a class="bhv-row" href="<?= e($base.'&id='.(int)$row['id']) ?>"><span class="bhv-icon"><i class="bi bi-buildings"></i></span><span class="bhv-info"><strong><?= e($row['name']) ?> <?php if($row['review_state']==='verified'): ?><i class="bi bi-patch-check-fill text-primary" role="img" aria-label="Verified by iWorks" title="Verified by iWorks"></i><?php endif; ?></strong><small><?= e($row['registration_number']) ?> · <?= e($row['customer_name']??'Customer') ?> · <?= (int)$row['document_count'] ?> documents</small></span><span class="bhv-state"><?= e($row['review_state']==='pending'&&$filter==='review'?'Ready for review':($reviewLabels[$row['review_state']]??'Unknown')) ?></span><i class="bi bi-chevron-right"></i></a><?php endforeach; ?>
 <nav class="d-flex justify-content-between mt-2"><?php if($offset): ?><a href="<?= e('admin-business-hub.php?'.http_build_query(['filter'=>$filter,'q'=>$search,'offset'=>max(0,$offset-25)])) ?>">Previous</a><?php endif; ?><?php if(count($queue)>25): ?><a class="ms-auto" href="<?= e('admin-business-hub.php?'.http_build_query(['filter'=>$filter,'q'=>$search,'offset'=>$offset+25])) ?>">Next</a><?php endif; ?></nav>
 </section>
 <?php endif; ?>
