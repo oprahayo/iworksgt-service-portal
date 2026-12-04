@@ -1,0 +1,41 @@
+name: iWorks workspace QA
+on:
+  push:
+    branches:
+      - feature/iworks-workspace-home
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring
+      - run: |
+          php -l index.php
+          php -l views/client-dashboard.php
+          php -l views/partials/iw-workspace-home.php
+          php -l views/partials/client-header.php
+          php -l views/partials/mobile-suite-nav.php
+          php -l views/partials/suite-launcher.php
+          php -l tests/iw_workspace_fixture.php
+          bash -n scripts/deploy_iworks_workspace.sh
+          bash tests/iw_workspace_installer_test.sh
+      - run: |
+          npm install --no-save playwright@1.51.1 bootstrap@5.3.3
+          npx playwright install --with-deps chromium
+          mkdir -p test-results
+          php -S 127.0.0.1:8098 >/tmp/iw-home-fixture.log 2>&1 &
+          for n in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/iw_workspace_fixture.php >/dev/null && break; sleep 1; done
+          node tests/iw_workspace_browser_test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iworks-workspace-screenshots
+          path: test-results/*.png
+          if-no-files-found: ignore
