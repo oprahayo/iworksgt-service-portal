@@ -51,10 +51,11 @@ $clientLogo = logo_path();
       <button class="iw-client-nav-close" id="sidebarCloseBtn" aria-label="Close menu" type="button"><i class="bi bi-x-lg"></i></button>
     </div>
     <nav class="iw-client-menu" aria-label="Customer navigation">
+      <a class="<?= $clientRoute === 'dashboard' && ($_GET['section']??'')!=='services' ? 'active' : '' ?>" href="<?= e(url('dashboard')) ?>"><i class="bi bi-house-door"></i> Home</a>
       <?php require __DIR__.'/sales-sidebar.php'; ?>
-      <a class="<?= $clientRoute === 'dashboard' ? 'active' : '' ?>" href="<?= e(url('dashboard')) ?>"><i class="bi bi-plus-square"></i> New application</a>
-      <a class="<?= in_array($clientRoute, ['applications','trademark','job','jobs'], true) ? 'active' : '' ?>" href="<?= e(url('applications')) ?>"><i class="bi bi-folder2-open"></i> My services</a>
-      <a class="<?= in_array($clientRoute, ['invoices','card_vault'], true) ? 'active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="bi bi-receipt"></i> Billing</a>
+      <a class="<?= $clientRoute === 'dashboard' && ($_GET['section']??'')==='services' ? 'active' : '' ?>" href="<?= e(url('dashboard',['section'=>'services'])) ?>"><i class="bi bi-grid"></i> iWorks services</a>
+      <a class="<?= in_array($clientRoute, ['applications','trademark','job','jobs'], true) ? 'active' : '' ?>" href="<?= e(url('applications')) ?>"><i class="bi bi-folder2-open"></i> My orders</a>
+      <a class="<?= in_array($clientRoute, ['invoices','card_vault'], true) ? 'active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="bi bi-receipt"></i> iWorks billing</a>
       <a class="<?= $clientRoute === 'profile' ? 'active' : '' ?>" href="<?= e(url('profile')) ?>"><i class="bi bi-person"></i> Profile</a>
     </nav>
     <div class="iw-client-side-foot">
