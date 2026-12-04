@@ -14,7 +14,7 @@ foreach ($clientServiceItems as $item) { $countByStatus[$item['status']] = ($cou
   <div><span class="iw-client-eyebrow">YOUR WORKSPACE</span><h1>My services</h1>
     <p>All your applications, orders and projects in one place. Each request appears once.</p>
   </div>
-  <a class="iw-client-button" href="<?= e(url('dashboard')) ?>"><i class="bi bi-plus-lg"></i> New service</a>
+  <a class="iw-client-button" href="<?= e(url('dashboard',['section'=>'services'])) ?>"><i class="bi bi-plus-lg"></i> New service</a>
 </div>
 <nav class="iw-client-status-filters" aria-label="Filter services by status">
   <?php foreach ($filters as $status=>$label): ?>
@@ -30,7 +30,7 @@ foreach ($clientServiceItems as $item) { $countByStatus[$item['status']] = ($cou
     <i class="bi bi-inbox" aria-hidden="true"></i>
     <div><strong><?= $activeClientStatus === 'all' ? 'No services yet' : 'Nothing in this category' ?></strong>
       <p>Start a service whenever you're ready; it will appear here.</p>
-      <a class="iw-client-button" href="<?= e(url('dashboard')) ?>">Explore services</a>
+      <a class="iw-client-button" href="<?= e(url('dashboard',['section'=>'services'])) ?>">Explore services</a>
     </div>
   </div>
 <?php else: ?>
