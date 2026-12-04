@@ -2,7 +2,7 @@ name: iWorks workspace QA
 on:
   push:
     branches:
-      - feature/iworks-workspace-home
+      - feature/iworks-pos-home
 permissions:
   contents: read
 jobs:
