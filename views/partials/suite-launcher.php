@@ -8,7 +8,7 @@ $iwSuiteScope=hash('sha256','iw-suite-v1:'.(int)($user['id']??0));
   <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><?php foreach([5,12,19] as $x):foreach([5,12,19] as $y): ?><circle cx="<?= $x ?>" cy="<?= $y ?>" r="2.1"/><?php endforeach;endforeach; ?></svg>
  </summary>
  <section class="iw-suite-panel" id="iwSuitePanel" aria-label="iWorks Business Suite">
-  <header class="iw-suite-heading"><div><strong>iWorks</strong><small>Your business suite</small></div><button type="button" class="iw-suite-close" aria-label="Close apps"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+  <header class="iw-suite-heading"><div><strong>iWorks</strong><small>Switch applications</small></div><button type="button" class="iw-suite-close" aria-label="Close apps"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
   <div class="iw-suite-favorites"><div class="iw-suite-section"><strong>Your favorites</strong><button type="button" class="iw-suite-edit" aria-pressed="false" aria-label="Edit favorites"><i class="bi bi-pencil" aria-hidden="true"></i><span>Edit</span></button></div><div class="iw-suite-grid" data-suite-group="favorites">
   <?php foreach($iwSuiteApps as [$key,$label,$href,$icon,$color,$favorite]): if(!$favorite)continue; require __DIR__.'/suite-app-tile.php'; endforeach; ?>
   </div><p class="iw-suite-empty" hidden>No favorites selected.</p></div>
