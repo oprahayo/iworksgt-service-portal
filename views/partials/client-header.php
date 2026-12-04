@@ -2,6 +2,7 @@
 /** Minimal customer-only shell; administrative portal keeps its existing UI. */
 $clientRoute = (string) ($_GET['page'] ?? 'dashboard');
 $clientLogo = logo_path();
+$iwProductShell = true;
 ?>
 <!doctype html>
 <html lang="en">
@@ -35,40 +36,18 @@ $clientLogo = logo_path();
   <link rel="stylesheet" href="assets/css/mobile-suite.css?v=1">
   <?php require __DIR__ . '/portal-transition-head.php'; ?>
   <link rel="stylesheet" href="assets/css/suite-phone.css?v=1">
-  <script src="assets/js/suite-launcher.js?v=3" defer></script>
+  <script src="assets/js/suite-launcher.js?v=4" defer></script>
   <script src="assets/js/suite-install.js?v=2" defer></script>
   <link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">
+  <link rel="stylesheet" href="assets/css/iw-product-shell.css?v=1">
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
-<body class="portal-authenticated iw-client-page <?= e($pageBodyClass ?? '') ?>">
+<body class="portal-authenticated iw-client-page iw-product-shell <?= e($pageBodyClass ?? '') ?>">
 <div class="portal-layout iw-client-layout">
-  <aside class="portal-sidebar iw-client-sidebar" id="portalSidebar" aria-label="Customer navigation">
-    <div class="iw-client-side-brand">
-      <a href="<?= e(url('dashboard')) ?>" aria-label="iWorks customer home">
-        <img class="iw-client-logo iw-compact-logo" src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>?v=20261113-logo1" alt="" width="49" height="28" decoding="async">
-        <span class="iw-compact-wordmark">iWORKS<small>GLOBAL</small></span>
-      </a>
-      <button class="iw-client-nav-close" id="sidebarCloseBtn" aria-label="Close menu" type="button"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <nav class="iw-client-menu" aria-label="Customer navigation">
-      <a class="<?= $clientRoute === 'dashboard' && ($_GET['section']??'')!=='services' ? 'active' : '' ?>" href="<?= e(url('dashboard')) ?>"><i class="bi bi-house-door"></i> Home</a>
-      <?php require __DIR__.'/sales-sidebar.php'; ?>
-      <a class="<?= $clientRoute === 'dashboard' && ($_GET['section']??'')==='services' ? 'active' : '' ?>" href="<?= e(url('dashboard',['section'=>'services'])) ?>"><i class="bi bi-grid"></i> iWorks services</a>
-      <a class="<?= in_array($clientRoute, ['applications','trademark','job','jobs'], true) ? 'active' : '' ?>" href="<?= e(url('applications')) ?>"><i class="bi bi-folder2-open"></i> My orders</a>
-      <a class="<?= in_array($clientRoute, ['invoices','card_vault'], true) ? 'active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="bi bi-receipt"></i> iWorks billing</a>
-      <a class="<?= $clientRoute === 'profile' ? 'active' : '' ?>" href="<?= e(url('profile')) ?>"><i class="bi bi-person"></i> Profile</a>
-    </nav>
-    <div class="iw-client-side-foot">
-      <a href="<?= e(url('support')) ?>"><i class="bi bi-question-circle"></i> Help & support</a>
-      <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Sign out</a>
-    </div>
-  </aside>
-  <div class="sidebar-overlay" id="sidebarOverlay"></div>
   <div class="portal-main iw-client-main">
     <header class="portal-topbar iw-client-topbar">
       <div class="iw-client-topbar-left">
-        <button type="button" id="sidebarOpenBtn" aria-label="Open customer menu" aria-controls="portalSidebar" aria-expanded="false" class="iw-client-menu-btn"><i class="bi bi-list"></i></button>
-        <a class="iw-client-top-home" href="<?= e(public_url('home')) ?>" aria-label="View website"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Main website</span></a>
+        <a class="iw-product-home" href="<?= e(url('dashboard')) ?>" aria-label="iWorks home"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>?v=20261113-logo1" alt="" width="42" height="28"><span>iWorks</span></a>
       </div>
       <div class="iw-client-topbar-right">
         <a class="iw-client-notification" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" aria-label="Notifications">
@@ -78,7 +57,6 @@ $clientLogo = logo_path();
         <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
-    <?php require __DIR__ . '/mobile-suite-nav.php'; ?>
     <main class="portal-content iw-client-content" id="main-content">
       <?php if ($msg = flash('success')): ?><div class="alert alert-success" role="status"><?= e($msg) ?></div><?php endif; ?>
       <?php if ($msg = flash('error')): ?><div class="alert alert-danger" role="alert"><?= e($msg) ?></div><?php endif; ?>
