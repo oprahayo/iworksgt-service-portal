@@ -23,7 +23,7 @@ $requiredDetails=iw_service_checkout_requirements($checkoutId);
 ?>
 <main class="iw-focused-checkout" id="main-content">
   <div class="iw-focused-checkout-heading">
-    <a class="iw-focused-back" href="<?= e(url('dashboard')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> All services</a>
+    <a class="iw-focused-back" href="<?= e(url('dashboard',['section'=>'services'])) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> All services</a>
     <span class="iw-client-eyebrow">NEW SERVICE REQUEST</span>
     <h1>Review your service</h1>
     <p>Confirm the scope below, provide any requirements and continue to your invoice.</p>
@@ -78,7 +78,7 @@ $requiredDetails=iw_service_checkout_requirements($checkoutId);
         </select>
         <p class="iw-focused-fx-note">By continuing, you request this service under our <a href="<?= e(public_url('terms')) ?>">Terms &amp; Conditions</a> and acknowledge the <a href="<?= e(public_url('privacy')) ?>">Privacy Policy</a>. Any applicable official filing fees and refund terms will be shown in your final quotation or invoice.</p>
         <button type="submit" class="iw-focused-submit">Continue to invoice <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-        <a class="iw-focused-cancel" href="<?= e(url('dashboard')) ?>">Choose another service</a>
+        <a class="iw-focused-cancel" href="<?= e(url('dashboard',['section'=>'services'])) ?>">Choose another service</a>
       </form><?php endif; ?>
     </aside>
   </div>
