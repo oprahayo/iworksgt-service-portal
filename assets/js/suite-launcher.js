@@ -1,4 +1,9 @@
 (()=>{'use strict';
+const splash=document.getElementById('iwAppSplash');
+if(splash&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+ let seen=false;try{seen=sessionStorage.getItem('iw-app-splash-v1')==='1';sessionStorage.setItem('iw-app-splash-v1','1');}catch(_){seen=true;}
+ if(!seen){splash.hidden=false;const finish=()=>{splash.hidden=true;};splash.addEventListener('animationend',finish,{once:true});window.setTimeout(finish,850);}
+}
 const localNav=document.querySelector('[data-iw-invoice-navigation]');
 if(localNav){const desktop=window.matchMedia('(min-width: 768px)');const sync=()=>{localNav.open=desktop.matches;};sync();desktop.addEventListener('change',sync);}
 const root=document.getElementById('iwSuite');if(!root)return;
@@ -15,7 +20,7 @@ function render(){
  const noMore=more.childElementCount===0;more.hidden=noMore;root.querySelector('.iw-suite-all-title').hidden=noMore;
 }
 function editing(on){root.toggleAttribute('data-editing',on);edit.setAttribute('aria-pressed',String(on));edit.querySelector('span').textContent=on?'Done':'Edit';for(const tile of tiles)tile.querySelector('.iw-suite-pin').hidden=!on;}
-function position(){if(!root.open)return;const rect=trigger.getBoundingClientRect();const top=Math.max(8,rect.bottom+8);panel.style.setProperty('--iw-suite-top',top+'px');panel.style.setProperty('--iw-suite-right',Math.max(10,innerWidth-rect.right)+'px');panel.style.setProperty('--iw-suite-height',Math.max(100,innerHeight-top-12)+'px');}
+function position(){if(!root.open)return;const rect=trigger.getBoundingClientRect();const top=Math.max(8,rect.bottom+8);panel.style.setProperty('--iw-suite-top',top+'px');panel.style.setProperty('--iw-suite-right',Math.max(10,Math.min(innerWidth-rect.right,innerWidth-panel.offsetWidth-10))+'px');panel.style.setProperty('--iw-suite-height',Math.max(100,innerHeight-top-12)+'px');}
 function close(focus=false){root.open=false;editing(false);if(focus)trigger.focus();}
 for(const tile of tiles){const pin=tile.querySelector('.iw-suite-pin');pin.addEventListener('click',()=>{const id=tile.dataset.app;if(selected.has(id))selected.delete(id);else selected.add(id);try{localStorage.setItem(key,JSON.stringify([...selected]));}catch(e){}render();pin.focus();});}
 edit.addEventListener('click',()=>editing(!root.hasAttribute('data-editing')));

@@ -2,8 +2,8 @@
 /** Shared product catalogue: Home and the launcher use the same destinations. */
 $iwSuiteApps=[
  ['hub','Business Hub','business-hub.php','building','#4367CD',true],
- ['invoice','Invoice','business-invoicing.php','invoice','#EA692B',true],
- ['new','Services',url('dashboard',['section'=>'services']),'shop','#169D91',true],
+ ['invoice','iWorks Invoice','business-invoicing.php','invoice','#EA692B',true],
+ ['new','iWorks Services',url('dashboard',['section'=>'services']),'shop','#169D91',true],
 ];
 $iwSuiteProductKeys=['hub','invoice','new'];
 $iwSuiteIcons=[

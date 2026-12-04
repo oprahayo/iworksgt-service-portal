@@ -36,27 +36,28 @@ $iwProductShell = true;
   <link rel="stylesheet" href="assets/css/mobile-suite.css?v=1">
   <?php require __DIR__ . '/portal-transition-head.php'; ?>
   <link rel="stylesheet" href="assets/css/suite-phone.css?v=1">
-  <script src="assets/js/suite-launcher.js?v=4" defer></script>
+  <script src="assets/js/suite-launcher.js?v=5" defer></script>
   <script src="assets/js/suite-install.js?v=2" defer></script>
   <link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">
-  <link rel="stylesheet" href="assets/css/iw-product-shell.css?v=1">
+  <link rel="stylesheet" href="assets/css/iw-product-shell.css?v=2">
   <?php if($clientRoute==='job'): ?><link rel="stylesheet" href="assets/css/job-workspace.css?v=20261130b"><?php endif; ?>
 </head>
 <body class="portal-authenticated iw-client-page iw-product-shell <?= e($pageBodyClass ?? '') ?>">
 <div class="portal-layout iw-client-layout">
   <div class="portal-main iw-client-main">
     <header class="portal-topbar iw-client-topbar">
-      <div class="iw-client-topbar-left">
-        <a class="iw-product-home" href="<?= e(url('dashboard')) ?>" aria-label="iWorks home"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>?v=20261113-logo1" alt="" width="42" height="28"><span>iWorks</span></a>
-      </div>
+      <div class="iw-client-topbar-left"><?php require __DIR__.'/suite-launcher.php'; ?></div>
+      <a class="iw-product-home" href="<?= e(url('dashboard')) ?>" aria-label="iWorks home"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>?v=20261113-logo1" alt="" width="42" height="28"><span>iWorks</span></a>
       <div class="iw-client-topbar-right">
         <a class="iw-client-notification" id="topbarNotificationBtn" href="<?= e(url('notifications')) ?>" aria-label="Notifications">
           <i class="bi bi-bell" aria-hidden="true"></i><span id="topbarUnreadBadge" class="badge rounded-pill text-bg-danger <?= ($unreadCount??0)>0?'':'d-none' ?>" data-unread="<?= (int)($unreadCount??0) ?>" data-latest="<?= (int)($latestNotificationId??0) ?>"><?= (int)($unreadCount??0) ?></span>
         </a>
-        <?php require __DIR__.'/suite-launcher.php'; ?>
         <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
+    <?php if($clientRoute==='dashboard'&&($_GET['section']??'')!=='services'): ?>
+    <div class="iw-app-splash" id="iwAppSplash" hidden aria-hidden="true"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>" alt="" width="90" height="62"><span>iWorks</span></div>
+    <?php endif; ?>
     <main class="portal-content iw-client-content" id="main-content">
       <?php if ($msg = flash('success')): ?><div class="alert alert-success" role="status"><?= e($msg) ?></div><?php endif; ?>
       <?php if ($msg = flash('error')): ?><div class="alert alert-danger" role="alert"><?= e($msg) ?></div><?php endif; ?>
