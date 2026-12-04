@@ -102,7 +102,8 @@ check_home(str_contains($html, '/services/trademark'), 'Trademark should route t
 check_home(str_contains($html, '/services/hosting'), 'Admin-selected growth service should control category destination.');
 check_home(!str_contains($html, '/services/banking'), 'Banking offers must never be promoted.');
 check_home(!str_contains($html, '/services/custom-service'), 'Internal placeholder must never be promoted.');
-check_home(substr_count($html, 'class="iw-clean-service"') === 3, 'Home should have only three service categories.');
+check_home(substr_count($html, 'class="iw-clean-service"') === 4, 'Home should have four service categories.');
+check_home(str_contains($html, '<h3>Business management</h3>') && str_contains($html, 'href="/portal/login"'), 'Business management must link to the existing workspace login.');
 check_home(substr_count($html, 'class="iw-clean-step"') === 3, 'Home should have only three steps.');
 check_home(substr_count($html, '<details>') >= 6, 'Home should offer expanded collapsible FAQs.');
 check_home(str_contains($html, 'Can I use iWorks if I live outside Nigeria?'), 'Remote/diaspora service FAQ missing.');
