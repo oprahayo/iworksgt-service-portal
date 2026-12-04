@@ -9,11 +9,8 @@
 .iwh-pos .iwh-app-label{font-size:13px;font-weight:600;line-height:1.25;max-width:100%;overflow-wrap:break-word}
 .iwh-pos .iwh-app-lock{position:absolute;right:-3px;bottom:-3px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;color:#64748b;border:1px solid #e3e7ed}
 .iwh-pos .iwh-app-lock svg{width:13px;height:13px}
-.iwh-utilities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:16px auto 0;padding-top:10px;border-top:1px solid #e5e7eb;max-width:420px}
-.iwh-utilities a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:8px 2px;min-height:44px;text-align:center;color:#526174;font-size:11px;font-weight:500;line-height:1.2;text-decoration:none;border-radius:8px}
-.iwh-utilities svg{width:18px;height:18px;flex:none}
-@media(hover:hover){.iwh-pos .iwh-app:hover,.iwh-utilities a:hover{background:#f5f6f8;border-color:#e8ebef}.iwh-pos .iwh-app:hover .iwh-app-icon{transform:translateY(-2px)}}
+@media(hover:hover){.iwh-pos .iwh-app:hover{background:#f5f6f8;border-color:#e8ebef}.iwh-pos .iwh-app:hover .iwh-app-icon{transform:translateY(-2px)}}
 .iwh-pos .iwh-app:active .iwh-app-icon{transform:scale(.94)}
 .iwh-pos a:focus-visible{outline:2px solid #C65312;outline-offset:1px}
-@media(max-width:767px){.iwh-pos{padding:10px 0 12px}.iwh-pos .iwh-head{margin-bottom:13px}.iwh-pos .iwh-grid{gap:2px}.iwh-pos .iwh-app{padding:8px 2px;gap:7px}.iwh-pos .iwh-app-icon{width:58px;height:58px;border-radius:16px}.iwh-pos .iwh-app-icon>svg{width:36px;height:36px}.iwh-pos .iwh-app-label{font-size:12px}.iwh-utilities{margin-top:11px;padding-top:7px}}
+@media(max-width:767px){.iwh-pos{padding:10px 0 12px}.iwh-pos .iwh-head{margin-bottom:13px}.iwh-pos .iwh-grid{gap:2px}.iwh-pos .iwh-app{padding:8px 2px;gap:7px}.iwh-pos .iwh-app-icon{width:58px;height:58px;border-radius:16px}.iwh-pos .iwh-app-icon>svg{width:36px;height:36px}.iwh-pos .iwh-app-label{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.iwh-pos .iwh-app,.iwh-pos .iwh-app-icon{transition:none}.iwh-pos .iwh-app:active .iwh-app-icon{transform:none}}
