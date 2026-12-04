@@ -19,6 +19,9 @@ jobs:
       - run: |
           php -l index.php
           php -l views/client-dashboard.php
+          php -l views/client-applications.php
+          php -l views/client-cac-pathway.php
+          php -l views/client-service-checkout.php
           php -l views/partials/iw-workspace-home.php
           php -l views/partials/client-header.php
           php -l views/partials/mobile-suite-nav.php
