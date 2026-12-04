@@ -7,7 +7,8 @@ MODE="${1:---check}"
 BASE=9bb2c7d4a9e4e31383c984c0f2abd005b75e8ef7
 PREVIOUS=5f09977eb245a815fb415edad5fbe71c1eacccd2
 EARLY=9ccd20b11fce65f46164f96c58ab07b9c9278653
-RELEASE=b9ed3e5ab9415d095c9e7ebe7c0ec69379279da0
+PRIOR=b9ed3e5ab9415d095c9e7ebe7c0ec69379279da0
+RELEASE=a2af5054f071353c32f5f01a77699760d0eb6b75
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
@@ -22,8 +23,8 @@ LOCK="$OPS/.release-lock"; ALOCK="$OPS/.academy-release-lock"
 mkdir "$LOCK" || { echo 'BLOCK: another release running'; exit 3; }
 if ! mkdir "$ALOCK"; then rmdir "$LOCK"; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0; PHASE=startup
-NEW=(assets/css/iw-product-shell.css views/partials/suite-products.php assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php)
-PATCHED=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/suite-app-tile.php views/partials/portal-account-menu.php assets/js/suite-launcher.js views/business-invoicing.php views/business-hub.php views/client-billing.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
+NEW=(app/iw_compliance_roadmap.php views/partials/iw-compliance-roadmap.php assets/css/iw-product-shell.css views/partials/suite-products.php assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php)
+PATCHED=(business-hub.php views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/suite-app-tile.php views/partials/portal-account-menu.php assets/js/suite-launcher.js views/business-invoicing.php views/business-hub.php views/client-billing.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
 FILES=("${NEW[@]}" "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
 finish(){
@@ -51,16 +52,23 @@ for f in "${FILES[@]}"; do
  mkdir -p "$WORK/stage/$(dirname "$f")" "$WORK/original/$(dirname "$f")"
  if [[ -f "$ROOT/$f" ]]; then PRESENT+=("$f"); cp -p "$ROOT/$f" "$WORK/original/$f"; else ABSENT+=("$f"); fi
  case "$f" in
-  assets/css/iw-product-shell.css|views/partials/suite-products.php)
+  app/iw_compliance_roadmap.php|views/partials/iw-compliance-roadmap.php|assets/css/iw-product-shell.css)
    if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "BLOCK: unrecognized existing $f";exit 3;fi
+   cp "$WORK/target/$f" "$WORK/stage/$f";;
+  views/partials/suite-products.php)
+   if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then
+     fetch "$PRIOR" "$f" "$WORK/base/$f"
+     cmp -s "$ROOT/$f" "$WORK/base/$f" || { echo "BLOCK: unrecognized product catalogue $f";exit 3; }
+   fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
   assets/css/iw-workspace-home.css|views/partials/iw-workspace-home.php)
    if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then
-     fetch "$BASE" "$f" "$WORK/base/$f"
-     if ! cmp -s "$ROOT/$f" "$WORK/base/$f"; then
-       fetch "$PREVIOUS" "$f" "$WORK/base/$f"
-       cmp -s "$ROOT/$f" "$WORK/base/$f" || { echo "BLOCK: unrecognized workspace file $f";exit 3; }
-     fi
+     matched=0
+     for baseline in "$PRIOR" "$BASE" "$PREVIOUS"; do
+       fetch "$baseline" "$f" "$WORK/base/$f"
+       if cmp -s "$ROOT/$f" "$WORK/base/$f"; then matched=1;break;fi
+     done
+     (( matched==1 )) || { echo "BLOCK: unrecognized workspace file $f";exit 3; }
    fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
   views/partials/client-header.php)
@@ -103,13 +111,13 @@ PHP
    cp "$ROOT/$f" "$WORK/stage/$f"
    if ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then
      matched=0
-     for baseline in "$BASE" "$PREVIOUS" "$EARLY"; do
+     for baseline in "$PRIOR" "$BASE" "$PREVIOUS" "$EARLY"; do
        fetch "$baseline" "$f" "$WORK/base/$f"
        if cmp -s "$ROOT/$f" "$WORK/base/$f"; then cp "$WORK/target/$f" "$WORK/stage/$f";matched=1;break;fi
      done
      if (( matched==0 )); then
        case "$f" in
-         views/client-dashboard.php|views/partials/suite-launcher.php|views/client-applications.php|views/client-cac-pathway.php|views/client-service-checkout.php|index.php)
+         business-hub.php|views/client-dashboard.php|views/partials/suite-launcher.php|views/client-applications.php|views/client-cac-pathway.php|views/client-service-checkout.php|index.php)
            # The POS workspace installer allowed exact scoped reconciliation of these files.
            # Use its pinned output as the baseline, retaining unrelated production edits.
            fetch "$BASE" "$f" "$WORK/base/$f"
@@ -117,16 +125,17 @@ PHP
            # Reconstruct the two known dashboard variants before scoped reconciliation.
            if [[ "$f" == views/client-dashboard.php ]] && grep -Fq 'iw-launch-layout iw-client-launch' "$WORK/stage/$f"; then
              [[ -f "$ROOT/views/partials/business-launch-side.php" ]] || { echo 'BLOCK: Business Launch sidebar partial missing'; exit 3; }
+             fetch "$PRIOR" "$f" "$WORK/prior/$f"
              cat > "$WORK/launch-variant.php" <<'PHP'
 <?php
 declare(strict_types=1);
 try {
- [$unused,$live,$base,$target]=$argv;
+ [$unused,$live,$base,$target,$prior]=$argv;
  $s=file_get_contents($live);
  $opening='<div class="iw-launch-layout iw-client-launch">'."\n".'<div class="iw-launch-main">'."\n";
  $closing="</div>\n".'<?php require __DIR__ . \'/partials/business-launch-side.php\'; ?>'."\n</div>\n";
  if($s===false||substr_count($s,$opening)!==1||substr_count($s,$closing)!==1||strpos($s,$opening)>=strpos($s,$closing))throw new RuntimeException('Unexpected Business Launch wrapper');
- foreach([$base,$target] as $path){
+ foreach([$base,$target,$prior] as $path){
   $v=file_get_contents($path);
   if($v===false||substr_count($v,"\n<script>\n")!==1)throw new RuntimeException('Unexpected dashboard script anchor');
   $v=preg_replace('~^<div style="[^\r\n]*<strong>iWorks Business Launch</strong>[^\r\n]*</div>\r?\n~m',$opening,$v,-1,$n);
@@ -137,7 +146,8 @@ try {
  echo "PASS: preserved Business Launch sidebar layout\n";
 } catch(Throwable $e){fwrite(STDERR,"BLOCK: launch layout: ".$e->getMessage()."\n");exit(3);}
 PHP
-             "$PHP" -d display_errors=stderr "$WORK/launch-variant.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f"
+             "$PHP" -d display_errors=stderr "$WORK/launch-variant.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f" "$WORK/prior/$f"
+             if cmp -s "$WORK/stage/$f" "$WORK/prior/$f"; then cp "$WORK/target/$f" "$WORK/stage/$f"; fi
            fi
            # Prefer a complete match to a verified variant over heuristic hunk detection.
            if cmp -s "$WORK/stage/$f" "$WORK/base/$f"; then
@@ -194,7 +204,9 @@ grep -Fq 'iw-product-shell.css?v=2' "$WORK/stage/views/partials/client-header.ph
 grep -Fq 'iwAppSplash' "$WORK/stage/views/partials/client-header.php"
 ! grep -Fq 'id="portalSidebar"' "$WORK/stage/views/partials/client-header.php" || exit 3
 grep -Fq 'data-iw-invoice-navigation' "$WORK/stage/views/business-invoicing.php"
-grep -Fq 'iw-hub-tool-grid' "$WORK/stage/views/business-hub.php"
+grep -Fq 'iw-compliance-roadmap.php' "$WORK/stage/views/business-hub.php"
+grep -Fq 'iw_roadmap_request' "$WORK/stage/business-hub.php"
+grep -Fq 'My Businesses' "$WORK/stage/views/partials/suite-products.php"
 echo 'PASS: product shell, local invoice navigation and splash; no database changes'
 if [[ "$MODE" == --check ]]; then echo 'CHECK PASSED: no production changes'; exit 0; fi
 PHASE=backup
