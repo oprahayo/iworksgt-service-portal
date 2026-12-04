@@ -139,6 +139,10 @@ try {
 PHP
              "$PHP" -d display_errors=stderr "$WORK/launch-variant.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f"
            fi
+           # Prefer a complete match to a verified variant over heuristic hunk detection.
+           if cmp -s "$WORK/stage/$f" "$WORK/base/$f"; then
+             cp "$WORK/target/$f" "$WORK/stage/$f"
+           elif ! cmp -s "$WORK/stage/$f" "$WORK/target/$f"; then
     cat > "$WORK/reconcile.php" <<'PHP'
 <?php
 declare(strict_types=1);
@@ -172,7 +176,8 @@ try{
 PHP
     # One line of context protects pure insertions; exact matching rejects unrelated drift.
     diff -U1 "$WORK/base/$f" "$WORK/target/$f" > "$WORK/change.diff" || [[ $? == 1 ]]
-    "$PHP" -d display_errors=stderr "$WORK/reconcile.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f" "$WORK/change.diff"
+    "$PHP" -d display_errors=stderr "$WORK/reconcile.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f"
+           fi "$WORK/change.diff"
            ;;
          *) echo "BLOCK: unrecognized source $f; production unchanged";exit 3;;
        esac
