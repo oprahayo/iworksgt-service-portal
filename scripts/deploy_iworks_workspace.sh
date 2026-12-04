@@ -7,7 +7,7 @@ MODE="${1:---check}"
 BASE=9bb2c7d4a9e4e31383c984c0f2abd005b75e8ef7
 PREVIOUS=5f09977eb245a815fb415edad5fbe71c1eacccd2
 EARLY=9ccd20b11fce65f46164f96c58ab07b9c9278653
-RELEASE=a53730211b320a1ac0e94569102312b66c68dec1
+RELEASE=b9ed3e5ab9415d095c9e7ebe7c0ec69379279da0
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
