@@ -1,0 +1,35 @@
+/* Compact branding settings only. Do not change historical invoice/PDF rendering. */
+.iw-branding-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+.iw-branding-layout>.bh-panel{min-width:0;margin:0!important;padding:14px}
+.iw-branding-layout h2.h5{font-size:15px;margin-bottom:9px}
+.iw-branding-layout .form-label{font-size:12px;margin-bottom:4px}
+.iw-branding-layout .form-control,.iw-branding-layout .form-select{min-width:0;font-size:14px;max-width:100%}
+.iw-branding-logo form{max-width:100%}
+.iw-branding-logo input[type=file]{min-width:0;max-width:100%!important;width:100%}
+.iw-branding-layout .bh-color-field .bh-palette{max-width:224px;width:100%;margin:2px 0 5px}
+.iw-branding-layout .bh-palette-grid,.iw-branding-layout .bh-palette-row{gap:4px}
+.iw-branding-layout .bh-palette .bh-color-swatch{min-height:28px;max-height:30px}
+.iw-branding-layout .bh-palette-current{min-height:24px;margin-bottom:5px;font-size:12px}
+.iw-branding-layout .bh-palette-custom{margin-top:5px}
+.iw-branding-layout .bh-palette-custom summary{min-height:30px}
+.iw-branding-layout .bh-template-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.iw-branding-layout .bh-template-card{padding:6px;gap:4px}
+.iw-branding-layout .bh-mini-paper{height:auto;max-height:112px;min-height:83px;overflow:hidden;padding:7px 5px}
+.iw-branding-layout .bh-mini-meta{margin:6px 0}
+.iw-branding-layout .bh-mini-lines{gap:4px;padding-top:4px}
+.iw-branding-layout .bh-mini-total{margin-top:5px}
+.iw-branding-layout .bh-mini-paper[data-template=professional] .bh-mini-head{border-bottom:0}
+.iw-branding-layout .bh-mini-paper[data-template=merchandise] .bh-mini-lines{border-block:3px solid var(--bh-accent);padding-bottom:4px}
+.iw-branding-layout .bh-mini-paper[data-template=merchandise] .bh-mini-lines i:nth-child(even){background:#cbd1d9}
+.iw-branding-layout .bh-mini-paper[data-template=minimal] .bh-mini-head{border-bottom:1px solid #ddd}
+.iw-branding-layout .bh-mini-paper[data-template=minimal] .bh-mini-head b{font-size:9px}
+.iw-branding-layout .bh-mini-paper[data-template=minimal] .bh-mini-lines{border-top:2px solid var(--bh-accent)}
+.iw-branding-layout .bh-mini-paper[data-template=executive] .bh-mini-head{border-bottom:3px solid var(--bh-accent)}
+.iw-branding-layout .bh-mini-paper[data-template=studio] .bh-mini-head{padding-left:5px;border-left-width:6px}
+.iw-branding-layout .bh-mini-paper[data-template=studio] .bh-mini-total{background:#e8ebee}
+.iw-branding-layout .bh-mini-paper[data-template=classic] .bh-mini-head{border-block:3px double var(--bh-accent);padding:3px 0}
+.iw-branding-layout .bh-mini-paper[data-template=classic] .bh-mini-lines{border-top:1px solid #202935}
+.iw-branding-layout .bh-mini-paper[data-template=classic] .bh-mini-total{border-block:3px double var(--bh-accent)}
+@media(min-width:768px){.iw-branding-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);grid-template-areas:"logo defaults" "taxes defaults";grid-template-rows:auto 1fr}.iw-branding-logo{grid-area:logo}.iw-branding-defaults{grid-area:defaults}.iw-branding-taxes{grid-area:taxes}}
+@media(min-width:1200px){.iw-branding-layout{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.iw-branding-layout .bh-template-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:380px){.iw-branding-layout>.bh-panel{padding:10px}.iw-branding-layout .bh-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

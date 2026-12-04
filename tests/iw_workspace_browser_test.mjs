@@ -38,7 +38,7 @@ try{
   assert.equal(await page.locator('[data-iw-account-menu] a[href*="page=invoices"]').isVisible(),true);
   assert.equal(await page.locator('[data-iw-account-menu] a[href*="page=support"]').isVisible(),true);
   await page.locator('[data-iw-account-menu]>summary').tap();
-  assert.equal(await page.locator('#iwAppSplash').isVisible(),false);
+  await page.locator('#iwAppSplash').waitFor({state:'hidden'});
   await page.screenshot({path:'test-results/iworks-returning-'+width+'.png',fullPage:true});
   await page.goto(url);
   assert.equal(await home.locator('.iwh-app-availability').count(),1);
@@ -60,6 +60,10 @@ try{
   assert.equal(await page.locator('.iw-hub-tool-grid a').count(),0);
   assert.match(await page.locator('h1').textContent(),/My Businesses/);
   assert.equal(await page.locator('.bh-hub-company [aria-label="Verified by iWorks"]').count(),1);
+  assert.equal(await page.locator('.bh-hub-businesses').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+  assert.equal(await page.locator('#iwAppSplash').getAttribute('data-app'),'hub');
+  await page.locator('#iwAppSplash').waitFor({state:'hidden'});
+  await page.reload();assert.equal(await page.locator('#iwAppSplash').isVisible(),false);
   assert.equal(await page.locator('#bhAdd').evaluate(el=>el.open),false);
   await page.locator('#bhAdd summary').tap();assert.equal(await page.locator('#bhName').isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
@@ -68,6 +72,8 @@ try{
   assert.equal(await page.locator('.iw-hub-access').count(),0);
   await page.goto(url+'?screen=roadmap&activity=export');
   assert.equal(await page.locator('[data-roadmap-item=exporter]').count(),1);
+  assert.equal(await page.locator('[data-roadmap-item=exporter] details').evaluate(el=>el.open),false);
+  assert.match(await page.locator('[data-roadmap-item=exporter] .iw-roadmap-status').textContent(),/Conditional/);
   assert.equal(await page.locator('[data-roadmap-item=food]').count(),0);
   assert.equal(await page.locator('[data-roadmap-item=scuml] form').count(),0);
   assert.equal(await page.locator('[data-roadmap-item=exporter] input[name=csrf_token]').inputValue(),'synthetic');

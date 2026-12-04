@@ -21,6 +21,9 @@ jobs:
           php -l views/partials/iw-compliance-roadmap.php
           php -l business-hub.php
           php tests/iw_compliance_roadmap_test.php
+          php -l views/public-home-clean.php
+          php -l views/public-service-detail.php
+          php tests/public_service_detail_clean_test.php
           php -l index.php
           php -l views/client-dashboard.php
           php -l views/client-applications.php

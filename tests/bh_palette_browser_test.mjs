@@ -17,6 +17,9 @@ try {
   assert.equal(await field.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
   const grid=field.locator('.bh-palette-grid');
   assert.equal(await grid.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+  assert.ok((await grid.boundingBox()).width<=225);
+  assert.equal(await page.locator('.iw-branding-layout').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+  if(width>=768)assert.equal(await page.locator('.iw-branding-layout').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
   await field.locator('[data-brand-color="#2563EB"]').tap();
   assert.equal(await input.inputValue(),'#2563EB');assert.equal(await selected.getAttribute('data-brand-color'),'#2563EB');
   assert.equal(await page.locator('#bhTemplatePicker').evaluate(el=>el.style.getPropertyValue('--bh-accent')),'#2563EB');

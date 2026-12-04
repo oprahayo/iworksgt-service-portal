@@ -98,7 +98,7 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
         continue;
     }
     $relatedServices[] = $item;
-    if (count($relatedServices) === 3) {
+    if (count($relatedServices) === 6) {
         break;
     }
 }
@@ -400,13 +400,19 @@ foreach (is_array($publicServices ?? null) ? $publicServices : [] as $item) {
           <h2>Explore related services</h2>
           <a href="<?= e(public_url('services')) ?>">All services <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <ul>
-          <?php foreach ($relatedServices as $related): ?>
-            <li><a href="<?= e(public_url('service', ['slug' => (string) $related['slug']])) ?>">
-              <?= e((string) $related['name']) ?><i class="bi bi-arrow-up-right" aria-hidden="true"></i>
-            </a></li>
+        <style>
+        .iw-product-related .iw-related-track{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 24px)/3);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:2px 2px 10px}.iw-product-related .iw-related-card{scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;border:1px solid #e0e5e9;border-radius:10px;background:#fff;color:#202935;text-decoration:none}.iw-related-card:hover,.iw-related-card:focus-visible{border-color:#c65312}.iw-related-card img{width:100%;height:100px;object-fit:cover;border-radius:6px}.iw-related-card .iw-related-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:#fff0e3;color:#b24709;font-size:21px}.iw-related-card strong{font-size:15px;overflow-wrap:anywhere}.iw-related-card p{font-size:12px;color:#596675;margin:0;overflow-wrap:anywhere}.iw-related-card .iw-related-cta{margin-top:auto;color:#a63d07;font-size:12px;font-weight:600}@media(max-width:760px){.iw-product-related .iw-related-track{grid-auto-columns:calc((100% - 12px)/2)}}@media(max-width:480px){.iw-product-related .iw-related-track{grid-auto-columns:85%;gap:8px}}
+        </style>
+        <div class="iw-related-track" tabindex="0" role="region" aria-label="Related service cards, swipe or scroll to browse">
+          <?php foreach ($relatedServices as $related): $relatedMedia=!empty($related['featured_image_id'])?get_media_asset((int)$related['featured_image_id']):null;$relatedImage=trim((string)($relatedMedia['url']??''));$relatedText=trim(strip_tags((string)($related['short_description']??''))); ?>
+            <a class="iw-related-card" href="<?= e(public_url('service', ['slug' => (string) $related['slug']])) ?>">
+              <?php if($relatedImage!==''): ?><img src="<?= e($relatedImage) ?>" alt="" loading="lazy"><?php else: ?><span class="iw-related-icon"><i class="bi bi-briefcase" aria-hidden="true"></i></span><?php endif; ?>
+              <strong><?= e((string) $related['name']) ?></strong>
+              <?php if($relatedText!==''): ?><p><?= e(mb_strimwidth($relatedText,0,110,'…','UTF-8')) ?></p><?php endif; ?>
+              <span class="iw-related-cta">View details <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+            </a>
           <?php endforeach; ?>
-        </ul>
+        </div>
       </nav>
     <?php endif; ?>
   </div>

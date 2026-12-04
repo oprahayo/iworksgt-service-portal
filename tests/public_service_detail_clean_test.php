@@ -85,6 +85,7 @@ assert_detail(str_contains($standardHtml, '<details>') && str_contains($standard
 assert_detail(str_contains($standardHtml, '/services/domain-web-hosting') &&
     !str_contains($standardHtml, '/services/private-from-another-category'),
     'Related links must match the current published category.');
+assert_detail(str_contains($standardHtml, 'iw-related-track') && str_contains($standardHtml, 'iw-related-card'), 'Related services use scrollable cards.');
 assert_detail(!str_contains($standardHtml, 'iw-search-guide-steps') &&
     !str_contains($standardHtml, 'iw-detail-includes') &&
     !str_contains($standardHtml, 'iw-detail-help'),

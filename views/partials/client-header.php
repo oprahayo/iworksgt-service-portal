@@ -36,7 +36,7 @@ $iwProductShell = true;
   <link rel="stylesheet" href="assets/css/mobile-suite.css?v=1">
   <?php require __DIR__ . '/portal-transition-head.php'; ?>
   <link rel="stylesheet" href="assets/css/suite-phone.css?v=1">
-  <script src="assets/js/suite-launcher.js?v=5" defer></script>
+  <script src="assets/js/suite-launcher.js?v=6" defer></script>
   <script src="assets/js/suite-install.js?v=2" defer></script>
   <link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">
   <link rel="stylesheet" href="assets/css/iw-product-shell.css?v=2">
@@ -55,9 +55,8 @@ $iwProductShell = true;
         <?php require __DIR__.'/portal-account-menu.php'; ?>
       </div>
     </header>
-    <?php if($clientRoute==='dashboard'&&($_GET['section']??'')!=='services'): ?>
-    <div class="iw-app-splash" id="iwAppSplash" hidden aria-hidden="true"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>" alt="" width="90" height="62"><span>iWorks</span></div>
-    <?php endif; ?>
+    <?php $iwSplashApp=match(true){basename((string)($_SERVER['SCRIPT_NAME']??''))==='business-invoicing.php'=>'invoice',$clientRoute==='business_hub'=>'hub',$clientRoute==='dashboard'=>($_GET['section']??'')==='services'?'new':'home',default=>''}; ?>
+    <div class="iw-app-splash" id="iwAppSplash" data-app="<?= e($iwSplashApp) ?>" data-scope="<?= (int)($user['id']??0) ?>" hidden aria-hidden="true"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>" alt="" width="90" height="62"><span>iWorks</span></div>
     <main class="portal-content iw-client-content" id="main-content">
       <?php if ($msg = flash('success')): ?><div class="alert alert-success" role="status"><?= e($msg) ?></div><?php endif; ?>
       <?php if ($msg = flash('error')): ?><div class="alert alert-danger" role="alert"><?= e($msg) ?></div><?php endif; ?>
