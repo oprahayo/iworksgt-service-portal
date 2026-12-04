@@ -6,7 +6,7 @@ if(mobile)mobile.addEventListener('click',e=>{e.preventDefault();root.open=!root
 const tiles=Array.from(root.querySelectorAll('[data-app]'));const valid=new Set(tiles.map(t=>t.dataset.app));
 const key='iw-suite-favorites-v1:'+root.dataset.scope;
 let selected=new Set(tiles.filter(t=>t.dataset.default==='1').map(t=>t.dataset.app));
-try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))selected=new Set(saved.filter(v=>typeof v==='string'&&valid.has(v)));}catch(e){}
+try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))selected=new Set(saved.filter(v=>typeof v==='string').map(v=>['customers','products','statements','estimates','reminders','branding','recurring'].includes(v)?'invoice':v==='launch'?'new':v).filter(v=>valid.has(v)));}catch(e){}
 function render(){
  for(const tile of tiles){const active=selected.has(tile.dataset.app),pin=tile.querySelector('.iw-suite-pin'),name=tile.querySelector('.iw-suite-label').textContent;const group=active?favorites:more;group.append(tile);pin.setAttribute('aria-pressed',String(active));pin.setAttribute('aria-label',(active?'Remove ':'Add ')+name+(active?' from favorites':' to favorites'));pin.firstElementChild.className='bi '+(active?'bi-star-fill':'bi-star');}
  empty.hidden=selected.size!==0;
