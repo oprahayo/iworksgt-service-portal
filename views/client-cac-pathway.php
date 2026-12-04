@@ -18,7 +18,7 @@ try {
 ?>
 <div class="iw-client-heading">
   <div>
-    <a class="iw-client-back" href="<?= e(url('dashboard')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> All services</a>
+    <a class="iw-client-back" href="<?= e(url('dashboard',['section'=>'services'])) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> All services</a>
     <span class="iw-client-eyebrow">CAC NIGERIA · START REGISTRATION</span>
     <h1>What would you like to register?</h1>
     <p>Choose your structure. Prices shown are iWORKS service starting fees for your residence market, not automatic CAC statutory charges. Your billing country, share capital, directors and selected services determine the final quotation.</p>
