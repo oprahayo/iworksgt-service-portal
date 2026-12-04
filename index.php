@@ -1894,10 +1894,10 @@ try {
                 trademark_ensure_schema();
                 $trademarkApplications = trademark_list((int) $user['id']);
                 $cacApplications = cac_filing_list((int) $user['id']);
-                $clientCatalogue = iworks_client_catalogue(list_public_services_catalog());
+                $clientCatalogue = ($_GET['section']??'')==='services' ? iworks_client_catalogue(list_public_services_catalog()) : [];
                 $recentOrders = list_accessible_jobs($user, ['page'=>1, 'per_page'=>25, 'sort'=>'newest']);
                 $clientRecent = array_slice(iworks_client_service_items($trademarkApplications, $recentOrders['items'] ?? [], $cacApplications), 0, 4);
-                $title = 'New Application - ' . app_name();
+                $title = (($_GET['section']??'')==='services'?'iWorks Services':'Your iWorks') . ' - ' . app_name();
                 require __DIR__ . '/views/partials/header.php';
                 require __DIR__ . '/views/client-dashboard.php';
                 require __DIR__ . '/views/partials/footer.php';
