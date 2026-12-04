@@ -1,4 +1,6 @@
 (()=>{'use strict';
+const localNav=document.querySelector('[data-iw-invoice-navigation]');
+if(localNav){const desktop=window.matchMedia('(min-width: 768px)');const sync=()=>{localNav.open=desktop.matches;};sync();desktop.addEventListener('change',sync);}
 const root=document.getElementById('iwSuite');if(!root)return;
 const trigger=root.querySelector('summary'),panel=root.querySelector('.iw-suite-panel'),edit=root.querySelector('.iw-suite-edit'),favorites=root.querySelector('[data-suite-group=favorites]'),more=root.querySelector('[data-suite-group=more]'),empty=root.querySelector('.iw-suite-empty');
 const mobile=document.querySelector('[data-iw-open-apps]');
