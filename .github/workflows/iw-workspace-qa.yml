@@ -43,6 +43,8 @@ jobs:
           php -l tests/iw_workspace_fixture.php
           bash -n scripts/deploy_iworks_workspace.sh
           bash tests/iw_workspace_installer_test.sh
+          bash -n scripts/deploy_iworks_ui_refinement.sh
+          bash tests/iw_ui_refinement_installer_test.sh
       - run: |
           npm install --no-save playwright@1.51.1 bootstrap@5.3.3
           npx playwright install --with-deps chromium
