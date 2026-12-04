@@ -176,8 +176,8 @@ try{
 PHP
     # One line of context protects pure insertions; exact matching rejects unrelated drift.
     diff -U1 "$WORK/base/$f" "$WORK/target/$f" > "$WORK/change.diff" || [[ $? == 1 ]]
-    "$PHP" -d display_errors=stderr "$WORK/reconcile.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f"
-           fi "$WORK/change.diff"
+    "$PHP" -d display_errors=stderr "$WORK/reconcile.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f" "$WORK/change.diff"
+           fi
            ;;
          *) echo "BLOCK: unrecognized source $f; production unchanged";exit 3;;
        esac
