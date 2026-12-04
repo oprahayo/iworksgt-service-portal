@@ -4,10 +4,6 @@ $iwSuiteApps=[
  ['hub','Business Hub','business-hub.php','building','#4367CD',true],
  ['invoice','Invoice','business-invoicing.php','invoice','#EA692B',true],
  ['new','Services',url('dashboard',['section'=>'services']),'shop','#169D91',true],
- ['services','My orders',url('applications'),'folder','#D88928',false],
- ['billing','iWorks billing',url('invoices'),'wallet','#416C9E',false],
- ['profile','Profile',url('profile'),'profile','#64748B',false],
- ['support','Support',url('support'),'help','#168D9C',false],
 ];
 $iwSuiteProductKeys=['hub','invoice','new'];
 $iwSuiteIcons=[
