@@ -5,13 +5,13 @@ TEMP="$(mktemp -d)"
 trap 'rm -rf "$TEMP"' EXIT
 export HOME="$TEMP/home"
 ROOT="$HOME/public_html/portal.iworksgt.com"
-mkdir -p "$ROOT"/{app,assets/css,views/partials} "$TEMP/bin"
+mkdir -p "$ROOT"/{app,assets/css,assets/js,views/partials} "$TEMP/bin"
 touch "$ROOT/app/bootstrap.php"
-BASE=9ccd20b11fce65f46164f96c58ab07b9c9278653
-PREVIOUS=7dbbd928d59e9458c2db717ee7e6fa14612eb628
-TARGET=670ca6e9ab600453325d3d01c9f056cd86f54113
+BASE=9bb2c7d4a9e4e31383c984c0f2abd005b75e8ef7
+PREVIOUS=5f09977eb245a815fb415edad5fbe71c1eacccd2
+TARGET=a53730211b320a1ac0e94569102312b66c68dec1
 for ref in "$BASE" "$PREVIOUS" "$TARGET"; do git cat-file -e "$ref^{commit}" || git fetch --no-tags --depth=1 origin "$ref"; done
-files=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/mobile-suite-nav.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
+files=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/suite-app-tile.php views/partials/portal-account-menu.php assets/js/suite-launcher.js views/business-invoicing.php views/business-hub.php views/client-billing.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
 for f in "${files[@]}" views/partials/sales-sidebar.php; do git show "$BASE:$f" > "$ROOT/$f"; done
 sed -i 's|portal.webmanifest?v=2|portal.webmanifest|' "$ROOT/views/partials/client-header.php"
 printf '\n<!-- local custom header -->\n' >> "$ROOT/views/partials/client-header.php"
@@ -36,7 +36,7 @@ cmp "$ROOT/views/partials/client-header.php" "$TEMP/before.php"
 bash scripts/deploy_iworks_workspace.sh --apply
 grep -Fq 'local custom header' "$ROOT/views/partials/client-header.php"
 grep -Fq 'portal.webmanifest"' "$ROOT/views/partials/client-header.php"
-for f in "${files[@]}" assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; do
+for f in "${files[@]}" assets/css/iw-product-shell.css views/partials/suite-products.php assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; do
  [[ "$f" == views/partials/client-header.php ]] || cmp "$ROOT/$f" <(git show "$TARGET:$f")
 done
 cp "$ROOT/views/partials/client-header.php" "$TEMP/installed.php"
@@ -46,4 +46,6 @@ for f in assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; 
 bash scripts/deploy_iworks_workspace.sh --check
 bash scripts/deploy_iworks_workspace.sh --apply
 for f in assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; do cmp "$ROOT/$f" <(git show "$TARGET:$f"); done
-echo 'PASS: fresh install, upgrade from previous workspace, header preservation and repeated installation'
+! grep -Fq 'id="portalSidebar"' "$ROOT/views/partials/client-header.php"
+grep -Fq 'iwAppSplash' "$ROOT/views/partials/client-header.php"
+echo 'PASS: product suite installation, header metadata preservation and repeat deployment'

@@ -2,7 +2,7 @@ name: iWorks workspace QA
 on:
   push:
     branches:
-      - feature/iworks-pos-home
+      - feature/iworks-product-suite
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,13 @@ jobs:
           php -l views/client-service-checkout.php
           php -l views/partials/iw-workspace-home.php
           php -l views/partials/client-header.php
+          php -l views/partials/suite-products.php
+          php -l views/partials/suite-app-tile.php
+          php -l views/partials/portal-account-menu.php
+          php -l views/business-invoicing.php
+          php -l views/business-hub.php
+          php -l views/client-billing.php
+          node --check assets/js/suite-launcher.js
           php -l views/partials/mobile-suite-nav.php
           php -l views/partials/suite-launcher.php
           php -l tests/iw_workspace_fixture.php
@@ -36,6 +43,9 @@ jobs:
           php -S 127.0.0.1:8098 >/tmp/iw-home-fixture.log 2>&1 &
           for n in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/iw_workspace_fixture.php >/dev/null && break; sleep 1; done
           node tests/iw_workspace_browser_test.mjs
+          node tests/suite_phone_browser_test.mjs
+          node tests/bh_sales_register_browser_test.mjs
+          node tests/bh_palette_browser_test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
