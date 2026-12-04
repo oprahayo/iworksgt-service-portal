@@ -11,11 +11,14 @@ try{
   await page.setViewportSize({width,height:820});
   await page.goto(url+'?mode=returning');
   const home=page.locator('#iwWorkspace');
-  assert.equal(await home.isVisible(),true);assert.equal(await home.locator('.iwh-app').count(),12);
-  assert.equal(await home.locator('.iwh-verified').count(),1);
+  assert.equal(await home.isVisible(),true);assert.equal(await home.locator('.iwh-app').count(),15);
+  assert.equal(await home.locator('.iwh-grid').count(),1);
+  assert.equal(await home.locator('.iwh-app-icon>svg').count(),15);
   assert.equal(await home.locator('.iwh-app-lock').count(),0);
-  assert.match(await home.textContent(),/Website project/);
-  assert.equal(await home.locator('a[href="business-hub.php?id=17"]').count(),1);
+  assert.doesNotMatch(await home.textContent(),/Website project|Example Company|Verified business|Recent orders|Account & services/);
+  assert.equal(await home.locator('a[href="business-hub.php"]').count(),1);
+  const links=await home.locator('.iwh-app').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));assert.equal(new Set(links).size,15);
+  assert.equal(await home.locator('.iwh-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<768?3:5);
   assert.equal(await page.locator('#clientServiceGrid').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   assert.equal(await home.locator('.iwh-app[href="business-invoicing.php"]').isVisible(),true);
@@ -23,13 +26,13 @@ try{
   await page.goto(url);
   assert.equal(await home.locator('.iwh-app-lock').count(),8);
   assert.equal(await home.locator('.iwh-verified').count(),0);
-  assert.match(await home.textContent(),/Set up Business Hub/);
-  assert.match(await home.textContent(),/No recent orders/);
+  assert.match(await home.textContent(),/Welcome to your iWorks/);
+  assert.equal(await home.locator('.iwh-app').count(),15);
   await page.goto(url+'?mode=order');
-  assert.match(await home.textContent(),/Keep your business moving/);
-  assert.match(await home.textContent(),/Website project/);
+  assert.equal(await home.locator('.iwh-app').count(),15);
+  assert.doesNotMatch(await home.textContent(),/Website project/);
   await page.goto(url+'?mode=unavailable');
-  assert.match(await home.textContent(),/temporarily unavailable/);
+  assert.equal(await home.locator('.iwh-app-lock').count(),9);
   await page.goto(url+'?section=services');
   assert.equal(await home.count(),0);assert.equal(await page.locator('#clientServiceGrid').isVisible(),true);
   assert.match(await page.locator('h1').textContent(),/iWorks services/);
@@ -39,5 +42,5 @@ try{
   }
   await page.locator('#clientServiceSearch').fill('nomatch');assert.equal(await page.locator('#clientServiceEmpty').isVisible(),true);
  }
- assert.deepEqual(errors,[]);console.log('PASS: home-first workspace, actual business verification state, recent orders, access restrictions, catalogue separation and responsive layouts');
+ assert.deepEqual(errors,[]);console.log('PASS: home-first workspace, one-tap grid, unique destinations, access restrictions, catalogue separation and responsive layouts');
 }finally{await browser.close();}
