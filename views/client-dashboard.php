@@ -1,4 +1,8 @@
 <?php
+if(($_GET['section']??'')!=='services'){
+    require __DIR__.'/partials/iw-workspace-home.php';
+    return;
+}
 /** Shared customer catalog: same published service records as public website. */
 $categoryNames = [];
 foreach ($clientCatalogue as $catalogItem) {
@@ -8,11 +12,11 @@ foreach ($clientCatalogue as $catalogItem) {
 ?>
 <div class="iw-client-heading">
   <div>
-    <span class="iw-client-eyebrow">NEW REQUEST</span>
-    <h1>What would you like to do?</h1>
-    <p>Choose a service, see the requirements and follow its progress here.</p>
+    <span class="iw-client-eyebrow">IWORKS GLOBAL</span>
+    <h1>iWorks services</h1>
+    <p>Professional services to start and grow your business.</p>
   </div>
-  <a class="iw-client-subtle-link" href="<?= e(url('applications')) ?>">My services <i class="bi bi-arrow-up-right"></i></a>
+  <a class="iw-client-subtle-link" href="<?= e(url('applications')) ?>">My orders <i class="bi bi-arrow-up-right"></i></a>
 </div>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #f0d7c6;background:#fff9f5;border-radius:10px;padding:16px;margin:16px 0"><div><strong>iWorks Business Launch</strong><p style="font-size:13px;color:#657386;margin:5px 0 0">Starting a business? Get registration, branding and digital setup in one package.</p></div><a href="<?= e(public_url('service',['slug'=>'business-launch'])) ?>" style="font-weight:650;color:#c65312">Explore launch packages <i class="bi bi-arrow-right"></i></a></div>
 <div class="card p-3 mb-3"><div class="d-flex align-items-center justify-content-between flex-wrap gap-2"><div><strong><i class="bi bi-buildings"></i> My businesses</strong><p class="small text-muted mb-0">Manage company records, documents and annual returns.</p></div><a href="business-hub.php" class="iw-client-subtle-link">Business Hub <i class="bi bi-arrow-right"></i></a></div></div>
