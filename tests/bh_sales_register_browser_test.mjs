@@ -25,11 +25,12 @@ try{
   await root.locator('[data-filter-reset]').click();
   const menu=visible.first().locator('.bh-register-menu');await menu.locator('summary').click();assert.equal(await menu.locator('.bh-register-menu-content').isVisible(),true);await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-  const hub=page.locator('.iw-client-menu > .iw-business-nav'),sales=hub.locator(':scope > .iw-sales-nav');
-  assert.equal(await hub.count(),1);assert.equal(await sales.count(),1);assert.equal(await page.locator('.iw-client-menu > .iw-sales-nav').count(),0);
-  assert.equal(await sales.locator('a').count(),8);assert.match(await sales.locator('[aria-current=page]').textContent(),/Invoices/);
-  assert.equal(await hub.evaluate(el=>el.open),true);assert.equal(await sales.evaluate(el=>el.open),true);
-  if(width>=1440){assert.equal(await sales.isVisible(),true);assert.equal(await page.locator('.bh-inv-tabs').isVisible(),false);await hub.locator(':scope > summary').click();assert.equal(await sales.isVisible(),false);await hub.locator(':scope > summary').click();await sales.locator(':scope > summary').click();assert.equal(await sales.locator('a').first().isVisible(),false);await sales.locator(':scope > summary').click();assert.equal(await sales.locator('a').first().isVisible(),true);}
+  assert.equal(await page.locator('#portalSidebar,.iw-mobile-tabs').count(),0);
+  const local=page.locator('.iw-invoice-navigation');
+  assert.equal(await local.count(),1);assert.equal(await local.locator('nav a').count(),8);
+  assert.match(await local.locator('[aria-current=page]').textContent(),/Invoices/);
+  if(width<768){assert.equal(await local.evaluate(el=>el.open),false);await local.locator('summary').click();assert.equal(await local.locator('nav a').first().isVisible(),true);await local.locator('summary').click();}
+  else{assert.equal(await local.locator('nav a').first().isVisible(),true);}
   await page.screenshot({path:'test-results/sales-invoices-'+width+'.png',fullPage:true});
   await page.goto(url+'estimate');
   await root.locator('button[data-group=open]').click();assert.equal(await visible.count(),1);assert.match(await visible.first().textContent(),/Active/);

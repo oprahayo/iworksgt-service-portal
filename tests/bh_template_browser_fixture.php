@@ -34,7 +34,7 @@ $workspaces=[$ws];$companies=[['id'=>17,'name'=>'Example registered company']];
 if(($_GET['setup']??'')==='1'){$ws=null;$wid=0;}
 if(($_GET['shell']??'')==='1'){
  $user=['id'=>1,'full_name'=>'Synthetic customer','role'=>'client'];$title='Fixture';$_GET['page']='business_hub';
- function url($p){return '/index.php?page='.rawurlencode($p);}
+ function url($p,$q=[]){return '/index.php?'.http_build_query(['page'=>$p]+$q);}
  function logo_path(){return '/assets/branding/iworks-compact.svg';}
  function favicon_path(){return '/assets/branding/iworks-favicon.svg';}
  function iworks_official_favicon_active(){return true;}

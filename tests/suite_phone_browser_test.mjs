@@ -13,8 +13,8 @@ for(const width of [320,360,390,430]){
  await page.goto(base+'&editor=1');
  await page.evaluate(()=>localStorage.clear());await page.reload();
  const panel=page.locator('#iwSuitePanel'),nav=page.locator('.iw-mobile-tabs');
- assert.equal(await nav.isVisible(),true);
- await nav.locator('[data-iw-open-apps]').tap();
+ assert.equal(await nav.count(),0);assert.equal(await page.locator('#portalSidebar').count(),0);
+ await page.locator('#iwSuite>summary').tap();
  assert.equal(await panel.isVisible(),true);
  assert.equal(await panel.locator('[data-app=invoice] .iw-suite-label').isVisible(),true);
  assert.equal(await panel.locator('[data-app=invoice] .iw-suite-glyph').isVisible(),true);
@@ -23,7 +23,7 @@ for(const width of [320,360,390,430]){
  assert.equal(await panel.locator('[data-suite-group=more] [data-app=hub]').count(),1);
  await panel.locator('.iw-suite-close').tap();
  assert.equal(await panel.isVisible(),false);
- await nav.locator('[data-iw-open-apps]').tap();
+ await page.locator('#iwSuite>summary').tap();
  await panel.locator('#iwInstallApp').tap();
  assert.equal(await panel.locator('#iwInstallHelp').isVisible(),true);
  await panel.locator('.iw-suite-close').tap();

@@ -12,6 +12,7 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))se
 function render(){
  for(const tile of tiles){const active=selected.has(tile.dataset.app),pin=tile.querySelector('.iw-suite-pin'),name=tile.querySelector('.iw-suite-label').textContent;const group=active?favorites:more;group.append(tile);pin.setAttribute('aria-pressed',String(active));pin.setAttribute('aria-label',(active?'Remove ':'Add ')+name+(active?' from favorites':' to favorites'));pin.firstElementChild.className='bi '+(active?'bi-star-fill':'bi-star');}
  empty.hidden=selected.size!==0;
+ const noMore=more.childElementCount===0;more.hidden=noMore;root.querySelector('.iw-suite-all-title').hidden=noMore;
 }
 function editing(on){root.toggleAttribute('data-editing',on);edit.setAttribute('aria-pressed',String(on));edit.querySelector('span').textContent=on?'Done':'Edit';for(const tile of tiles)tile.querySelector('.iw-suite-pin').hidden=!on;}
 function position(){if(!root.open)return;const rect=trigger.getBoundingClientRect();const top=Math.max(8,rect.bottom+8);panel.style.setProperty('--iw-suite-top',top+'px');panel.style.setProperty('--iw-suite-right',Math.max(10,innerWidth-rect.right)+'px');panel.style.setProperty('--iw-suite-height',Math.max(100,innerHeight-top-12)+'px');}
