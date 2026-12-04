@@ -48,4 +48,21 @@ bash scripts/deploy_iworks_workspace.sh --apply
 for f in assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; do cmp "$ROOT/$f" <(git show "$TARGET:$f"); done
 ! grep -Fq 'id="portalSidebar"' "$ROOT/views/partials/client-header.php"
 grep -Fq 'iwAppSplash' "$ROOT/views/partials/client-header.php"
+# Simulate a prior POS installation that preserved an unrelated local dashboard edit.
+git show "$BASE:views/client-dashboard.php" > "$ROOT/views/client-dashboard.php"
+printf '\n<!-- local dashboard customization -->\n' >> "$ROOT/views/client-dashboard.php"
+cp "$ROOT/views/client-dashboard.php" "$TEMP/local-dashboard.php"
+bash scripts/deploy_iworks_workspace.sh --check
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/local-dashboard.php"
+bash scripts/deploy_iworks_workspace.sh --apply
+{ git show "$TARGET:views/client-dashboard.php"; printf '\n<!-- local dashboard customization -->\n'; } > "$TEMP/expected-dashboard.php"
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/expected-dashboard.php"
+bash scripts/deploy_iworks_workspace.sh --apply
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/expected-dashboard.php"
+# Reject an unrecognized dashboard without the expected anchors.
+printf '<?php /* conflicting local dashboard */\n' > "$ROOT/views/client-dashboard.php"
+cp "$ROOT/views/client-dashboard.php" "$TEMP/conflict.php"
+if bash scripts/deploy_iworks_workspace.sh --apply; then echo 'FAIL: conflicting dashboard accepted'; exit 1; fi
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/conflict.php"
+echo 'PASS: localized dashboard upgrade, repeat deployment and fail-closed conflict handling'
 echo 'PASS: product suite installation, header metadata preservation and repeat deployment'

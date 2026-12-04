@@ -107,7 +107,50 @@ PHP
        fetch "$baseline" "$f" "$WORK/base/$f"
        if cmp -s "$ROOT/$f" "$WORK/base/$f"; then cp "$WORK/target/$f" "$WORK/stage/$f";matched=1;break;fi
      done
-     if (( matched==0 )); then echo "BLOCK: unrecognized source $f; production unchanged";exit 3;fi
+     if (( matched==0 )); then
+       case "$f" in
+         views/client-dashboard.php|views/partials/suite-launcher.php|views/client-applications.php|views/client-cac-pathway.php|views/client-service-checkout.php|index.php)
+           # The POS workspace installer allowed exact scoped reconciliation of these files.
+           # Use its pinned output as the baseline, retaining unrelated production edits.
+           fetch "$BASE" "$f" "$WORK/base/$f"
+    cat > "$WORK/reconcile.php" <<'PHP'
+<?php
+declare(strict_types=1);
+try{
+ [$unused,$file,$beforeFile,$afterFile,$diffFile]=$argv;
+ $s=file_get_contents($file);$before=file_get_contents($beforeFile);$after=file_get_contents($afterFile);
+ $diff=file($diffFile,FILE_IGNORE_NEW_LINES);
+ if($s===false||$before===false||$after===false||$diff===false)throw new RuntimeException('Unreadable sources');
+ $old=[];$new=[];$active=false;$changes=[];
+ $flush=static function()use(&$changes,&$old,&$new){if($old||$new)$changes[]=[$old,$new];$old=[];$new=[];};
+ foreach($diff as $line){
+  if(str_starts_with($line,'@@ ')){$flush();$active=true;continue;}
+  if(!$active)continue;
+  if(str_starts_with($line,'-'))$old[]=substr($line,1);
+  elseif(str_starts_with($line,'+'))$new[]=substr($line,1);
+  elseif(str_starts_with($line,' ')){$old[]=substr($line,1);$new[]=substr($line,1);}
+  elseif(str_starts_with($line,'\\'))continue;
+  else throw new RuntimeException('Invalid diff');
+ }
+ $flush();
+ foreach($changes as [$o,$n]){
+  if(!$o||!$n)throw new RuntimeException('Unanchored edit');
+  $from=implode("\n",$o)."\n";$to=implode("\n",$n)."\n";
+  if(substr_count($s,$to)===1)continue;
+  if(substr_count($s,$from)!==1)throw new RuntimeException('Expected unique old or new block: '.substr(trim($from),0,100));
+  $s=str_replace($from,$to,$s);
+ }
+ if(file_put_contents($file,$s)===false)throw new RuntimeException('Staging write failed');
+ echo "PASS: exact scoped reconciliation; unrelated edits retained\n";
+}catch(Throwable $e){fwrite(STDERR,"BLOCK: workspace source conflict: ".$e->getMessage()."\n");exit(3);}
+PHP
+    # One line of context protects pure insertions; exact matching rejects unrelated drift.
+    diff -U1 "$WORK/base/$f" "$WORK/target/$f" > "$WORK/change.diff" || [[ $? == 1 ]]
+    "$PHP" -d display_errors=stderr "$WORK/reconcile.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f" "$WORK/change.diff"
+           ;;
+         *) echo "BLOCK: unrecognized source $f; production unchanged";exit 3;;
+       esac
+     fi
    fi;;
 
  esac
