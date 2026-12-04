@@ -26,9 +26,4 @@ try{
   </a>
  <?php endforeach; ?>
  </nav>
- <nav class="iwh-utilities" aria-label="Account shortcuts">
- <?php foreach($iwSuiteApps as [$key,$label,$href,$icon,$color,$favorite]): if(in_array($key,$iwSuiteProductKeys,true))continue; ?>
-  <a href="<?= e($href) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $iwSuiteIcons[$icon] ?></svg><span><?= e($label) ?></span></a>
- <?php endforeach; ?>
- </nav>
 </section>
