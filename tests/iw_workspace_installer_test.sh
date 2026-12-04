@@ -8,9 +8,9 @@ ROOT="$HOME/public_html/portal.iworksgt.com"
 mkdir -p "$ROOT"/{app,assets/css,views/partials} "$TEMP/bin"
 touch "$ROOT/app/bootstrap.php"
 BASE=9ccd20b11fce65f46164f96c58ab07b9c9278653
-TARGET=0567789f64d2f38dbdd07a03e96a4dbc1e70b8b5
+TARGET=7dbbd928d59e9458c2db717ee7e6fa14612eb628
 for ref in "$BASE" "$TARGET"; do git cat-file -e "$ref^{commit}" || git fetch --no-tags --depth=1 origin "$ref"; done
-files=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/mobile-suite-nav.php index.php)
+files=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/mobile-suite-nav.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
 for f in "${files[@]}" views/partials/sales-sidebar.php; do git show "$BASE:$f" > "$ROOT/$f"; done
 sed -i 's|portal.webmanifest?v=2|portal.webmanifest|' "$ROOT/views/partials/client-header.php"
 printf '\n<!-- local custom header -->\n' >> "$ROOT/views/partials/client-header.php"
