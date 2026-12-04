@@ -5,7 +5,8 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=9ccd20b11fce65f46164f96c58ab07b9c9278653
-RELEASE=7dbbd928d59e9458c2db717ee7e6fa14612eb628
+PREVIOUS=7dbbd928d59e9458c2db717ee7e6fa14612eb628
+RELEASE=670ca6e9ab600453325d3d01c9f056cd86f54113
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
@@ -50,7 +51,10 @@ for f in "${FILES[@]}"; do
  if [[ -f "$ROOT/$f" ]]; then PRESENT+=("$f"); cp -p "$ROOT/$f" "$WORK/original/$f"; else ABSENT+=("$f"); fi
  case "$f" in
   assets/css/iw-workspace-home.css|views/partials/iw-workspace-home.php)
-   if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "BLOCK: existing custom workspace file $f"; exit 3; fi
+   if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then
+     fetch "$PREVIOUS" "$f" "$WORK/base/$f"
+     cmp -s "$ROOT/$f" "$WORK/base/$f" || { echo "BLOCK: existing custom workspace file $f"; exit 3; }
+   fi
    cp "$WORK/target/$f" "$WORK/stage/$f";;
   *)
    [[ -f "$ROOT/$f" ]] || { echo "BLOCK: missing existing $f";exit 3; }
@@ -129,4 +133,4 @@ for f in business-hub.php business-invoicing.php admin-business-hub.php; do
  case "$status" in 302|303|401|403) echo "PASS: protected $f HTTP $status";; *) echo "BLOCK: $f HTTP $status"; exit 3;; esac
 done
 STARTED=0
-echo "SUCCESS: iWorks product workspace installed; customer data and pilot access unchanged. Backup: $BACKUP"
+echo "SUCCESS: iWorks POS-style home installed; customer data and pilot access unchanged. Backup: $BACKUP"
