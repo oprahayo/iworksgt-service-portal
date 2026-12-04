@@ -5,7 +5,7 @@ umask 077
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Use --check or --apply'; exit 2; }
 BASE=9ccd20b11fce65f46164f96c58ab07b9c9278653
-RELEASE=0567789f64d2f38dbdd07a03e96a4dbc1e70b8b5
+RELEASE=7dbbd928d59e9458c2db717ee7e6fa14612eb628
 REPO=https://raw.githubusercontent.com/oprahayo/iworksgt-service-portal
 ROOT="$(readlink -f "$HOME/public_html/portal.iworksgt.com")"
 [[ "$ROOT" == "$HOME/public_html/"* && -f "$ROOT/app/bootstrap.php" ]] || { echo 'BLOCK: portal root missing'; exit 3; }
@@ -21,7 +21,7 @@ mkdir "$LOCK" || { echo 'BLOCK: another release running'; exit 3; }
 if ! mkdir "$ALOCK"; then rmdir "$LOCK"; exit 3; fi
 WORK=""; BACKUP=""; STARTED=0; PHASE=startup
 NEW=(assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php)
-PATCHED=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/mobile-suite-nav.php index.php)
+PATCHED=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/mobile-suite-nav.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
 FILES=("${NEW[@]}" "${PATCHED[@]}")
 PRESENT=(); ABSENT=()
 finish(){
