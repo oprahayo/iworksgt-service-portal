@@ -36,13 +36,13 @@ $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 <script src="assets/js/bh-invoice-insights.js?v=2" defer></script>
 <script src="assets/js/bh-sales-register.js?v=1" defer></script>
 <?php elseif($tab==='customers'): ?>
-<div class="bh-inv-head"><h2 class="h5 mb-0">Customers</h2><button class="btn bh-primary" type="button" data-bh-open="customer"><i class="bi bi-plus"></i> Add customer</button></div>
+<div class="bh-inv-head justify-content-end"><button class="btn bh-primary" type="button" data-bh-open="customer"><i class="bi bi-plus"></i> Add customer</button></div>
 <label class="visually-hidden" for="bhDirectorySearch">Search customers</label><input id="bhDirectorySearch" class="form-control mb-2" type="search" placeholder="Search name, phone or email">
 <section class="bh-panel" id="bhCustomerDirectory" data-kind="customer"><?php foreach($customers as $c): ?><div class="bh-list-row"><span><strong><?= e($c['name']) ?></strong><small><?= e(implode(' · ',array_filter([$c['phone'],$c['email']]))) ?></small></span><span class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="<?= e(bh_inv_link($wid,'statements').'&customer='.(int)$c['id']) ?>">Statement</a><button type="button" class="btn btn-sm btn-outline-secondary" data-record-id="<?= (int)$c['id'] ?>">Edit</button></span></div><?php endforeach; ?><?php if(!$customers): ?><p class="text-muted mb-0">No customers saved yet.</p><?php endif; ?></section>
 <?php elseif($tab==='statements'): ?>
 <?php require __DIR__.'/business-statements.php'; ?>
 <?php elseif($tab==='items'): ?>
-<div class="bh-inv-head"><h2 class="h5 mb-0">Products &amp; services</h2><button class="btn bh-primary" type="button" data-bh-open="item"><i class="bi bi-plus"></i> Add item</button></div>
+<div class="bh-inv-head justify-content-end"><button class="btn bh-primary" type="button" data-bh-open="item"><i class="bi bi-plus"></i> Add item</button></div>
 <label class="visually-hidden" for="bhDirectorySearch">Search products and services</label><input id="bhDirectorySearch" class="form-control mb-2" type="search" placeholder="Search product or service">
 <section class="bh-panel" id="bhItemDirectory" data-kind="item"><?php foreach($items as $i): ?><div class="bh-list-row"><span><strong><?= e($i['name']) ?></strong><small><?= e(ucfirst($i['kind']).' · '.$i['detail']) ?></small></span><strong><?= e($money($i['unit_minor'])) ?></strong><button type="button" class="btn btn-sm btn-outline-secondary" data-record-id="<?= (int)$i['id'] ?>">Edit</button></div><?php endforeach; ?><?php if(!$items): ?><p class="text-muted mb-0">No items saved yet.</p><?php endif; ?></section>
 <?php elseif($tab==='branding'): ?>
@@ -94,10 +94,10 @@ if(!preg_match('/^#[0-9A-F]{6}$/D',$selectedColor))$selectedColor='#EA580C';
 <?php elseif(in_array($tab,['review','issued'],true)): ?>
 <?php require __DIR__.'/business-invoice-paper.php'; ?>
 <?php elseif($tab==='recurring'): ?>
-<section class="bh-panel"><h2 class="h5">Recurring invoices</h2><p class="small text-muted">Open an issued invoice and choose Make recurring. The scheduled worker will create drafts for review; no automatic payment or sending.</p>
+<section class="bh-panel"><p class="small text-muted">Open an issued invoice and choose Make recurring. The scheduled worker will create drafts for review; no automatic payment or sending.</p>
 <?php if(!$schedules): ?><div class="bh-empty"><i class="bi bi-arrow-repeat"></i><h3>No recurring schedules</h3><a class="btn bh-primary" href="<?= e(bh_inv_link($wid)) ?>">View invoices</a></div><?php else: ?><?php foreach($schedules as $s): ?><div class="bh-list-row flex-wrap"><span><strong><?= e($s['customer_name']) ?></strong><small><?= e($s['invoice_number'].' · '.ucfirst($s['frequency'])) ?> · <?= e(ucfirst($s['state'])) ?></small><small>Next occurrence: <?= e($s['next_on']) ?></small></span><?php if($s['state']!=='finished'): ?><form method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="<?= $s['state']==='active'?'schedule_pause':'schedule_resume' ?>"><input type="hidden" name="schedule_id" value="<?= (int)$s['id'] ?>"><button class="btn btn-sm btn-outline-secondary"><?= $s['state']==='active'?'Pause':'Resume' ?></button></form><?php endif; ?></div><?php endforeach; ?><?php endif; ?></section>
 <?php elseif($tab==='reminders'): ?>
-<section class="bh-panel"><h2 class="h5">Payment reminders</h2><p class="small text-muted">Unpaid invoices due within 7 days or already overdue. Open an invoice to prepare a reminder. Automatic delivery is not enabled yet.</p>
+<section class="bh-panel"><p class="small text-muted">Unpaid invoices due within 7 days or already overdue. Open an invoice to prepare a reminder. Automatic delivery is not enabled yet.</p>
 <?php $shown=0;$limit=bh_inv_date($today)->modify('+7 days')->format('Y-m-d');foreach($drafts as $d):if(!$d['issued_id']||$d['due_on']>$limit)continue;$s=bh_inv_payment_state((int)$d['total_minor'],(int)$d['paid_minor'],$d['due_on'],$today);if(!$s['balance_minor'])continue;$shown++; ?>
 <a class="bh-list-row" href="<?= e(bh_inv_link($wid,'issued',(int)$d['issued_id'])) ?>"><span><strong><?= e($d['customer_name']) ?></strong><small><?= e($d['invoice_number']) ?> · Due <?= e($d['due_on']) ?></small></span><span class="text-end"><strong><?= e($money($s['balance_minor'])) ?></strong><small><?= e($s['overdue']?'Overdue':'Due soon') ?></small></span><i class="bi bi-chevron-right"></i></a><?php endforeach;if(!$shown): ?><p class="small text-muted mb-0">No invoices need a reminder at the moment.</p><?php endif; ?></section>
 <?php elseif($tab==='estimates'): ?>

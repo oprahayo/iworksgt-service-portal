@@ -56,6 +56,19 @@ try{
   assert.equal(await page.locator('.iw-mobile-tabs,#portalSidebar').count(),0);
   assert.equal(await page.locator('a[href*="page=applications"]').count(),1);
   await page.locator('#clientServiceSearch').fill('nomatch');assert.equal(await page.locator('#clientServiceEmpty').isVisible(),true);
+  await page.goto(url+'?screen=hub&mode=returning');
+  assert.equal(await page.locator('.iw-hub-tool-grid a').count(),8);
+  assert.equal(await page.locator('.bh-hub-company [aria-label="Verified by iWorks"]').count(),1);
+  assert.equal(await page.locator('#bhAdd').evaluate(el=>el.open),false);
+  await page.locator('#bhAdd summary').tap();assert.equal(await page.locator('#bhName').isVisible(),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  await page.goto(url+'?screen=hub');
+  assert.equal(await page.locator('.iw-hub-tool-grid').count(),0);
+  assert.equal(await page.locator('.iw-hub-access').count(),1);
+  await page.goto(url+'?screen=billing');
+  assert.match(await page.locator('h1').textContent(),/iWorks billing/);
+  assert.doesNotMatch(await page.locator('main').textContent(),/New application/i);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  }
  assert.deepEqual(errors,[]);console.log('PASS: home-first workspace, one-tap grid, unique destinations, access restrictions, catalogue separation and responsive layouts');
 }finally{await browser.close();}

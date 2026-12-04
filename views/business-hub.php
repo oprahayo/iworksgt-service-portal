@@ -19,7 +19,7 @@ $types=['business_name'=>'Business name','limited_company'=>'Limited company','i
 </section>
 <section class="card p-3 mb-3">
 <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap"><h2 class="h6 mb-0">My businesses</h2></div>
-<details class="iw-hub-add" id="bhAdd" <?= !$companies?'open':'' ?>><summary><i class="bi bi-plus-lg" aria-hidden="true"></i> Add business</summary><form method="post" class="row g-2 mt-2">
+<details class="iw-hub-add" id="bhAdd"><summary><i class="bi bi-plus-lg" aria-hidden="true"></i> <?= $companies?'Add business':'Add your first business' ?></summary><form method="post" class="row g-2 mt-2">
 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="form_action" value="add_company">
 <div class="col-12"><label class="form-label" for="bhName">Registered name</label><input id="bhName" name="name" class="form-control" maxlength="200" required></div>
 <div class="col-md-6"><label class="form-label" for="bhType">Business type</label><select id="bhType" name="entity_type" class="form-select" required><?php foreach($types as $key=>$label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?></select></div>

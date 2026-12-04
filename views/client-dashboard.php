@@ -82,26 +82,6 @@ foreach ($clientCatalogue as $catalogItem) {
 <div class="iw-client-empty iw-client-catalog-empty" id="clientServiceEmpty" hidden>
   <i class="bi bi-search"></i><div><strong>No matching services</strong><p>Try another search or browse all categories.</p></div>
 </div>
-<section class="iw-client-recent" aria-label="Recent customer services">
-  <div class="iw-client-section-top">
-    <div><h2>Recent services</h2><p>Continue a draft, complete payment or check an active request.</p></div>
-    <a href="<?= e(url('applications')) ?>">View all</a>
-  </div>
-  <?php if (empty($clientRecent)): ?>
-    <div class="iw-client-empty"><i class="bi bi-file-earmark-text"></i>
-      <div><strong>No services started yet</strong><p>Select a service above and it will appear here.</p></div>
-    </div>
-  <?php else: ?>
-    <?php foreach ($clientRecent as $recent): ?>
-      <a class="iw-client-draft-line" href="<?= e((string) $recent['detail_url']) ?>">
-        <span><strong><?= e((string) $recent['name']) ?></strong>
-        <small><?= e((string) $recent['service']) ?> · <?= e((string) $recent['reference']) ?></small></span>
-        <span class="iw-client-status" data-state="<?= e((string) $recent['status']) ?>"><?= e(iworks_client_state_label((string) $recent['status'])) ?></span>
-        <i class="bi bi-arrow-right" aria-hidden="true"></i>
-      </a>
-    <?php endforeach; ?>
-  <?php endif; ?>
-</section>
 <script>
 (function(){
   const search=document.getElementById('clientServiceSearch');

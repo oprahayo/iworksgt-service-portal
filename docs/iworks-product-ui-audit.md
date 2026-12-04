@@ -24,3 +24,12 @@ Finance is a separate planned application, not a clickable placeholder. Add it w
 
 ## Acceptance checks
 Real customer templates: 320, 390, 768, 1024, 1440 widths; three distinct destinations; no global sidebar/bottom bar; accessible notification/account/app controls; favorite persistence; service catalogue and orders preserved; local Invoice navigation and mobile editor; deployment dry-run, backup and rollback. Authenticated production and physical-device tests remain separate.
+
+## Mobile audit follow-up
+- Preserve the branded entry splash (short, non-blocking, once per tab; reduced motion respected).
+- Center the original iWorks mark; nine-dot menu on the left, notifications and account on the right.
+- Retain the compact Sales & Payments tool grid inside Business Hub for eligible users. Show one early-access message otherwise, not individual padlocks.
+- Collapse Add business by default; keep the existing validated form and verified-company status.
+- Bound native invoice dialogs, template previews and account/launcher popovers within the viewport. Keep close/save controls reachable and confine necessary scrolling to dialog content or tables.
+- Remove redundant purchase CTA from iWorks billing, recent-services duplication from Services and repeated Invoice section headings.
+- Existing entitlement checks, payment/financial data and support/profile pages are unchanged.

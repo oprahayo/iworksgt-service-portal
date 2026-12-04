@@ -10,6 +10,8 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const base='http://127.0.0.1:8098/tests/bh_template_browser_fixture.php?shell=1';
 for(const width of [320,360,390,430]){
  await page.setViewportSize({width,height:780});
+ await page.goto(base+'&locked=1');
+ assert.equal(await page.locator('.iw-invoice-unavailable').count(),1);assert.equal(await page.locator('.iw-invoice-navigation').count(),0);
  await page.goto(base+'&editor=1');
  await page.evaluate(()=>localStorage.clear());await page.reload();
  const panel=page.locator('#iwSuitePanel'),nav=page.locator('.iw-mobile-tabs');
