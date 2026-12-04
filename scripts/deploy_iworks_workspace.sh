@@ -113,6 +113,32 @@ PHP
            # The POS workspace installer allowed exact scoped reconciliation of these files.
            # Use its pinned output as the baseline, retaining unrelated production edits.
            fetch "$BASE" "$f" "$WORK/base/$f"
+           # Preserve the independently deployed Business Launch sidebar layout.
+           # Reconstruct the two known dashboard variants before scoped reconciliation.
+           if [[ "$f" == views/client-dashboard.php ]] && grep -Fq 'iw-launch-layout iw-client-launch' "$WORK/stage/$f"; then
+             [[ -f "$ROOT/views/partials/business-launch-side.php" ]] || { echo 'BLOCK: Business Launch sidebar partial missing'; exit 3; }
+             cat > "$WORK/launch-variant.php" <<'PHP'
+<?php
+declare(strict_types=1);
+try {
+ [$unused,$live,$base,$target]=$argv;
+ $s=file_get_contents($live);
+ $opening='<div class="iw-launch-layout iw-client-launch">'."\n".'<div class="iw-launch-main">'."\n";
+ $closing="</div>\n".'<?php require __DIR__ . \'/partials/business-launch-side.php\'; ?>'."\n</div>\n";
+ if($s===false||substr_count($s,$opening)!==1||substr_count($s,$closing)!==1||strpos($s,$opening)>=strpos($s,$closing))throw new RuntimeException('Unexpected Business Launch wrapper');
+ foreach([$base,$target] as $path){
+  $v=file_get_contents($path);
+  if($v===false||substr_count($v,"\n<script>\n")!==1)throw new RuntimeException('Unexpected dashboard script anchor');
+  $v=preg_replace('~^<div style="[^\r\n]*<strong>iWorks Business Launch</strong>[^\r\n]*</div>\r?\n~m',$opening,$v,-1,$n);
+  if($v===null||$n!==1)throw new RuntimeException('Expected unique repository launch banner');
+  $v=str_replace("\n<script>\n","\n".$closing."<script>\n",$v);
+  if(file_put_contents($path,$v)===false)throw new RuntimeException('Could not stage launch variant');
+ }
+ echo "PASS: preserved Business Launch sidebar layout\n";
+} catch(Throwable $e){fwrite(STDERR,"BLOCK: launch layout: ".$e->getMessage()."\n");exit(3);}
+PHP
+             "$PHP" -d display_errors=stderr "$WORK/launch-variant.php" "$WORK/stage/$f" "$WORK/base/$f" "$WORK/target/$f"
+           fi
     cat > "$WORK/reconcile.php" <<'PHP'
 <?php
 declare(strict_types=1);

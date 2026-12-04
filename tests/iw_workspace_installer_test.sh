@@ -59,6 +59,30 @@ bash scripts/deploy_iworks_workspace.sh --apply
 cmp "$ROOT/views/client-dashboard.php" "$TEMP/expected-dashboard.php"
 bash scripts/deploy_iworks_workspace.sh --apply
 cmp "$ROOT/views/client-dashboard.php" "$TEMP/expected-dashboard.php"
+# Reproduce the production Business Launch sidebar delta shown by the operator.
+make_launch_variant(){
+ awk '/^<div style=.*<strong>iWorks Business Launch<\/strong>/ {
+ print "<div class=\"iw-launch-layout iw-client-launch\">"
+ print "<div class=\"iw-launch-main\">"; next
+ }
+ /^<script>$/ {
+ print "</div>"
+ print "<?php require __DIR__ . \047/partials/business-launch-side.php\047; ?>"
+ print "</div>"
+ }
+ {print}' 
+}
+printf '<?php /* fixture launch sidebar */ ?>\n' > "$ROOT/views/partials/business-launch-side.php"
+git show "$BASE:views/client-dashboard.php" | make_launch_variant > "$ROOT/views/client-dashboard.php"
+git show "$TARGET:views/client-dashboard.php" | make_launch_variant > "$TEMP/expected-launch-dashboard.php"
+cp "$ROOT/views/client-dashboard.php" "$TEMP/launch-before.php"
+bash scripts/deploy_iworks_workspace.sh --check
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/launch-before.php"
+bash scripts/deploy_iworks_workspace.sh --apply
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/expected-launch-dashboard.php"
+bash scripts/deploy_iworks_workspace.sh --apply
+cmp "$ROOT/views/client-dashboard.php" "$TEMP/expected-launch-dashboard.php"
+echo 'PASS: existing Business Launch sidebar preserved through upgrade and repeat deployment'
 # Reject an unrecognized dashboard without the expected anchors.
 printf '<?php /* conflicting local dashboard */\n' > "$ROOT/views/client-dashboard.php"
 cp "$ROOT/views/client-dashboard.php" "$TEMP/conflict.php"
