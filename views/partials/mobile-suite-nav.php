@@ -1,8 +1,8 @@
 <?php
 $iwMobileLinks=[
- ['dashboard','Home','bi-house-door',url('dashboard'),$clientRoute==='dashboard'],
+ ['dashboard','Home','bi-house-door',url('dashboard'),$clientRoute==='dashboard'&&($_GET['section']??'')!=='services'],
  ['business_hub','Business','bi-buildings','business-hub.php',$clientRoute==='business_hub'],
- ['applications','Services','bi-folder2-open',url('applications'),in_array($clientRoute,['applications','trademark','job','jobs'],true)],
+ ['applications','Services','bi-grid',url('dashboard',['section'=>'services']),($clientRoute==='dashboard'&&($_GET['section']??'')==='services')||in_array($clientRoute,['applications','trademark','job','jobs'],true)],
  ['apps','Apps','bi-grid-3x3-gap','business-hub.php',false],
 ];
 ?>
