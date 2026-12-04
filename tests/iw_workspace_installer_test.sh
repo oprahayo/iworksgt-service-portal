@@ -8,8 +8,9 @@ ROOT="$HOME/public_html/portal.iworksgt.com"
 mkdir -p "$ROOT"/{app,assets/css,views/partials} "$TEMP/bin"
 touch "$ROOT/app/bootstrap.php"
 BASE=9ccd20b11fce65f46164f96c58ab07b9c9278653
-TARGET=7dbbd928d59e9458c2db717ee7e6fa14612eb628
-for ref in "$BASE" "$TARGET"; do git cat-file -e "$ref^{commit}" || git fetch --no-tags --depth=1 origin "$ref"; done
+PREVIOUS=7dbbd928d59e9458c2db717ee7e6fa14612eb628
+TARGET=670ca6e9ab600453325d3d01c9f056cd86f54113
+for ref in "$BASE" "$PREVIOUS" "$TARGET"; do git cat-file -e "$ref^{commit}" || git fetch --no-tags --depth=1 origin "$ref"; done
 files=(views/client-dashboard.php views/partials/client-header.php views/partials/suite-launcher.php views/partials/mobile-suite-nav.php views/client-applications.php views/client-cac-pathway.php views/client-service-checkout.php index.php)
 for f in "${files[@]}" views/partials/sales-sidebar.php; do git show "$BASE:$f" > "$ROOT/$f"; done
 sed -i 's|portal.webmanifest?v=2|portal.webmanifest|' "$ROOT/views/partials/client-header.php"
@@ -41,4 +42,8 @@ done
 cp "$ROOT/views/partials/client-header.php" "$TEMP/installed.php"
 bash scripts/deploy_iworks_workspace.sh --apply
 cmp "$ROOT/views/partials/client-header.php" "$TEMP/installed.php"
-echo 'PASS: workspace installer, existing header metadata, backups and repeated installation'
+for f in assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; do git show "$PREVIOUS:$f" > "$ROOT/$f"; done
+bash scripts/deploy_iworks_workspace.sh --check
+bash scripts/deploy_iworks_workspace.sh --apply
+for f in assets/css/iw-workspace-home.css views/partials/iw-workspace-home.php; do cmp "$ROOT/$f" <(git show "$TARGET:$f"); done
+echo 'PASS: fresh install, upgrade from previous workspace, header preservation and repeated installation'
