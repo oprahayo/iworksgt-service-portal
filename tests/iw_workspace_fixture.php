@@ -31,6 +31,7 @@ if(($_GET['screen']??'')==='hub'){
  $company=null;$companies=$user['id']===2?[['id'=>17,'name'=>'Example Company Ltd','review_state'=>'verified','registration_number'=>'TEST-001','entity_type'=>'limited_company']]:[];
  $invoiceWorkspaces=$user['id']===2?[['id'=>1,'company_id'=>17]]:[];$invoicingEnabled=$user['id']===2;$today='2026-12-04';
  require __DIR__.'/../views/business-hub.php';
+}elseif(($_GET['screen']??'')==='roadmap'){$company=['id'=>17,'jurisdiction'=>'NG'];$id=17;require __DIR__.'/../views/partials/iw-compliance-roadmap.php';
 }elseif(($_GET['screen']??'')==='billing'){$invoices=[];$billingVaultAvailable=false;require __DIR__.'/../views/client-billing.php';}
 else require __DIR__.'/../views/client-dashboard.php';
 echo '</main></div></div></body></html>';

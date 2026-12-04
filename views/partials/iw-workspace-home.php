@@ -13,7 +13,7 @@ try{
 ?>
 <link rel="stylesheet" href="assets/css/iw-workspace-home.css?v=4">
 <section class="iwh iwh-pos" id="iwWorkspace" aria-labelledby="iwWorkspaceTitle">
- <header class="iwh-head"><h1 id="iwWorkspaceTitle">Welcome to iWorks</h1></header>
+ <header class="iwh-head"><h1 id="iwWorkspaceTitle">Welcome to iWorks Workspace</h1></header>
  <nav class="iwh-grid" aria-label="iWorks products">
  <?php foreach($iwSuiteApps as [$key,$label,$href,$icon,$color,$favorite]): if(!in_array($key,$iwSuiteProductKeys,true))continue;
  $restricted=($key==='hub'&&!$iwHomeBusinessAvailable)||($key==='invoice'&&!$iwHomeInvoiceAvailable); ?>

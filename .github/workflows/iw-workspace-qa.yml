@@ -17,6 +17,10 @@ jobs:
           php-version: '8.2'
           extensions: pdo_mysql, mbstring
       - run: |
+          php -l app/iw_compliance_roadmap.php
+          php -l views/partials/iw-compliance-roadmap.php
+          php -l business-hub.php
+          php tests/iw_compliance_roadmap_test.php
           php -l index.php
           php -l views/client-dashboard.php
           php -l views/client-applications.php

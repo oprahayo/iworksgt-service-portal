@@ -13,7 +13,7 @@ foreach ($clientCatalogue as $catalogItem) {
 <div class="iw-client-heading">
   <div>
     <span class="iw-client-eyebrow">IWORKS GLOBAL</span>
-    <h1>iWorks services</h1>
+    <h1>Marketplace</h1>
     <p>Professional services to start and grow your business.</p>
   </div>
   <a class="iw-client-subtle-link" href="<?= e(url('applications')) ?>">My orders <i class="bi bi-arrow-up-right"></i></a>

@@ -1,0 +1,3 @@
+# Workspace foundation
+
+This increment changes customer-facing product names and separates company management from invoicing. The Nigerian roadmap is a screening catalogue, not a verified statutory rules engine. It displays only selected activity candidates and creates a support ticket for assessment using existing authenticated company ownership and CSRF controls. SCUML remains official self-service. Activity selection is not persisted; no new database schema, billing, Drive or deadline changes are introduced. Specialist candidates with no verified direct source require manual review. Remaining roadmap: durable business activity profiles, automatic formation linkage, document vault, verified obligation lifecycle, restricted sharing and annual entitlements.
