@@ -32,6 +32,10 @@ for(const width of [320,360,390,430]){
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  const qty=await page.locator('[data-qty]').first().boundingBox(),price=await page.locator('[data-price]').first().boundingBox();
  assert.ok(qty.width>=60&&price.width>=95&&price.x+price.width<=width);
+ const quick=page.locator('#bhQuickDialog');
+ await quick.evaluate(el=>el.showModal());
+ assert.equal(await quick.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1}),true);
+ await quick.evaluate(el=>el.close());
  await page.locator('#bhIssue').fill('2026-12-03');
  await page.locator('#bhTermLabel').tap();await page.locator('[data-term="7"]').tap();
  assert.equal(await page.locator('#bhDue').inputValue(),'2026-12-10');

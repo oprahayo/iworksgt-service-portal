@@ -9,12 +9,12 @@ try{
  const url='http://127.0.0.1:8098/tests/iw_workspace_fixture.php';
  for(const width of [320,390,768,1024,1440]){
   await page.setViewportSize({width,height:820});
-  await page.goto(url+'?mode=returning');await page.evaluate(()=>localStorage.clear());await page.reload();
+  await page.goto(url+'?mode=returning');await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});await page.reload();
   const home=page.locator('#iwWorkspace');
   assert.equal(await home.isVisible(),true);assert.equal(await home.locator('.iwh-app').count(),3);
   assert.equal(await home.locator('.iwh-grid').count(),1);
   assert.equal(await home.locator('.iwh-app-icon>svg').count(),3);
-  assert.equal(await home.locator('.iwh-app-lock').count(),0);
+  assert.equal(await home.locator('.iwh-app-availability').count(),0);
   assert.doesNotMatch(await home.textContent(),/Website project|Example Company|Verified business|Recent orders|Account & services/);
   assert.equal(await home.locator('a[href="business-hub.php"]').count(),1);
   const links=await home.locator('.iwh-app').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));assert.equal(new Set(links).size,3);
@@ -25,7 +25,7 @@ try{
   assert.equal(await page.locator('#portalSidebar,.iw-mobile-tabs,#sidebarOpenBtn').count(),0);
   assert.equal(await page.locator('.iw-product-home').isVisible(),true);
   const trigger=page.locator('#iwSuite>summary'),panel=page.locator('#iwSuitePanel');
-  await trigger.tap();assert.equal(await panel.isVisible(),true);
+  await trigger.tap();assert.equal(await panel.isVisible(),true);assert.equal(await panel.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1}),true);
   assert.equal(await panel.locator('[data-app]').count(),3);
   assert.deepEqual(await panel.locator('[data-app] a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')).sort()),links.slice().sort());
   assert.equal(await panel.locator('.iw-suite-all-title').isVisible(),false);
@@ -38,17 +38,18 @@ try{
   assert.equal(await page.locator('[data-iw-account-menu] a[href*="page=invoices"]').isVisible(),true);
   assert.equal(await page.locator('[data-iw-account-menu] a[href*="page=support"]').isVisible(),true);
   await page.locator('[data-iw-account-menu]>summary').tap();
+  assert.equal(await page.locator('#iwAppSplash').isVisible(),false);
   await page.screenshot({path:'test-results/iworks-returning-'+width+'.png',fullPage:true});
   await page.goto(url);
-  assert.equal(await home.locator('.iwh-app-lock').count(),1);
+  assert.equal(await home.locator('.iwh-app-availability').count(),1);
   assert.equal(await home.locator('.iwh-verified').count(),0);
-  assert.match(await home.textContent(),/Welcome to your iWorks/);
+  assert.match(await home.textContent(),/Welcome to iWorks/);
   assert.equal(await home.locator('.iwh-app').count(),3);
   await page.goto(url+'?mode=order');
   assert.equal(await home.locator('.iwh-app').count(),3);
   assert.doesNotMatch(await home.textContent(),/Website project/);
   await page.goto(url+'?mode=unavailable');
-  assert.equal(await home.locator('.iwh-app-lock').count(),2);
+  assert.equal(await home.locator('.iwh-app-availability').count(),2);
   await page.goto(url+'?section=services');
   assert.equal(await home.count(),0);assert.equal(await page.locator('#clientServiceGrid').isVisible(),true);
   assert.match(await page.locator('h1').textContent(),/iWorks services/);

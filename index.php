@@ -2252,7 +2252,7 @@ try {
                             $requestedIds = array_values(array_unique(array_filter(array_map('intval',$requestedIds),
                                 static fn(int $id): bool => $id > 0)));
                             if (count($requestedIds) !== 1) {
-                                throw new RuntimeException('Choose one published service at a time from New Application.');
+                                throw new RuntimeException('Choose one published service at a time from iWorks Services.');
                             }
                             foreach ($requestedIds as $requestedId) {
                                 if ((int) $requestedId <= 0) { continue; }

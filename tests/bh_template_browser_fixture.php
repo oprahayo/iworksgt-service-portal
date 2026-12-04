@@ -7,7 +7,7 @@ function e($s):string{return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
 function db_one(string $q,array $p=[]):?array{return null;}
 function csrf_token():string{return 'synthetic';}
 function bh_inv_link(int $wid=0,string $tab='invoices',int $draft=0):string{return '?workspace='.$wid.'&tab='.$tab;}
-$pilot=true;$wid=1;$tab='branding';$taxProfiles=[];
+$pilot=($_GET['locked']??'')!=='1';$wid=1;$tab='branding';$taxProfiles=[];
 $ws=['id'=>1,'name'=>'Example business','template'=>'professional','accent_color'=>'#EA580C','default_term'=>15,'tax_mode'=>'none','tax_bps'=>0];
 if(isset($_GET['color'])&&preg_match('/^#[0-9A-Fa-f]{6}$/D',(string)$_GET['color']))$ws['accent_color']=strtoupper($_GET['color']);
 $today='2026-12-02';$draft=null;$customers=[['id'=>1,'name'=>'Example customer','phone'=>'','email'=>'','billing_address'=>'Example billing address']];$items=[['id'=>1,'name'=>'Logo design','unit_minor'=>6000000,'detail'=>'Corporate logo','kind'=>'service']];

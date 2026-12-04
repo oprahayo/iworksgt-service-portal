@@ -1,6 +1,6 @@
 <div class="iw-client-heading iw-client-heading-row">
   <div><span class="iw-client-eyebrow">BILLING</span><h1>Billing & payments</h1><p>Review invoices and complete payments securely.</p></div>
-  <a href="<?= e(url('dashboard')) ?>" class="iw-client-button">New application <i class="bi bi-plus"></i></a>
+  <a href="<?= e(url('dashboard',['section'=>'services'])) ?>" class="iw-client-button">Order a service <i class="bi bi-plus"></i></a>
 </div>
 <div class="iw-billing-layout">
 <div class="iw-billing-invoice-column">
