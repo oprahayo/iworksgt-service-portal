@@ -45,7 +45,8 @@ echo "iWorks UI refinement: $MODE"
 for f in "${FILES[@]}"; do
  PHASE="stage $f"; echo "Checking: $f"
  parent="$(dirname "$f")"
- [[ ! -L "$ROOT/$f" && "$(readlink -f "$ROOT/$parent")" == "$ROOT/$parent" ]] || exit 3
+ expected="$ROOT"; [[ "$parent" == . ]] || expected="$ROOT/$parent"
+ [[ ! -L "$ROOT/$f" && "$(readlink -f "$ROOT/$parent")" == "$expected" ]] || exit 3
  fetch "$RELEASE" "$f" "$WORK/target/$f"
  mkdir -p "$WORK/stage/$parent" "$WORK/original/$parent"
  if [[ -f "$ROOT/$f" ]]; then PRESENT+=("$f"); cp -p "$ROOT/$f" "$WORK/original/$f"; else ABSENT+=("$f"); fi
