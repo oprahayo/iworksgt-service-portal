@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory() as d:
     row={'description':'Website development & support','quantity_milli':1000,'unit_minor':1000000,'net_minor':1000000,'tax_minor':75000,'total_minor':1075000}
     data={'version':1,'number':'INV-00001','currency':'NGN','business':{'name':'Example Business','color':'#EA580C','template':'professional'},'customer':{'name':'Example Customer'},'issue_on':'2026-12-02','due_on':'2026-12-17','tax_mode':'exclusive','tax_bps':750,'lines':[row],'net_minor':1000000,'tax_minor':75000,'total_minor':1075000,'notes':'Thank you.'}
     variants=set()
+    original={}
     for template in ('professional','merchandise','minimal','executive','studio','classic','letterhead'):
         data['business']['template']=template
         source.write_text(json.dumps(data))
@@ -25,7 +26,8 @@ with tempfile.TemporaryDirectory() as d:
         with Image.open(root/'invoice.png') as im:
             assert im.size==(1785,2526)
             import hashlib
-            variants.add(hashlib.sha256(im.tobytes()).hexdigest())
+            digest=hashlib.sha256(im.tobytes()).hexdigest()
+            variants.add(digest);original[template]=digest
     assert len(variants)==7,'Template rendering must be distinct'
     legacy=set(variants)
     for template in ('professional-v2','merchandise-v2','minimal-v2','executive-v2','studio-v2','classic-v2'):
@@ -40,7 +42,7 @@ with tempfile.TemporaryDirectory() as d:
     assert len(variants)==13
     data['business']['template']='professional'
     source.write_text(json.dumps(data));render(source,root,fonts,'png')
-    with Image.open(root/'invoice.png') as im:assert hashlib.sha256(im.tobytes()).hexdigest() in legacy
+    with Image.open(root/'invoice.png') as im:assert hashlib.sha256(im.tobytes()).hexdigest()==original['professional']
     data['business']['template']='compact';data['customer']['billing_address']='Example billing address'
     source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
     p=PdfReader(root/'invoice.pdf').pages[0]

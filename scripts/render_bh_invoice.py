@@ -217,7 +217,9 @@ def layout(data):
         elif template=='merchandise':page.box(M,27,42,4,accent)
         elif template=='executive':page.box(0,0,W,12,INK);page.box(M,27,W-2*M,3,accent)
         elif template=='studio':page.box(M-12,36,6,65,accent)
-        elif template=='classic':page.box(M,27,W-2*M,1,accent);page.box(M,31,W-2*M,1,accent)
+        elif template=='classic':
+            page.box(M,27,W-2*M,1,INK if refined else accent);page.box(M,31,W-2*M,1,INK if refined else accent)
+            if refined:page.box(M,H-49,W-2*M,1,INK)
         else:page.box(M,28,20,3,accent)
         if first:
             if template=='letterhead':
@@ -306,7 +308,9 @@ def layout(data):
         page.text(x,y,value.upper(),size,'bold',WHITE if template=='executive' else MUTED,align)
     def table_head(page,y):
         if template=='executive':page.box(M,y,W-2*M,25,INK)
-        elif template=='classic':page.box(M,y,W-2*M,1,INK)
+        elif template=='classic':
+            page.box(M,y,W-2*M,1,INK)
+            if refined:page.box(M,y+3,W-2*M,1,LINE)
         elif template not in ('minimal','studio','letterhead'):page.box(M,y,W-2*M,25,FILL)
         page.box(M,y+24,W-2*M,1.5,accent)
         head_cell(page,M+8,y+16,doc.get('column_description') or 'Description',desc_width)
