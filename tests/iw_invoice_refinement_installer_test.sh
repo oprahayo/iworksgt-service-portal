@@ -16,6 +16,15 @@ for f in "${files[@]}"; do git show "$BASE:$f" > "$ROOT/$f"; done
 # The previous installer intentionally preserved production-specific header metadata.
 sed -i 's|portal.webmanifest?v=2|portal.webmanifest|' "$ROOT/views/partials/client-header.php"
 printf '\n<!-- local custom header -->\n' >> "$ROOT/views/partials/client-header.php"
+
+# Reproduce the foundation installer's relocated stylesheet and local adjacent header edits.
+sed -i '/<link rel="stylesheet" href="assets\/css\/iw-product-shell.css?v=2">/d' "$ROOT/views/partials/client-header.php"
+sed -i '/<\/head>/i\  <link rel="stylesheet" href="assets/css/iw-product-shell.css?v=2">' "$ROOT/views/partials/client-header.php"
+sed -i '/assets\/js\/suite-launcher.js?v=5/i\  <!-- local launcher metadata -->' "$ROOT/views/partials/client-header.php"
+sed -i '/<main class="portal-content/i\    <!-- local shell metadata -->' "$ROOT/views/partials/client-header.php"
+sed -i 's|assets/js/suite-install.js?v=2|assets/js/suite-install.js?v=20|' "$ROOT/views/partials/client-header.php"
+cp "$ROOT/views/partials/client-header.php" "$TEMP/header-before.php"
+
 printf '\n<!-- local public home edit -->\n' >> "$ROOT/views/public-home-clean.php"
 cp "$ROOT/views/public-home-clean.php" "$TEMP/before.php"
 cat > "$TEMP/bin/curl" <<'MOCK'
@@ -41,6 +50,15 @@ cmp "$ROOT/views/public-home-clean.php" "$TEMP/before.php"
 [[ ! -e "$ROOT/assets/css/iw-branding-refinement.css" ]]
 bash scripts/deploy_iworks_invoice_refinement.sh --apply
 grep -Fq 'local custom header' "$ROOT/views/partials/client-header.php"
+grep -Fq 'local launcher metadata' "$ROOT/views/partials/client-header.php"
+grep -Fq 'local shell metadata' "$ROOT/views/partials/client-header.php"
+grep -Fq 'suite-install.js?v=20' "$ROOT/views/partials/client-header.php"
+grep -Fq 'suite-launcher.js?v=6' "$ROOT/views/partials/client-header.php"
+grep -Fq 'data-app=' "$ROOT/views/partials/client-header.php"
+cp "$ROOT/views/partials/client-header.php" "$TEMP/header-after.php"
+# Assert every unrelated byte remains unchanged.
+php -r '$a=file_get_contents($argv[1]);$b=file_get_contents($argv[2]);$old=file_get_contents($argv[3]);$new=file_get_contents($argv[4]);$pattern="~    <\\?php (?:if\\(\\x24clientRoute|\\x24iwSplashApp)[^\\n]*\\n    <div class=\"iw-app-splash\"[^\\n]*\\n(?:    <\\?php endif; \\?>\\n)?~"; $strip=static fn($s)=>preg_replace($pattern,"",str_replace("suite-launcher.js?v=5","suite-launcher.js?v=6",$s));if($strip($a)!==$strip($b))throw new RuntimeException("Unrelated header content modified");' "$TEMP/header-before.php" "$TEMP/header-after.php" "$TEMP/header-before.php" "$TEMP/header-after.php"
+
 grep -Fq 'local public home edit' "$ROOT/views/public-home-clean.php"
 grep -Fq 'portal.webmanifest"' "$ROOT/views/partials/client-header.php"
 for f in "${files[@]}" assets/css/iw-branding-refinement.css; do
@@ -56,6 +74,12 @@ printf '\n<!-- local invoice view metadata -->\n' >> "$ROOT/views/business-invoi
 bash scripts/deploy_iworks_invoice_refinement.sh --apply
 grep -Fq 'local invoice view metadata' "$ROOT/views/business-invoicing.php"
 grep -Fq 'bh_inv_template_choices' "$ROOT/views/business-invoicing.php"
+# Unknown splash markup must still fail closed.
+sed -i 's/id="iwAppSplash"/id="iwAppSplash" data-local-custom="true"/' "$ROOT/views/partials/client-header.php"
+cp "$ROOT/views/partials/client-header.php" "$TEMP/header-conflict.php"
+if bash scripts/deploy_iworks_invoice_refinement.sh --apply; then echo 'FAIL: conflicting header accepted';exit 1;fi
+cmp "$ROOT/views/partials/client-header.php" "$TEMP/header-conflict.php"
+cp "$TEMP/header-after.php" "$ROOT/views/partials/client-header.php"
 printf '<?php /* conflicting live source */\n' > "$ROOT/views/business-invoicing.php"
 cp "$ROOT/views/business-invoicing.php" "$TEMP/conflict.php"
 if bash scripts/deploy_iworks_invoice_refinement.sh --apply; then echo 'FAIL: conflicting source accepted';exit 1;fi

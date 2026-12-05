@@ -53,6 +53,38 @@ for f in "${FILES[@]}"; do
  if [[ "$f" == assets/css/iw-branding-refinement.css ]]; then
   if [[ -e "$ROOT/$f" ]] && ! cmp -s "$ROOT/$f" "$WORK/target/$f"; then echo "BLOCK: unexpected existing stylesheet"; exit 3; fi
   cp "$WORK/target/$f" "$WORK/stage/$f"
+ elif [[ "$f" == views/partials/client-header.php ]]; then
+  [[ -f "$ROOT/$f" ]] || { echo "BLOCK: missing customer header"; exit 3; }
+  cp "$ROOT/$f" "$WORK/stage/$f"
+  cat > "$WORK/header-ui.php" <<'PHP'
+<?php
+declare(strict_types=1);
+try{
+ $file=$argv[1];$s=file_get_contents($file);
+ if($s===false)throw new RuntimeException('Cannot read staged header');
+ $old=<<<'OLD_SPLASH'
+    <?php if($clientRoute==='dashboard'&&($_GET['section']??'')!=='services'): ?>
+    <div class="iw-app-splash" id="iwAppSplash" hidden aria-hidden="true"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>" alt="" width="90" height="62"><span>iWorks</span></div>
+    <?php endif; ?>
+OLD_SPLASH;
+ $new=<<<'NEW_SPLASH'
+    <?php $iwSplashApp=match(true){basename((string)($_SERVER['SCRIPT_NAME']??''))==='business-invoicing.php'=>'invoice',$clientRoute==='business_hub'=>'hub',$clientRoute==='dashboard'=>($_GET['section']??'')==='services'?'new':'home',default=>''}; ?>
+    <div class="iw-app-splash" id="iwAppSplash" data-app="<?= e($iwSplashApp) ?>" data-scope="<?= (int)($user['id']??0) ?>" hidden aria-hidden="true"><img src="<?= e(portal_absolute_url('assets/branding/iworks-compact.svg')) ?>" alt="" width="90" height="62"><span>iWorks</span></div>
+NEW_SPLASH;
+ // Match the exact feature, independently of neighboring production metadata.
+ if(substr_count($s,'id="iwAppSplash"')!==1)throw new RuntimeException('Expected exactly one splash element');
+ if(substr_count($s,$new)===1 && substr_count($s,$old)===0){ /* already upgraded */ }
+ elseif(substr_count($s,$old)===1 && substr_count($s,$new)===0){$s=str_replace($old,$new,$s);}
+ else throw new RuntimeException('Unknown splash markup; refusing to overwrite');
+ $pattern='~(<script\b[^>]*\bsrc=["\x27]assets/js/suite-launcher\.js)(?:\?v=[0-9]+)?(["\x27][^>]*>)~';
+ if(substr_count($s,'assets/js/suite-launcher.js')!==1)throw new RuntimeException('Expected one launcher asset');
+ $s=preg_replace($pattern,'$1?v=6$2',$s,-1,$n);
+ if($s===null||$n!==1)throw new RuntimeException('Unrecognized launcher asset');
+ if(file_put_contents($file,$s)===false)throw new RuntimeException('Staging write failed');
+ echo "PASS: exact splash and launcher upgrade; other header content preserved\n";
+}catch(Throwable $e){fwrite(STDERR,"BLOCK: header: ".$e->getMessage()."\n");exit(3);}
+PHP
+  "$PHP" -d display_errors=stderr "$WORK/header-ui.php" "$WORK/stage/$f"
  else
   [[ -f "$ROOT/$f" ]] || { echo "BLOCK: missing $f"; exit 3; }
   fetch "$BASE" "$f" "$WORK/base/$f"
