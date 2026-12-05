@@ -20,6 +20,9 @@ jobs:
           php -l app/iw_compliance_roadmap.php
           php -l views/partials/iw-compliance-roadmap.php
           php -l business-hub.php
+          php -l app/bh_invoicing.php
+          php -l business-invoice-share.php
+          python -m py_compile scripts/render_bh_invoice.py
           php tests/iw_compliance_roadmap_test.php
           php -l views/public-home-clean.php
           php -l views/public-service-detail.php
@@ -45,6 +48,12 @@ jobs:
           bash tests/iw_workspace_installer_test.sh
           bash -n scripts/deploy_iworks_ui_refinement.sh
           bash tests/iw_ui_refinement_installer_test.sh
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-lato
+          python -m venv /tmp/iw-invoice-test
+          /tmp/iw-invoice-test/bin/pip install reportlab Pillow pypdf
+          /tmp/iw-invoice-test/bin/python tests/bh_invoice_render_test.py /usr/share/fonts/truetype/lato
       - run: |
           npm install --no-save playwright@1.51.1 bootstrap@5.3.3
           npx playwright install --with-deps chromium

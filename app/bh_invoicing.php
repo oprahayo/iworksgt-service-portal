@@ -311,7 +311,16 @@ function bh_inv_document_column_exists(string $table):bool {
     return db_one('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:table AND COLUMN_NAME=:column',['table'=>$table,'column'=>'document_settings_json'])!==null;
 }
 function bh_inv_templates():array {
-    return ['professional'=>'Professional','merchandise'=>'General merchandise','minimal'=>'Modern minimal','executive'=>'Executive','studio'=>'Creative studio','classic'=>'Classic ledger','letterhead'=>'Business letterhead','compact'=>'Compact receipt-style'];
+    return ['professional'=>'Professional (original)','merchandise'=>'General merchandise (original)','minimal'=>'Modern minimal (original)','executive'=>'Executive (original)','studio'=>'Creative studio (original)','classic'=>'Classic ledger (original)','letterhead'=>'Business letterhead','compact'=>'Compact receipt-style']+bh_inv_refined_templates();
+}
+/** New template keys are frozen in issued snapshots, leaving original layouts intact. */
+function bh_inv_refined_templates():array {
+    return ['professional-v2'=>'Professional','merchandise-v2'=>'General merchandise','minimal-v2'=>'Modern minimal','executive-v2'=>'Executive','studio-v2'=>'Creative studio','classic-v2'=>'Classic ledger'];
+}
+function bh_inv_template_choices(string $current):array {
+    $choices=bh_inv_refined_templates()+['letterhead'=>'Business letterhead','compact'=>'Compact receipt-style'];
+    if(!isset($choices[$current])&&isset(bh_inv_templates()[$current]))$choices[$current]=bh_inv_templates()[$current];
+    return $choices;
 }
 function bh_inv_template(string $value):string {
     return isset(bh_inv_templates()[$value])?$value:'professional';

@@ -207,6 +207,8 @@ def layout(data):
     accent=b.get('color','#EA580C')
     if not re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#EA580C'
     template=b.get('template','professional')
+    refined=template in ('professional-v2','merchandise-v2','minimal-v2','executive-v2','studio-v2','classic-v2')
+    if refined:template=template[:-3]
     if template not in ('professional','merchandise','minimal','executive','studio','classic','letterhead'):template='professional'
     pages=[]
     def start(first=False):
@@ -243,6 +245,16 @@ def layout(data):
                 for line in subtitle_lines:page.text(M+9,hy,line,9,'regular',MUTED);hy+=13
                 page.text(W-M-9,y+24,data['number'],11,'bold',INK,'right')
                 y+=band
+            elif refined and template=='minimal':
+                y=page.multiline(M,65,heading,W-2*M,30,'bold')
+                y=page.multiline(M,y+5,data['number'],W-2*M,11,'bold',MUTED)
+                if doc.get('subtitle'):y=page.multiline(M,y+4,doc['subtitle'],W-2*M,10,'regular',MUTED)
+                if image:
+                    ratio=min(150/image.width,45/image.height,1.0);page.logo(M,y+8,image.width*ratio,image.height*ratio,image);y+=image.height*ratio+20
+                y=page.multiline(M,y+12,b['name'],W-2*M,17,'bold')
+                for key in ('business_address','business_contact','tax_number'):
+                    if doc.get(key):y=page.multiline(M,y+3,('Tax ID: ' if key=='tax_number' else '')+doc[key],W-2*M,9,'regular',MUTED)
+                page.box(M,y+4,W-2*M,1,LINE);y+=5
             else:
                 top=42
                 if image:
@@ -265,10 +277,12 @@ def layout(data):
                             page.text(W-M,hy+11,line,10,'regular',MUTED,'right');hy+=14
                     page.text(W-M,hy+14,data['number'],11,'bold',MUTED,'right')
                     y=max(y+6,hy+36,107)
+                if refined and template=='executive':page.box(W-M-220,37,220,3,INK)
                 if template=='classic':page.box(M,y,W-2*M,1,accent);page.box(M,y+4,W-2*M,1,accent)
                 elif template=='studio':page.box(M,y,W-2*M,1,LINE)
                 else:page.box(M,y,W-2*M,2,accent)
             y+=25
+            if refined and template=='professional':page.box(M-5,y-12,3,65,accent)
             page.text(M,y,'PREPARED FOR' if estimate else 'BILL TO',9,'bold',MUTED)
             left=page.multiline(M,y+17,customer['name'],280,13,'bold')
             for key in ('email','phone','billing_address'):
@@ -330,6 +344,9 @@ def layout(data):
                 page,y=start();y=table_head(page,y);continue
             height=max(30,used+18,len(extra_lines)*13+18 if first else 0)
             if template=='merchandise' and index%2==1:page.box(M,y,W-2*M,height,'#f8f9fa')
+            if refined and template=='merchandise':
+                for x in (M,193 if custom_column else 296,328,438,W-M):
+                    page.box(x,y,0.65,height,LINE)
             if not first:page.text(M+8,y+13,'ITEM CONTINUED',8,'bold',MUTED)
             baseline=y+17+offset
             for line,size,weight,color,leading in textlines[:count]:
@@ -362,7 +379,10 @@ def layout(data):
     y+=15;page.box(306,y,W-M-306,2,accent);y+=8
     if template=='classic':
         page.box(306,y,W-M-306,1,accent);page.box(306,y+40,W-M-306,1,accent);page.box(306,y+44,W-M-306,1,accent)
+    elif refined and template=='minimal':page.box(306,y,W-M-306,1,INK)
     else:page.box(306,y,W-M-306,42,INK if template=='executive' else FILL)
+    if refined and template=='studio':page.box(306,y,4,42,accent)
+    if refined and template=='merchandise':page.box(306,y,1,42,LINE);page.box(W-M-1,y,1,42,LINE);page.box(306,y+41,W-M-306,1,LINE)
     total_color=WHITE if template=='executive' else INK
     page.text(314,y+26,'ESTIMATED TOTAL' if estimate else 'TOTAL PAYABLE',10,'bold',total_color)
     page.text(W-M-8,y+26,cash(data['total_minor']),14,'bold',total_color,'right')

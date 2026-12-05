@@ -27,6 +27,20 @@ with tempfile.TemporaryDirectory() as d:
             import hashlib
             variants.add(hashlib.sha256(im.tobytes()).hexdigest())
     assert len(variants)==7,'Template rendering must be distinct'
+    legacy=set(variants)
+    for template in ('professional-v2','merchandise-v2','minimal-v2','executive-v2','studio-v2','classic-v2'):
+        data['business']['template']=template
+        source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
+        reader=PdfReader(root/'invoice.pdf')
+        assert len(reader.pages)==1 and '10,750.00' in reader.pages[0].extract_text(),template
+        with Image.open(root/'invoice.png') as im:
+            digest=hashlib.sha256(im.tobytes()).hexdigest()
+            assert digest not in variants,template
+            variants.add(digest)
+    assert len(variants)==13
+    data['business']['template']='professional'
+    source.write_text(json.dumps(data));render(source,root,fonts,'png')
+    with Image.open(root/'invoice.png') as im:assert hashlib.sha256(im.tobytes()).hexdigest() in legacy
     data['business']['template']='compact';data['customer']['billing_address']='Example billing address'
     source.write_text(json.dumps(data));render(source,root,fonts,'pdf');render(source,root,fonts,'png')
     p=PdfReader(root/'invoice.pdf').pages[0]

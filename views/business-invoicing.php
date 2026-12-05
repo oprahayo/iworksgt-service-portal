@@ -5,7 +5,7 @@ $activeInvoiceTab=match($tab){'editor','review','issued'=>'invoices','estimate_e
 $today=(new DateTimeImmutable('today',new DateTimeZone('Africa/Lagos')))->format('Y-m-d');
 $money=static fn($n)=>'₦'.number_format((int)$n/100,2);
 ?>
-<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=15">
+<link rel="stylesheet" href="assets/css/bh-invoicing.css?v=16">
 <link rel="stylesheet" href="assets/css/bh-color-palette.css?v=1">
 <link rel="stylesheet" href="assets/css/bh-sales-register.css?v=2">
 <div class="bh-inv bh-sales-workspace">
@@ -84,7 +84,7 @@ if(!preg_match('/^#[0-9A-F]{6}$/D',$selectedColor))$selectedColor='#EA580C';
 <div class="col-6"><label class="form-label" for="bhDefaultRate">Tax rate (%)</label><input class="form-control" id="bhDefaultRate" name="tax_rate" inputmode="decimal" value="<?= e(number_format((int)$ws['tax_bps']/100,2,'.','')) ?>"></div>
 <?php $currentLayout=bh_inv_template((string)$ws['template']); ?>
 <fieldset class="col-12 bh-template-picker" id="bhTemplatePicker"><legend class="form-label">Invoice template</legend>
-<div class="bh-template-grid"><?php foreach(bh_inv_templates() as $key=>$label): ?>
+<div class="bh-template-grid"><?php foreach(bh_inv_template_choices($currentLayout) as $key=>$label): ?>
 <label class="bh-template-option"><input type="radio" name="template" value="<?= e($key) ?>" <?= $currentLayout===$key?'checked':'' ?> required><span class="bh-template-card"><span class="bh-mini-paper" data-template="<?= e($key) ?>" aria-hidden="true"><span class="bh-mini-head"><i></i><b>INVOICE</b></span><span class="bh-mini-meta"><i></i><i></i></span><span class="bh-mini-lines"><i></i><i></i><i></i></span><span class="bh-mini-total"></span></span><span class="bh-template-name"><?= e($label) ?></span></span></label>
 <?php endforeach; ?></div><small class="text-muted">Applies to new invoices and estimates. Previously issued documents stay unchanged.</small>
 <div class="d-flex align-items-center gap-2 flex-wrap mt-2"><button type="button" class="btn btn-sm btn-outline-secondary" id="bhTemplatePreviewOpen"><i class="bi bi-eye" aria-hidden="true"></i> Preview template</button><button type="button" class="btn btn-sm btn-link" id="bhTemplateReset">Reset brand color</button></div>

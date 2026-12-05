@@ -30,7 +30,15 @@ try {
   await hex.fill('#123');assert.equal(await hex.evaluate(el=>el.checkValidity()),false);assert.equal(await input.inputValue(),'#AB12CD');
   await field.locator('[data-brand-color="#DC2626"]').tap();assert.equal(await hex.inputValue(),'');assert.equal(await hex.evaluate(el=>el.checkValidity()),true);
   await page.locator('#bhTemplatePreviewOpen').tap();assert.equal(await page.locator('#bhTemplateSample').evaluate(el=>el.style.getPropertyValue('--bh-accent')),'#DC2626');
-  await page.locator('#bhTemplateClose').tap();await page.locator('#bhTemplateReset').tap();assert.equal(await input.inputValue(),'#EA580C');
+  await page.locator('#bhTemplateClose').tap();
+  for(const key of ['professional-v2','merchandise-v2','minimal-v2','executive-v2','studio-v2','classic-v2']){
+    await page.locator('input[name=template][value="'+key+'"]').check();
+    await page.locator('#bhTemplatePreviewOpen').tap();
+    assert.equal(await page.locator('#bhTemplateSample').getAttribute('data-template'),key);
+    assert.equal(await page.locator('#bhTemplateSample').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+    await page.locator('#bhTemplateClose').tap();
+  }
+  await page.locator('#bhTemplateReset').tap();assert.equal(await input.inputValue(),'#EA580C');
   await page.screenshot({path:'test-results/palette-'+width+'.png',fullPage:true});
   await page.goto('http://127.0.0.1:8098/tests/bh_template_browser_fixture.php?color=%23123456');
   assert.equal(await input.inputValue(),'#123456');assert.equal(await hex.inputValue(),'#123456');assert.equal(await selected.count(),0);
