@@ -60,6 +60,63 @@ for f in "${FILES[@]}"; do
 done
 PHASE=checksums
 (cd "$WORK/target"; sha256sum --strict -c "$WORK/hashes")
+# Registration has shipped with several different phone-widget layouts.
+# Reconcile the exact region controller only, never its neighboring scripts.
+cat > "$WORK/register-region.php" <<'PHP'
+<?php
+declare(strict_types=1);
+function fail(string $why): never {
+    fwrite(STDERR, "BLOCK: registration region: ".$why."\n");
+    exit(3);
+}
+function getSource(string $path): string {
+    $data = file_get_contents($path);
+    if ($data === false) fail('cannot read staged source');
+    return $data;
+}
+function block(string $source, string $start, string $end): string {
+    if (substr_count($source, $start) !== 1) fail('unexpected pinned block start');
+    $first = strpos($source, $start);
+    $last = strpos($source, $end, $first);
+    if ($last === false) fail('unexpected pinned block end');
+    return substr($source, $first, $last - $first);
+}
+$base = getSource($argv[1]);
+$target = getSource($argv[2]);
+$live = getSource($argv[3]);
+$end = "\n\n  var panel = document.querySelector('.iw-auth-register');";
+$old = block($base, "  var country = document.getElementById('iwCountry');", $end);
+$new = block($target, "  <?php require __DIR__ . '/partials/portal-region-control.js'; ?>", $end);
+if (!str_contains($old, 'function setStates()') ||
+    !str_contains($new, "iwBindRegion(document.getElementById('iwCountry'), document.getElementById('iwState'), countries);")) {
+    fail('unrecognized pinned controller');
+}
+// Require the same country/state controls AND the catalogue declaration.
+// Only the exact old region controller (including its change handler) is replaced.
+foreach (['id="iwCountry"', 'id="iwState"', 'name="state_region"', 'name="country"',
+          'var countries = <?= json_encode($stateMap,'] as $required) {
+    if (substr_count($live, $required) !== 1) fail('missing or ambiguous form anchor: '.$required);
+}
+$oldCRLF = str_replace("\n", "\r\n", $old);
+$newCRLF = str_replace("\n", "\r\n", $new);
+$matches = substr_count($live, $old) + substr_count($live, $oldCRLF);
+$installed = substr_count($live, $new) + substr_count($live, $newCRLF);
+if ($matches === 1 && $installed === 0 &&
+    substr_count($live, 'function setStates()') === 1 &&
+    substr_count($live, 'portal-region-control.js') === 0) {
+    $replacement = str_replace([$old, $oldCRLF], [$new, $newCRLF], $live, $count);
+    if ($count !== 1) fail('ambiguous replacement');
+    if (file_put_contents($argv[3], $replacement) === false) fail('staging write failed');
+    echo "PASS: exact registration region upgrade; surrounding phone/auth/UI source preserved\n";
+} elseif ($matches === 0 && $installed === 1 &&
+           substr_count($live, 'function setStates()') === 0 &&
+           substr_count($live, 'portal-region-control.js') === 1) {
+    echo "PASS: exact registration region upgrade already present\n";
+} else {
+    fail('unknown or duplicate region controller; refusing to overwrite live customization');
+}
+PHP
+CONFLICTS=()
 for f in "${FILES[@]}"; do
  PHASE="reconcile $f"
  if [[ "$f" == app/portal-geography.json || "$f" == views/partials/portal-region-control.js ]]; then
@@ -70,6 +127,11 @@ for f in "${FILES[@]}"; do
   cp "$ROOT/$f" "$WORK/stage/$f"
   fetch "$BASE" "$f" "$WORK/base/$f"
   if cmp -s "$ROOT/$f" "$WORK/target/$f"; then :
+  elif [[ "$f" == views/register.php ]]; then
+   # Deliberately independent of the adjacent phone selector and step-navigation markup.
+   if ! "$PHP" -d display_errors=stderr "$WORK/register-region.php" "$WORK/base/$f" "$WORK/target/$f" "$WORK/stage/$f"; then
+    CONFLICTS+=("$f"); sha256sum "$ROOT/$f"; continue
+   fi
   elif cmp -s "$ROOT/$f" "$WORK/base/$f"; then cp "$WORK/target/$f" "$WORK/stage/$f"
   else
    code=0; diff -u --label "$f" --label "$f" "$WORK/base/$f" "$WORK/target/$f" > "$WORK/change.diff" || code=$?
@@ -79,11 +141,19 @@ for f in "${FILES[@]}"; do
     echo "PASS: preserved unrelated local changes in $f"
    elif patch --force --reverse --fuzz=0 --dry-run "$WORK/stage/$f" "$WORK/change.diff" >/dev/null 2>&1; then
     echo "PASS: update already applied to $f"
-   else echo "BLOCK: overlapping production changes in $f; production unchanged"; exit 3; fi
+   else
+    echo "BLOCK: overlapping production changes in $f; production unchanged"
+    CONFLICTS+=("$f"); sha256sum "$ROOT/$f"; continue
+   fi
   fi
  fi
  case "$f" in *.php) "$PHP" -d display_errors=stderr -l "$WORK/stage/$f";; *.js) if command -v node >/dev/null; then node --check "$WORK/stage/$f"; fi;; esac
 done
+PHASE=reconciliation
+if (( ${#CONFLICTS[@]} )); then
+ printf 'BLOCK: conflicting file: %s\n' "${CONFLICTS[@]}"
+ exit 3
+fi
 PHASE=integration
 "$PHP" -r 'require $argv[1];$r=portal_state_options_map();if(count(portal_country_options())!==249||count($r["NG"])!==37||count($r["US"])!==51||!in_array("Texas",$r["US"],true)||!in_array("Catalonia",$r["ES"],true)||!in_array("Nunavut",$r["CA"],true)||portal_state_options("unknown")!==[])exit(3);echo "PASS: staged international geography\n";' "$WORK/stage/app/helpers.php"
 for f in views/register.php views/users.php views/profile.php views/client-profile.php; do grep -Fq 'portal-region-control.js' "$WORK/stage/$f"; grep -Fq 'iwBindRegion(' "$WORK/stage/$f"; done
