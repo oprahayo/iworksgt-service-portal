@@ -191,8 +191,10 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
                 data-user-country="1"
                 data-state-target="#userState<?= (int) $managed['id'] ?>"
               >
+                <?php $savedCountry = (string) ($managed['country'] ?? ''); $savedIso = portal_country_iso($savedCountry); ?>
+                <?php if ($savedIso === ''): ?><option value="<?= e($savedCountry) ?>" data-iso="" selected><?= e($savedCountry !== '' ? $savedCountry : 'Select country') ?></option><?php endif; ?>
                 <?php foreach ($countryOptions as $countryIso => $countryName): ?>
-                  <option value="<?= e($countryName) ?>" data-iso="<?= e(strtolower($countryIso)) ?>" <?= selected_if($countryName, (string) ($managed['country'] ?? '')) ?>><?= e($countryName) ?></option>
+                  <option value="<?= e($countryName) ?>" data-iso="<?= e(strtolower($countryIso)) ?>" <?= selected_if($countryIso, $savedIso) ?>><?= e($countryName) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
@@ -345,40 +347,11 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
 
 <script>
 (function () {
-  var stateMap = <?= json_encode($stateMap, JSON_UNESCAPED_SLASHES) ?>;
+  var stateMap = <?= json_encode($stateMap, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
-  function populateStates(countrySelect) {
-    var targetSelector = countrySelect.getAttribute('data-state-target') || '';
-    var stateSelect = targetSelector ? document.querySelector(targetSelector) : null;
-    if (!stateSelect) return;
-
-    var option = countrySelect.options[countrySelect.selectedIndex];
-    var iso = option ? (option.getAttribute('data-iso') || 'ng') : 'ng';
-    var states = stateMap[String(iso).toUpperCase()] || [];
-    var selected = stateSelect.getAttribute('data-selected') || stateSelect.value || '';
-
-    stateSelect.innerHTML = '';
-    var placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Select state/region';
-    stateSelect.appendChild(placeholder);
-
-    states.forEach(function (stateName) {
-      var stateOption = document.createElement('option');
-      stateOption.value = stateName;
-      stateOption.textContent = stateName;
-      if (selected === stateName) {
-        stateOption.selected = true;
-      }
-      stateSelect.appendChild(stateOption);
-    });
-  }
-
+  <?php require __DIR__ . '/partials/portal-region-control.js'; ?>
   document.querySelectorAll('[data-user-country="1"]').forEach(function (countrySelect) {
-    populateStates(countrySelect);
-    countrySelect.addEventListener('change', function () {
-      populateStates(countrySelect);
-    });
+    iwBindRegion(countrySelect, document.querySelector(countrySelect.getAttribute('data-state-target')), stateMap);
   });
 
   if (typeof window.intlTelInput === 'function') {
@@ -398,26 +371,6 @@ $serviceCatalogOptions = is_array($serviceOptions ?? null) ? $serviceOptions : [
         utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@23.6.0/build/js/utils.js',
       });
 
-      if (countrySelector) {
-        countrySelector.addEventListener('change', function () {
-          var selectedOption = countrySelector.options[countrySelector.selectedIndex];
-          var selectedIso = selectedOption ? (selectedOption.getAttribute('data-iso') || 'ng') : 'ng';
-          iti.setCountry(selectedIso);
-          populateStates(countrySelector);
-        });
-
-        input.addEventListener('countrychange', function () {
-          var data = iti.getSelectedCountryData();
-          if (!data || !data.iso2) return;
-          var match = Array.prototype.find.call(countrySelector.options, function (optionRow) {
-            return (optionRow.getAttribute('data-iso') || '').toLowerCase() === String(data.iso2).toLowerCase();
-          });
-          if (match) {
-            countrySelector.value = match.value;
-            populateStates(countrySelector);
-          }
-        });
-      }
     });
   }
 

@@ -532,114 +532,52 @@ function support_category_options(): array
     ];
 }
 
+/** Offline address data. Keep existing country labels and storage format. */
+function portal_geography_catalogue(): array
+{
+    static $catalogue = null;
+    if ($catalogue === null) {
+        $raw = file_get_contents(__DIR__ . '/portal-geography.json');
+        if ($raw === false) {
+            throw new RuntimeException('Portal geography catalogue is missing.');
+        }
+        $catalogue = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($catalogue['countries'] ?? null) || !is_array($catalogue['regions'] ?? null)) {
+            throw new RuntimeException('Invalid portal geography catalogue.');
+        }
+    }
+    return $catalogue;
+}
+
 function portal_country_options(): array
 {
-    return [
-        'NG' => 'Nigeria',
-        'US' => 'United States',
-        'GB' => 'United Kingdom',
-        'CA' => 'Canada',
-        'GH' => 'Ghana',
-        'KE' => 'Kenya',
-        'ZA' => 'South Africa',
-        'AE' => 'United Arab Emirates',
-        'IN' => 'India',
-        'DE' => 'Germany',
-        'FR' => 'France',
-        'AU' => 'Australia',
-        'NZ' => 'New Zealand',
-        'ES' => 'Spain',
-        'IT' => 'Italy',
-        'NL' => 'Netherlands',
-        'IE' => 'Ireland',
-        'BE' => 'Belgium',
-        'SE' => 'Sweden',
-        'CH' => 'Switzerland',
-        'PT' => 'Portugal',
-    ];
+    return portal_geography_catalogue()['countries'];
 }
 
 function portal_country_iso(string $value): string
 {
-    $value = strtoupper(trim($value));
+    $value = trim($value);
     $countries = portal_country_options();
-
-    if (isset($countries[$value])) {
-        return $value;
+    $iso = strtoupper($value);
+    if (isset($countries[$iso])) {
+        return $iso;
     }
-
-    $needle = strtolower(trim($value));
-    foreach ($countries as $iso => $label) {
-        if (strtolower($label) === $needle) {
-            return $iso;
+    foreach ($countries as $key => $label) {
+        if (strcasecmp($label, $value) === 0) {
+            return $key;
         }
     }
-
-    return 'NG';
+    return '';
 }
 
 function portal_state_options_map(): array
 {
-    return [
-        'NG' => [
-            'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno',
-            'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT Abuja', 'Gombe',
-            'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos',
-            'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto',
-            'Taraba', 'Yobe', 'Zamfara',
-        ],
-        'US' => [
-            'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware',
-            'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa',
-            'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota',
-            'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico',
-            'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island',
-            'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington',
-            'West Virginia', 'Wisconsin', 'Wyoming',
-        ],
-        'GB' => ['England', 'Scotland', 'Wales', 'Northern Ireland'],
-        'CA' => [
-            'Alberta', 'British Columbia', 'Manitoba', 'New Brunswick', 'Newfoundland and Labrador',
-            'Nova Scotia', 'Ontario', 'Prince Edward Island', 'Quebec', 'Saskatchewan',
-        ],
-        'GH' => [
-            'Ahafo', 'Ashanti', 'Bono', 'Bono East', 'Central', 'Eastern', 'Greater Accra', 'North East',
-            'Northern', 'Oti', 'Savannah', 'Upper East', 'Upper West', 'Volta', 'Western', 'Western North',
-        ],
-        'KE' => [
-            'Baringo', 'Bomet', 'Bungoma', 'Busia', 'Elgeyo-Marakwet', 'Embu', 'Garissa', 'Homa Bay', 'Isiolo',
-            'Kajiado', 'Kakamega', 'Kericho', 'Kiambu', 'Kilifi', 'Kirinyaga', 'Kisii', 'Kisumu', 'Kitui',
-            'Kwale', 'Laikipia', 'Lamu', 'Machakos', 'Makueni', 'Mandera', 'Marsabit', 'Meru', 'Migori',
-            'Mombasa', 'Muranga', 'Nairobi', 'Nakuru', 'Nandi', 'Narok', 'Nyamira', 'Nyandarua', 'Nyeri',
-            'Samburu', 'Siaya', 'Taita-Taveta', 'Tana River', 'Tharaka-Nithi', 'Trans Nzoia', 'Turkana',
-            'Uasin Gishu', 'Vihiga', 'Wajir', 'West Pokot',
-        ],
-        'ZA' => ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'],
-        'AE' => ['Abu Dhabi', 'Ajman', 'Dubai', 'Fujairah', 'Ras Al Khaimah', 'Sharjah', 'Umm Al Quwain'],
-        'IN' => [
-            'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana',
-            'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
-            'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
-            'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi',
-        ],
-        'DE' => [
-            'Baden-Wurttemberg', 'Bavaria', 'Berlin', 'Brandenburg', 'Bremen', 'Hamburg', 'Hesse',
-            'Lower Saxony', 'Mecklenburg-Vorpommern', 'North Rhine-Westphalia', 'Rhineland-Palatinate',
-            'Saarland', 'Saxony', 'Saxony-Anhalt', 'Schleswig-Holstein', 'Thuringia',
-        ],
-        'FR' => [
-            'Auvergne-Rhone-Alpes', 'Bourgogne-Franche-Comte', 'Brittany', 'Centre-Val de Loire', 'Corsica',
-            'Grand Est', 'Hauts-de-France', 'Ile-de-France', 'Normandy', 'Nouvelle-Aquitaine',
-            'Occitanie', 'Pays de la Loire', 'Provence-Alpes-Cote d Azur',
-        ],
-    ];
+    return portal_geography_catalogue()['regions'];
 }
 
 function portal_state_options(string $country): array
 {
-    $iso = portal_country_iso($country);
-    $map = portal_state_options_map();
-    return $map[$iso] ?? [];
+    return portal_state_options_map()[portal_country_iso($country)] ?? [];
 }
 
 function name_first_token(string $value): string

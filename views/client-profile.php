@@ -45,8 +45,10 @@ $activePayCurrency = active_pay_currency();
         <div class="iw-tm-fields">
           <div class="iw-tm-field"><label for="cpCountry">Country</label>
             <select id="cpCountry" name="country">
+              <?php $savedIso = portal_country_iso($country); ?>
+              <?php if ($savedIso === ''): ?><option value="<?= e($country) ?>" data-iso="" selected><?= e($country !== '' ? $country : 'Select country') ?></option><?php endif; ?>
               <?php foreach ($countryOptions as $iso=>$name): ?>
-              <option value="<?= e($name) ?>" data-iso="<?= e(strtoupper((string) $iso)) ?>" <?= selected_if($name, $country) ?>><?= e($name) ?></option>
+              <option value="<?= e($name) ?>" data-iso="<?= e(strtoupper((string) $iso)) ?>" <?= selected_if($iso, $savedIso) ?>><?= e($name) ?></option>
               <?php endforeach; ?></select></div>
           <div class="iw-tm-field"><label for="cpState">State / region</label>
             <select id="cpState" name="state_region" data-selected="<?= e($state) ?>"></select></div>
@@ -91,18 +93,7 @@ $activePayCurrency = active_pay_currency();
 <script>
 (function(){
   const map=<?= json_encode($stateMap, JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
-  const country=document.getElementById('cpCountry'),region=document.getElementById('cpState');
-  function states(){
-    const option=country.options[country.selectedIndex];
-    const code=(option?option.dataset.iso:'NG')||'NG';
-    const current=region.dataset.selected||region.value||'';
-    const choices=Array.isArray(map[code])?map[code]:[];
-    region.replaceChildren(new Option('Select state / region',''));
-    choices.forEach(function(name){region.add(new Option(name,name,name===current,name===current));});
-    if(current&&!choices.includes(current))region.add(new Option(current,current,true,true));
-    region.dataset.selected='';
-  }
-  country.addEventListener('change',function(){region.dataset.selected='';region.value='';states()});
-  states();
+  <?php require __DIR__ . '/partials/portal-region-control.js'; ?>
+  iwBindRegion(document.getElementById('cpCountry'), document.getElementById('cpState'), map);
 })();
 </script>

@@ -91,36 +91,8 @@ $oldStateValue = (string) old_input('state_region');
     phone.addEventListener('change', phoneCountryFromPaste);
     phoneCountryFromPaste();
   }
-  var country = document.getElementById('iwCountry');
-  var state = document.getElementById('iwState');
-  function setStates() {
-    if (!country || !state) return;
-    var selected = country.options[country.selectedIndex];
-    var iso = (selected && selected.getAttribute('data-iso')) || '';
-    var options = countries[String(iso).toUpperCase()] || [];
-    state.disabled = !iso;
-    state.required = Boolean(iso);
-    var previous = state.getAttribute('data-previous') || state.value || '';
-    state.textContent = '';
-    var placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Select state or region';
-    state.appendChild(placeholder);
-    if (!iso) return;
-    if (!options.length) options = ['Other'];
-    options.forEach(function (name) {
-      var option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      option.selected = name === previous;
-      state.appendChild(option);
-    });
-  }
-  setStates();
-  if (country) country.addEventListener('change', function () {
-    state.setAttribute('data-previous', '');
-    setStates();
-  });
+  <?php require __DIR__ . '/partials/portal-region-control.js'; ?>
+  iwBindRegion(document.getElementById('iwCountry'), document.getElementById('iwState'), countries);
 
   var panel = document.querySelector('.iw-auth-register');
   var first = form && form.querySelector('[data-register-step="1"]');

@@ -37,7 +37,7 @@ $assert(str_contains($registration, 'Country of residence *'),
     'The country field must explain that it governs residence, not current IP.');
 $assert(str_contains($registration, '/terms') && str_contains($registration, '/privacy'),
     'Account creation must show Terms and Privacy beside its action.');
-$assert(str_contains($registration, 'state.disabled = !iso'),
+$assert(str_contains($registration, 'region.disabled = !key') && str_contains($registration, 'iwBindRegion('),
     'Dependent state dropdown must remain disabled until a real country is selected.');
 $router = (string)file_get_contents($root.'/index.php');
 $assert(str_contains($router, '!in_array($country, array_values(portal_country_options()), true)'),

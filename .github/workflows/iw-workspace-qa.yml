@@ -28,6 +28,10 @@ jobs:
           php -l views/public-service-detail.php
           php tests/public_service_detail_clean_test.php
           php -l index.php
+          php tests/portal_geography_test.php
+          php -l tests/portal_geography_fixture.php
+          bash -n scripts/deploy_portal_geography.sh
+          bash tests/portal_geography_installer_test.sh
           php -l views/client-dashboard.php
           php -l views/client-applications.php
           php -l views/client-cac-pathway.php
@@ -62,6 +66,8 @@ jobs:
           mkdir -p test-results
           php -S 127.0.0.1:8098 >/tmp/iw-home-fixture.log 2>&1 &
           for n in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8098/tests/iw_workspace_fixture.php >/dev/null && break; sleep 1; done
+          node tests/portal_geography_control_test.mjs
+          node tests/portal_geography_browser_test.mjs
           node tests/iw_workspace_browser_test.mjs
           node tests/suite_phone_browser_test.mjs
           node tests/bh_sales_register_browser_test.mjs

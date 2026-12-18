@@ -37,8 +37,10 @@ $forcePasswordResetMode = (int) ($user['must_change_password'] ?? 0) === 1 || !e
             <div class="col-md-3">
               <label class="form-label">Country</label>
               <select class="form-select" name="country" id="profileCountry">
+                <?php $savedIso = portal_country_iso($profileCountryValue); ?>
+                <?php if ($savedIso === ''): ?><option value="<?= e($profileCountryValue) ?>" data-iso="" selected><?= e($profileCountryValue !== '' ? $profileCountryValue : 'Select country') ?></option><?php endif; ?>
                 <?php foreach ($countryOptions as $countryIso => $countryName): ?>
-                  <option value="<?= e($countryName) ?>" data-iso="<?= e(strtolower($countryIso)) ?>" <?= selected_if($countryName, $profileCountryValue) ?>><?= e($countryName) ?></option>
+                  <option value="<?= e($countryName) ?>" data-iso="<?= e(strtolower($countryIso)) ?>" <?= selected_if($countryIso, $savedIso) ?>><?= e($countryName) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
@@ -150,38 +152,12 @@ $forcePasswordResetMode = (int) ($user['must_change_password'] ?? 0) === 1 || !e
 
 <script>
 (function () {
-  var stateMap = <?= json_encode($stateMap, JSON_UNESCAPED_SLASHES) ?>;
+  var stateMap = <?= json_encode($stateMap, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   var countrySelect = document.getElementById('profileCountry');
   var stateSelect = document.getElementById('profileStateRegion');
 
-  function buildStates() {
-    if (!countrySelect || !stateSelect) return;
-    var selectedOption = countrySelect.options[countrySelect.selectedIndex];
-    var iso = selectedOption ? (selectedOption.getAttribute('data-iso') || 'ng') : 'ng';
-    var states = stateMap[String(iso).toUpperCase()] || [];
-    var selectedState = stateSelect.getAttribute('data-selected') || stateSelect.value || '';
-
-    stateSelect.innerHTML = '';
-    var placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Select state/region';
-    stateSelect.appendChild(placeholder);
-
-    states.forEach(function (stateName) {
-      var option = document.createElement('option');
-      option.value = stateName;
-      option.textContent = stateName;
-      if (selectedState === stateName) {
-        option.selected = true;
-      }
-      stateSelect.appendChild(option);
-    });
-  }
-
-  buildStates();
-  if (countrySelect) {
-    countrySelect.addEventListener('change', buildStates);
-  }
+  <?php require __DIR__ . '/partials/portal-region-control.js'; ?>
+  iwBindRegion(countrySelect, stateSelect, stateMap);
 
   if (typeof window.intlTelInput === 'function') {
     document.querySelectorAll('.js-intl-phone').forEach(function (input) {
@@ -200,26 +176,6 @@ $forcePasswordResetMode = (int) ($user['must_change_password'] ?? 0) === 1 || !e
         utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@23.6.0/build/js/utils.js',
       });
 
-      if (countrySelector) {
-        countrySelector.addEventListener('change', function () {
-          var selectedOption = countrySelector.options[countrySelector.selectedIndex];
-          var iso = selectedOption ? (selectedOption.getAttribute('data-iso') || 'ng') : 'ng';
-          iti.setCountry(iso);
-          buildStates();
-        });
-
-        input.addEventListener('countrychange', function () {
-          var data = iti.getSelectedCountryData();
-          if (!data || !data.iso2) return;
-          var match = Array.prototype.find.call(countrySelector.options, function (option) {
-            return (option.getAttribute('data-iso') || '').toLowerCase() === String(data.iso2).toLowerCase();
-          });
-          if (match) {
-            countrySelector.value = match.value;
-            buildStates();
-          }
-        });
-      }
     });
   }
 
